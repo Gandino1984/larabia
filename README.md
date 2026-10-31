@@ -4,6 +4,8 @@
 
 **La Rabia** is the community digital magazine of district 02 of Bilbao (Uribarri). Live at **https://larabiamag.com** (API: **https://api.larabiamag.com**).
 
+> **New to La Rabia?** [The La Rabia model](MODEL.md) explains, without technical language, what the magazine is, what it can be used for and how to start one like it somewhere else. This README is the technical documentation.
+
 It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.online) and was split out so the magazine could grow as its own product, with its own back-end, database and accounts.
 
 ## Contents

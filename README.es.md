@@ -4,6 +4,8 @@
 
 **La Rabia** es la revista comunitaria digital del distrito 02 de Bilbao (Uribarri). En marcha en **https://larabiamag.com** (API: **https://api.larabiamag.com**).
 
+> **¿No conoces La Rabia?** [El modelo La Rabia](MODEL.es.md) explica, sin lenguaje técnico, qué es la revista, para qué puede servir y cómo empezar una como ella en otro lugar. Este README es la documentación técnica.
+
 Nació dentro de [uribarri.online](https://github.com/Gandino1984/uribarri.online) y se separó para crecer como producto propio, con su back-end, su base de datos y sus cuentas.
 
 ## Índice
