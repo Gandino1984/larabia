@@ -14,6 +14,7 @@ It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.on
 - [Stack](#stack)
 - [Repository layout](#repository-layout)
 - [Roles and permissions](#roles-and-permissions)
+- [Security: sessions and access](#security-sessions-and-access)
 - [How the main pieces work](#how-the-main-pieces-work)
 - [Languages (i18n)](#languages-i18n)
 - [Local development](#local-development)
@@ -64,7 +65,7 @@ It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.on
 - **Top bar:** the bell sits right after the profile photo; «Publica» (editors and up) is the last item of the bar (on phones, an icon left of the burger). The language picker is a small pill outside the bar, top left (under it, for anyone signed in, «Reportar un error»: a pale red circle with the bug icon, whose name unfolds on hover — to the left beside the bar on wide screens when it fits, to the right otherwise; the red «Hazte socio/a» button goes under them; not in Admin, where on phones it covered the page), so it's there even where the bar hides (an article); on phones it's in the burger menu.
 - **Reportar un error** (anyone signed in; in Más under «Sobre La Rabia», and the pale red bug-icon button under the language picker, its name unfolding on hover): a short form («¿Qué ha pasado?»); with it go the address, the view and what was open (an article…), the language, the screen size and the browser; the form's note asks them to say where they were and on what device too (`bug_reports`, `/bug-reports`, 10 an hour per person). The super admins are notified: each new one in the bell and in the Admin badges; they handle them in Admin › Errores (opening one marks it seen; fixed; reply by e-mail; delete).
 - **Contact form** and **newsletter** («Recomendaciones»):
-  - **Every new account gets it**: signing in with Google for the first time, registering with a password, an account a super admin creates — and an invited author or artist on their first sign-in (their account is prepared without it). The sign-in page says so. Anyone turns it on or off from «Recomendaciones». Accounts made before this aren't changed.
+  - **Every new account gets it**: signing in with Google for the first time — and an invited author or artist on their first sign-in (their account is prepared without it). The sign-in page says so. Anyone turns it on or off from «Recomendaciones». Accounts made before this aren't changed.
   - Every newsletter has a one-click «Darme de baja» link that works without signing in, and a `List-Unsubscribe` header for the mail client's own button (a random token per person, `user.newsletter_token`, never sent to the front-end).
 
 **Three languages:** Spanish, English and Basque.
@@ -156,13 +157,22 @@ Roles are independent flags on `user`. One account can hold several.
 
 - `canCreateContent` = editor, admin or super admin. `canPublishDirectly` = super admin only.
 - **Only your own:** outside super admins, people change only what's theirs — articles and projects they sign (and their blocks, covers…), their author profile and photo, their account, their exhibition. Creating needs the magazine team and their own signature (super admins publish on others' behalf). Checked on the server (`requireOwnerOrSuperAdmin` / `requireCreator` in `utils/authHelper.js`, authorship in `utils/ownership.js`); roles change only through `/user/grant-role`. The front-end sends `x-user-id` on every write (`utils/axiosConfig.js`), and only shows «Editar» where it's allowed — e.g. «Editar proyecto» in a project page's ⋯ menu, which opens its form in the creator and comes back.
-- The server checks the role on each request: it reads the `x-user-id` header and looks the user up (`back-end/utils/authHelper.js`).
-- When access is refused, the server answers 403 with a `code`, never 401: the front-end logs the user out on 401.
-- E-mails listed in `SUPER_ADMIN_EMAILS` become super admins when they sign in.
+- The server checks the role on each request: it reads the `x-user-id` header — believed only with a valid signed session of that same person (see [Security](#security-sessions-and-access)) — and looks the user up (`back-end/utils/authHelper.js`). Roles come from the database every time, never from the browser.
+- When access is refused, the server answers 403 with a `code`. 401 means only that the session isn't valid (`session_required` / `session_expired` / `session_mismatch`): the front-end signs the person out and asks them to sign in again.
+- E-mails listed in `SUPER_ADMIN_EMAILS` become super admins when they sign in with Google — only the e-mail Google verifies counts.
+
+## Security: sessions and access
+
+- **Signed sessions (JWT).** Signing in with Google — the only way in — verifies Google's ID token on the server (`controllers/user/google_oauth_controller.js`) and answers with a **JWT (HS256)** signed with `SESSION_SECRET`: `{ sub: <user id>, iat, exp }`, valid 30 days (`back-end/utils/session.js`). The front-end keeps it with the account (`currentUser.token` in localStorage) and sends it on every request as `Authorization: Bearer …` (`front-end/src/utils/axiosConfig.js`); every session refresh (`POST /user/byId`, on load and when the tab gets focus) hands out a new one, so a session in use never runs out.
+- **Who is acting.** `middleware/sessionAuth.js` runs before every route: a request carrying `x-user-id` (or `x-profile-user-id`) without a valid token of that same person is refused with 401 — so nobody can act as someone else, or as a super admin, by writing a header. Requests without `x-user-id` go on as a visitor's (public reads). Only the exact `{"alg":"HS256","typ":"JWT"}` header is accepted.
+- **Revoking.** Roles aren't in the token (taking a role away applies at once). Changing `SESSION_SECRET` signs everyone out — use it if a token may have leaked. Without `SESSION_SECRET` a temporary secret is used and every restart signs everyone out.
+- **Sessions saved before signed sessions** (no token) aren't restored: the person signs in once more, and the site tells them why.
+- **Closed routes:** passwords, e-mail verification and password reset, linking a Google account by hand and accounts made with a password answer `410 google_only`. Reading accounts (`GET /user`, `/user/by-email`, `/user/search-by-name`, `/user/details`), changing one by hand (`PATCH /user/update`) and every author profile with drafts (`/author-profile/all`) are for super admins; `/user/byId` gives your own account only (super admins, anyone's). Newsletter and account photo: your own only — the photo is checked before anything is written. Private files (Espacio abierto proposals, works sent to open calls) are never served, not even through the project-files download route.
+- **Trying the API by hand** (no Postman needed): on the server, `docker exec larabia_back-end node back-end/scripts/session-token.js <id_user> [minutes]` prints a token for that account (10 minutes by default, 60 at most; `SESSION_SECRET` never leaves the server). Then e.g. `curl -H "Authorization: Bearer <token>" -H "x-user-id: <id_user>" …`. It acts as that person, with their roles: use it for tests and let it expire.
 
 ## How the main pieces work
 
-**Sign-in** is with Google only (Google Identity Services). Signing in with an e-mail that already has an account without a password links Google to that account.
+**Sign-in** is with Google only (Google Identity Services): the server verifies Google's ID token and answers with the signed session ([Security](#security-sessions-and-access)). Signing in with an e-mail whose account isn't linked to Google yet (one a super admin prepared for an invited author or artist) links it — Google has verified the e-mail; an e-mail already linked to another Google account is refused.
 
 **Review workflow:**
 
@@ -275,7 +285,7 @@ Production runs on a VPS: **https://larabiamag.com** (+ `www.`) and **https://ap
 ### First-time bring-up
 
 1. Clone the repository on the VPS (e.g. `~/larabia`).
-2. Copy `.env.example` to `.env` and fill it in. The defaults point at `larabiamag.com` / `api.larabiamag.com`.
+2. Copy `.env.example` to `.env` and fill it in. The defaults point at `larabiamag.com` / `api.larabiamag.com`. Set `SESSION_SECRET` (`openssl rand -hex 32`).
 3. Start it: `docker compose up -d --build`. The first database boot runs `back-end/migrations/001_init_schema.sql`.
 4. Watch the certificates being issued: `docker logs -f nginx-proxy-le | grep larabiamag`.
 5. Check `https://larabiamag.com` and `https://api.larabiamag.com/health`.
@@ -324,7 +334,7 @@ The schema is in `back-end/migrations/` ([README](back-end/migrations/README.md)
 - **Capitals only on real buttons.** Badges, notifications and clickable text keep their case (`text-transform: none`).
 - **Mobile first:** check every screen at 390 px wide as well as on desktop.
 - **Soundscape engine:** don't touch `src/paisaje/converter`, `styles`, `wizard` or the player logic; magazine code goes in `integration/`.
-- **Authenticated requests** pass `headers: { 'x-user-id': currentUser.id_user }` explicitly.
+- **Authenticated requests** pass `headers: { 'x-user-id': currentUser.id_user }` explicitly (axios adds it by itself on writes, and the session token on every request).
 
 ## Credits
 

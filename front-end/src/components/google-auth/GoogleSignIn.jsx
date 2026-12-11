@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n/config';
 import './GoogleSignIn.css';
 
-export const GoogleSignIn = ({ onSuccess, onError, onNeedsLinking, onNeedsSelection, onNeedsTypeSelection, isRegisterMode = false }) => {
+// Google is the only way in. The server answers with the account and its
+// signed session (data.token): onSuccess stores both (AuthContext.setUser).
+export const GoogleSignIn = ({ onSuccess, onError, isRegisterMode = false }) => {
   const { t } = useTranslation();
   // stackRef = the positioned wrapper we measure to size Google's button.
   // googleButtonRef = where Google renders its REAL button, overlaid transparently
@@ -21,17 +23,11 @@ export const GoogleSignIn = ({ onSuccess, onError, onNeedsLinking, onNeedsSelect
   // Use refs to avoid re-initializing when callbacks change
   const onSuccessRef = useRef(onSuccess);
   const onErrorRef = useRef(onError);
-  const onNeedsLinkingRef = useRef(onNeedsLinking);
-  const onNeedsSelectionRef = useRef(onNeedsSelection);
-  const onNeedsTypeSelectionRef = useRef(onNeedsTypeSelection);
 
   // Update refs when props change
   useEffect(() => {
     onSuccessRef.current = onSuccess;
     onErrorRef.current = onError;
-    onNeedsLinkingRef.current = onNeedsLinking;
-    onNeedsSelectionRef.current = onNeedsSelection;
-    onNeedsTypeSelectionRef.current = onNeedsTypeSelection;
   });
 
   useEffect(() => {
@@ -124,23 +120,10 @@ export const GoogleSignIn = ({ onSuccess, onError, onNeedsLinking, onNeedsSelect
 
     try {
       const result = await axiosInstance.post('/user/google-auth', {
-        idToken: response.credential,
-        isRegisterMode: isRegisterMode,
-        selectedType: 'user' // Magazine only supports user type
+        idToken: response.credential
       });
 
-      console.log('Backend response:', result.data);
-
-      if (result.data.needsSelection) {
-        console.log('📋 Multiple accounts linked - selection needed');
-        onNeedsSelectionRef.current?.(result.data);
-      } else if (result.data.needsLinking) {
-        console.log('📧 Account linking needed');
-        onNeedsLinkingRef.current?.(result.data);
-      } else if (result.data.needsTypeSelection) {
-        console.log('👤 New user - type selection needed');
-        onNeedsTypeSelectionRef.current?.(result.data);
-      } else if (result.data.data) {
+      if (result.data.data?.token) {
         console.log('✅ Google auth successful');
         onSuccessRef.current?.(result.data.data, result.data.message, result.data.code);
       } else {

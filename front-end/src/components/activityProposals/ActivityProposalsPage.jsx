@@ -29,7 +29,7 @@ const EMPTY = { kind: 'workshop', title: '', description: '', details: '' };
 function ActivityProposalsPage() {
   const { t } = useTranslation();
   const { currentUser, setUser, isAdmin, isSuperAdmin } = useAuth();
-  const { showSuccess, showError, navigateToLogin } = useUI();
+  const { showSuccess, showError } = useUI();
   const brand = useMetadata()?.metadata?.name || 'La Rabia';
   const { refreshActivityProposals } = usePendingReview();
   const [mine, setMine] = useState(null);
@@ -133,9 +133,6 @@ function ActivityProposalsPage() {
               <GoogleSignIn
                 onSuccess={onSignedIn}
                 onError={(m) => showError(m)}
-                onNeedsLinking={() => navigateToLogin()}
-                onNeedsSelection={() => navigateToLogin()}
-                onNeedsTypeSelection={() => navigateToLogin()}
                 isRegisterMode={false}
               />
             </div>

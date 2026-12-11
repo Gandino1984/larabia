@@ -713,6 +713,11 @@ export const MESSAGES = {
     "Historia añadida a la portada": { en: "Story added to the front page", eu: "Istorioa azalera gehituta" },
     "Historia quitada de la portada": { en: "Story removed from the front page", eu: "Istorioa azaletik kenduta" },
     "Error al cambiar la portada": { en: "The front page couldn't be changed", eu: "Ezin izan da azala aldatu" },
+    "Esta sesión no es de la persona que dice ser": { en: "This session doesn’t belong to the person it claims to be", eu: "Saio hau ez da dioen pertsonarena" },
+    "Para entrar en la revista, usa tu cuenta de Google": { en: "To sign in to the magazine, use your Google account", eu: "Aldizkarian sartzeko, erabili zure Google kontua" },
+    "Solo puedes cambiar tu propia suscripción": { en: "You can only change your own subscription", eu: "Zure harpidetza bakarrik alda dezakezu" },
+    "Solo puedes ver los datos de tu propia cuenta": { en: "You can only see your own account’s details", eu: "Zure kontuko datuak bakarrik ikus ditzakezu" },
+    "Tu sesión ha caducado: vuelve a entrar con Google": { en: "Your session has expired: sign in again with Google", eu: "Saioa iraungi da: sartu berriro Googlerekin" },
 };
 
 // Messages with values: the value(s) are kept, in order ($1, $2…).

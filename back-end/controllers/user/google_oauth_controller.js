@@ -8,12 +8,14 @@ import { syncUserPhoto } from '../../utils/userPhoto.js';
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 /**
- * Idempotent super-admin auto-promotion. See user_controller.js for full notes.
- * Mirrored here so Google OAuth users get promoted on first sign-in without
- * needing a separate login pass.
+ * Idempotent super-admin auto-promotion (SUPER_ADMIN_EMAILS). Only for the
+ * email Google has just verified — and only when it's the account's own: an
+ * email written into an account can never make anyone a super admin.
  */
-async function ensureSuperAdminPromotion(user) {
-    if (!user || !isSuperAdminEmail(user.email_user)) return false;
+async function ensureSuperAdminPromotion(user, verifiedEmail) {
+    const email = String(verifiedEmail || '').trim().toLowerCase();
+    if (!user || !email || !isSuperAdminEmail(email)) return false;
+    if (String(user.email_user || '').trim().toLowerCase() !== email) return false;
     if (user.is_super_admin && user.is_admin && user.is_editor) return false;
     await user.update({
         is_super_admin: true,
@@ -51,9 +53,7 @@ function sanitizeUserData(user) {
         is_artist: user.is_artist,
         receives_newsletter: user.receives_newsletter,
         auth_provider: user.auth_provider,
-        photo_choice_user: user.photo_choice_user ?? null,
-        has_password: !!user.pass_user,
-        google_id: user.google_id
+        photo_choice_user: user.photo_choice_user ?? null
     };
 }
 
@@ -83,23 +83,27 @@ async function generateRandomPassword() {
 }
 
 /**
- * Google login or registration. Magazine has no user-type concept — one account per email.
- *  - If Google ID is already linked to an account → log in
- *  - If email exists with no Google ID → offer linking (user must confirm with password)
- *  - If neither → create new account
+ * Google sign-in — the only way in. One account per email; everything comes
+ * from the ID token Google signed (verifyGoogleToken), never from the browser.
+ *  - Google ID already linked to an account → signed in.
+ *  - An account with that email and no Google ID yet (one a super admin
+ *    prepared for an invited author or artist) → Google has verified the
+ *    email is theirs: linked and signed in.
+ *  - The email's account is linked to ANOTHER Google ID → refused.
+ *  - Neither → a new account, signed in.
+ * The answer's data carries the session token (utils/session.js) — added by
+ * the API controller.
  *
  * @param {string} idToken Google ID token from the client
- * @param {boolean} isRegisterMode If true and email is new, skip the "needs type selection" flow
- *                                  and create the account directly.
  */
-async function googleLogin(idToken, isRegisterMode = false) {
+async function googleLogin(idToken) {
     try {
         const googleUser = await verifyGoogleToken(idToken);
 
         // Already linked to this Google ID?
         const linked = await user_model.findOne({ where: { google_id: googleUser.sub } });
         if (linked) {
-            await ensureSuperAdminPromotion(linked);
+            await ensureSuperAdminPromotion(linked, googleUser.email);
             // Their Google picture as it is now (one of the photos they can use).
             await rememberGooglePicture(linked, googleUser.picture);
             return {
@@ -108,43 +112,31 @@ async function googleLogin(idToken, isRegisterMode = false) {
             };
         }
 
-        // Email exists but not linked to Google → offer linking
+        // An account with this email that isn't linked to Google yet: Google
+        // has just verified the email is theirs, so it's linked now.
         const existingByEmail = await user_model.findOne({ where: { email_user: googleUser.email } });
         if (existingByEmail) {
-            // If account is "google" auth_provider with no password, link automatically (legacy edge case)
-            if (existingByEmail.auth_provider === 'google' && !existingByEmail.pass_user) {
-                // Never signed in before (an account a super admin prepared
-                // for an invited author or artist): this is when they make it
-                // theirs — and, like every new account, get the newsletter.
-                const firstSignIn = !existingByEmail.google_id;
-                await existingByEmail.update({
-                    google_id: googleUser.sub,
-                    email_verified: true,
-                    ...(firstSignIn ? { receives_newsletter: true } : {})
-                });
-                await ensureSuperAdminPromotion(existingByEmail);
-                // A prepared account (invited author / artist) had no photo of
-                // its own: from now on it has their Google picture too.
-                await rememberGooglePicture(existingByEmail, googleUser.picture);
-                return {
-                    data: sanitizeUserData(existingByEmail),
-                    message: firstSignIn ? 'Cuenta creada exitosamente con Google' : 'Login exitoso con Google',
-                    code: firstSignIn ? 'account_created' : 'signed_in'
-                };
+            if (existingByEmail.google_id && existingByEmail.google_id !== googleUser.sub) {
+                return { error: 'Esta cuenta ya está vinculada a otra cuenta de Google.' };
             }
+            // Never signed in before (an account a super admin prepared for
+            // an invited author or artist): this is when they make it theirs
+            // — and, like every new account, get the newsletter.
+            const firstSignIn = !existingByEmail.google_id;
+            await existingByEmail.update({
+                google_id: googleUser.sub,
+                auth_provider: 'google',
+                email_verified: true,
+                ...(firstSignIn ? { receives_newsletter: true } : {})
+            });
+            await ensureSuperAdminPromotion(existingByEmail, googleUser.email);
+            // A prepared account (invited author / artist) had no photo of
+            // its own: from now on it has their Google picture too.
+            await rememberGooglePicture(existingByEmail, googleUser.picture);
             return {
-                needsLinking: true,
-                googleUser: {
-                    email: googleUser.email,
-                    name: googleUser.name,
-                    picture: googleUser.picture,
-                    sub: googleUser.sub
-                },
-                existingAccounts: [{
-                    id_user: existingByEmail.id_user,
-                    name_user: existingByEmail.name_user,
-                    email_user: existingByEmail.email_user
-                }]
+                data: sanitizeUserData(existingByEmail),
+                message: firstSignIn ? 'Cuenta creada exitosamente con Google' : 'Login exitoso con Google',
+                code: firstSignIn ? 'account_created' : 'signed_in'
             };
         }
 
@@ -161,69 +153,6 @@ async function googleLogin(idToken, isRegisterMode = false) {
     } catch (error) {
         console.error('googleLogin error:', error.message);
         return { error: error.message || 'Error al autenticar con Google' };
-    }
-}
-
-async function linkGoogleAccount(userId, googleId, password) {
-    try {
-        if (!userId || !googleId || !password) {
-            return { error: 'Faltan campos requeridos' };
-        }
-
-        const user = await user_model.findByPk(userId);
-        if (!user) return { error: 'Usuario no encontrado' };
-
-        if (!user.pass_user) {
-            return { error: 'Esta cuenta no tiene contraseña configurada' };
-        }
-
-        const isPasswordValid = await bcrypt.compare(password, user.pass_user);
-        if (!isPasswordValid) return { error: 'Contraseña incorrecta' };
-
-        if (user.google_id === googleId) {
-            return { data: sanitizeUserData(user), message: 'Esta cuenta ya está vinculada a Google', code: 'already_linked' };
-        }
-
-        if (user.google_id && user.google_id !== googleId) {
-            return { error: 'Esta cuenta ya está vinculada a otra cuenta de Google.' };
-        }
-
-        await user.update({ google_id: googleId, email_verified: true });
-        await ensureSuperAdminPromotion(user);
-
-        return { data: sanitizeUserData(user), message: 'Cuenta de Google vinculada exitosamente', code: 'account_linked' };
-    } catch (error) {
-        console.error('linkGoogleAccount error:', error.message);
-        return { error: error.message || 'Error al vincular cuenta de Google' };
-    }
-}
-
-/**
- * Auto-link Google ID to an existing account when the user has confirmed the selection.
- * (Google already verified the email, so no password is required for this path — same
- * logic as uribarri's selectGoogleAccount.)
- */
-async function selectGoogleAccount(userId, googleId) {
-    try {
-        if (!userId || !googleId) return { error: 'Faltan campos requeridos' };
-
-        const user = await user_model.findByPk(userId);
-        if (!user) return { error: 'Usuario no encontrado' };
-
-        if (user.google_id === googleId) {
-            return { data: sanitizeUserData(user), message: 'Login exitoso con Google', code: 'signed_in' };
-        }
-        if (user.google_id && user.google_id !== googleId) {
-            return { error: 'Esta cuenta ya está vinculada a otra cuenta de Google.' };
-        }
-
-        await user.update({ google_id: googleId, email_verified: true });
-        await ensureSuperAdminPromotion(user);
-
-        return { data: sanitizeUserData(user), message: 'Login exitoso con Google', code: 'signed_in' };
-    } catch (error) {
-        console.error('selectGoogleAccount error:', error.message);
-        return { error: error.message || 'Error al seleccionar cuenta' };
     }
 }
 
@@ -286,15 +215,11 @@ export {
     sanitizeUserData,
     verifyGoogleToken,
     googleLogin,
-    linkGoogleAccount,
-    selectGoogleAccount,
     completeGoogleRegistration
 };
 
 export default {
     verifyGoogleToken,
     googleLogin,
-    linkGoogleAccount,
-    selectGoogleAccount,
     completeGoogleRegistration
 };

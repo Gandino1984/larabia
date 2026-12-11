@@ -1316,6 +1316,8 @@
   "auth.forgot.subtitle": "Ingresa tu email y te enviaremos instrucciones",
   "auth.forgot.emailPlaceholder": "tu@email.com",
   "auth.forgot.send": "Enviar instrucciones",
+  "auth.session.expired": "Tu sesión ha caducado. Vuelve a entrar con Google para seguir.",
+  "auth.session.signInAgain": "Hemos reforzado la seguridad de la revista: vuelve a entrar con Google, solo esta vez.",
   "editor.blocks.iframeLabel": "Contenido incrustado",
   "editor.blocks.iframeUrl": "URL del contenido a insertar (YouTube, Vimeo, Google Maps, etc.)",
   "editor.blocks.width": "Ancho",

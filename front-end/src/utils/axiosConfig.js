@@ -2,6 +2,12 @@
 import axios from 'axios';
 import i18n from '../i18n/config';
 
+// Fired when the server says the session is no longer valid (401 with a
+// code session_required / session_expired / session_mismatch — back-end
+// middleware/sessionAuth.js): AuthContext signs the person out and says why.
+export const SESSION_ENDED_EVENT = 'larabia:session-ended';
+const SESSION_CODES = ['session_required', 'session_expired', 'session_mismatch'];
+
 const axiosInstance = axios.create({
   baseURL: import.meta.env.DEV
     ? ''  // Use Vite proxy in dev — avoids CORS entirely
@@ -20,8 +26,9 @@ axiosInstance.interceptors.request.use(
     // permission.
     config.headers['Accept-Language'] = String(i18n.language || 'es').slice(0, 2);
 
-    // Add auth token if available
-    const currentUser = localStorage.getItem('currentUser');
+    // The signed session (from signing in with Google), on every request.
+    let currentUser = null;
+    try { currentUser = localStorage.getItem('currentUser'); } catch { /* ignore */ }
     if (currentUser) {
       try {
         const user = JSON.parse(currentUser);
@@ -74,9 +81,15 @@ axiosInstance.interceptors.response.use(
     }
 
     if (error.response?.status === 401) {
-      // Unauthorized - clear user data
-      localStorage.removeItem('currentUser');
-      window.location.href = '/';
+      if (SESSION_CODES.includes(error.response?.data?.code)) {
+        // The session isn't valid any more: signed out where they are.
+        try { localStorage.removeItem('currentUser'); } catch { /* ignore */ }
+        window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: { code: error.response.data.code } }));
+      } else {
+        // Unauthorized - clear user data
+        try { localStorage.removeItem('currentUser'); } catch { /* ignore */ }
+        window.location.href = '/';
+      }
     }
     return Promise.reject(error);
   }

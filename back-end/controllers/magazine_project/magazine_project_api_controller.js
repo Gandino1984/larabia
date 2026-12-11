@@ -4,6 +4,7 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import magazineProjectController from "./magazine_project_controller.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator } from "../../utils/authHelper.js";
+import { isPrivateUploadPath } from "../open_space/proposal_store.js";
 import { isProjectAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
 
@@ -507,8 +508,9 @@ async function getProjectFiles(req, res) {
 }
 
 // Stream an uploaded project file as an attachment (forces a download even
-// cross-origin). The bytes are already public via /uploads; this only adds the
-// Content-Disposition header and guards against path traversal.
+// cross-origin). Only what's already public via /uploads: never the private
+// files (Espacio abierto proposals, works sent to open calls), and never
+// outside the uploads folder.
 async function downloadFile(req, res) {
     try {
         const rel = String(req.query.path || '');
@@ -519,6 +521,8 @@ async function downloadFile(req, res) {
         if (resolved !== UPLOADS_DIR && !resolved.startsWith(UPLOADS_DIR + path.sep)) {
             return res.status(400).json({ error: 'Ruta no válida' });
         }
+        const inside = path.relative(UPLOADS_DIR, resolved).split(path.sep).join('/');
+        if (isPrivateUploadPath('/' + inside)) return res.status(404).json({ error: 'Archivo no encontrado' });
         if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
             return res.status(404).json({ error: 'Archivo no encontrado' });
         }

@@ -37,7 +37,6 @@ import GalleryInvitationModal from './components/gallery/GalleryInvitationModal'
 import ChatPanel from './components/chat/ChatPanel';
 import AdminPage from './components/admin/permissions/AdminPage';
 import LoginPage from './components/layout/LoginPage';
-import ForgotPasswordPage from './components/layout/ForgotPasswordPage';
 import CardDisplay from './components/notifications/CardDisplay';
 import LoadingScreen from './components/layout/LoadingScreen';
 import UserInfoCard from './components/user/UserInfoCard';
@@ -46,10 +45,10 @@ import { useAuthor } from './app_context/AuthorContext';
 import './App.css';
 
 function App() {
-  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showForgotPassword, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, authorCardUser, closeAuthorCard } = useUI();
+  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, authorCardUser, closeAuthorCard } = useUI();
   const { fetchArticleById, featuredLoaded } = useMagazine();
   const { authorProfiles, fetchAllProfiles, authorPhotoOf } = useAuthor();
-  const { currentUser, setUser, loading: authLoading } = useAuth();
+  const { currentUser, setUser, loading: authLoading, sessionNotice, clearSessionNotice } = useAuth();
   const { fetchWorkshopById, setFocusWorkshopId } = useWorkshop();
   const { isLoading, progress } = usePreloader();
   const { t } = useTranslation();
@@ -64,6 +63,17 @@ function App() {
   const [isPreview] = useState(
     () => new URLSearchParams(window.location.search).get('preview') === '1'
   );
+
+  // Signed out by the server (AuthContext.sessionNotice): say why, once,
+  // when the page is on screen (not under the loading screen).
+  const noticeVisible = showContent && !showLoadingScreen;
+  useEffect(() => {
+    if (!sessionNotice || !noticeVisible) return;
+    showError(sessionNotice === 'expired'
+      ? t('auth.session.expired', 'Tu sesión ha caducado. Vuelve a entrar con Google para seguir.')
+      : t('auth.session.signInAgain', 'Hemos reforzado la seguridad de la revista: vuelve a entrar con Google, solo esta vez.'));
+    clearSessionNotice();
+  }, [sessionNotice, noticeVisible, clearSessionNotice, showError, t]);
 
   // Open a deep-linked article only after auth has finished restoring the
   // session from localStorage. Otherwise fetchArticleById fires with no
@@ -171,7 +181,6 @@ function App() {
 
   const renderMainContent = () => {
     // Priority-based rendering
-    if (showForgotPassword) return <ForgotPasswordPage />;
     if (showLogin) return <LoginPage />;
     if (showEditor) return <ArticleEditorBlocks />;
     if (showWorkshopEditor) return <WorkshopEditor />;
@@ -202,7 +211,6 @@ function App() {
   // A key that changes whenever the active top-level view changes, so the page
   // entrance animation replays on every navigation.
   const viewKey = (
-    (showForgotPassword && 'forgot') ||
     (showLogin && 'login') ||
     (showEditor && 'editor') ||
     (showWorkshopEditor && 'workshopEditor') ||

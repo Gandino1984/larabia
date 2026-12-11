@@ -54,7 +54,8 @@ export const AuthorProvider = ({ children }) => {
   const fetchAllProfilesAdmin = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await axiosInstance.get('/author-profile/all');
+      // Super admins only (the server checks who's asking).
+      const response = await axiosInstance.get('/author-profile/all', { headers: { 'x-user-id': callerId } });
 
       if (!response.data.error) {
         setAllProfilesAdmin(response.data.data || []);
@@ -70,7 +71,7 @@ export const AuthorProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [showError]);
+  }, [showError, callerId]);
 
   /**
    * Fetch all editor users (super admin only) — with the authors they

@@ -13,7 +13,6 @@ export const UIProvider = ({ children }) => {
   const [showProjectsList, setShowProjectsList] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [showAuthors, setShowAuthors] = useState(false);
   const [showAuthorEditor, setShowAuthorEditor] = useState(false);
   const [showAuthorProfile, setShowAuthorProfile] = useState(false);
@@ -145,7 +144,6 @@ export const UIProvider = ({ children }) => {
     setShowProjectsList(false);
     setShowEditor(false);
     setShowLogin(false);
-    setShowForgotPassword(false);
     setShowAuthors(false);
     setShowAuthorEditor(false);
     setShowAuthorProfile(false);
@@ -284,11 +282,6 @@ export const UIProvider = ({ children }) => {
   const navigateToLogin = () => {
     resetAllViews();
     setShowLogin(true);
-  };
-
-  const navigateToForgotPassword = () => {
-    resetAllViews();
-    setShowForgotPassword(true);
   };
 
   const navigateToAuthors = () => {
@@ -517,7 +510,6 @@ export const UIProvider = ({ children }) => {
     showArticlesList,
     showEditor,
     showLogin,
-    showForgotPassword,
     showAuthors,
     showAuthorEditor,
     showAuthorProfile,
@@ -561,7 +553,6 @@ export const UIProvider = ({ children }) => {
     openEditorToEdit,
     setOpenEditorToEdit,
     navigateToLogin,
-    navigateToForgotPassword,
     navigateToAuthors,
     navigateToAuthorEditor,
     navigateToAuthorEditorForProfile,

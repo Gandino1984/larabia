@@ -1316,6 +1316,8 @@
   "auth.forgot.subtitle": "Enter your email and we will send you instructions",
   "auth.forgot.emailPlaceholder": "you@email.com",
   "auth.forgot.send": "Send instructions",
+  "auth.session.expired": "Your session has expired. Sign in again with Google to carry on.",
+  "auth.session.signInAgain": "We’ve strengthened the magazine’s security: please sign in again with Google, just this once.",
   "editor.blocks.iframeLabel": "Embedded content",
   "editor.blocks.iframeUrl": "URL of the content to embed (YouTube, Vimeo, Google Maps, etc.)",
   "editor.blocks.width": "Width",

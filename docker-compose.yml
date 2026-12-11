@@ -60,6 +60,8 @@ services:
       - SUPER_ADMIN_EMAILS=${SUPER_ADMIN_EMAILS}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      # Signs the sessions (back-end utils/session.js): 32+ random characters.
+      - SESSION_SECRET=${SESSION_SECRET}
       # Stripe (paid reader subscriptions) — empty = feature off
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}

@@ -1,7 +1,17 @@
 // magazine-front/src/app_context/AuthContext.jsx
-import { createContext, useContext, useState, useEffect } from 'react';
-import i18n from '../i18n/config';
-import axiosInstance from '../utils/axiosConfig';
+//
+// The signed-in person. Signing in with Google (the only way in) gives back
+// the account and its signed session (`token`, back-end utils/session.js);
+// both are kept in localStorage as `currentUser`, and utils/axiosConfig.js
+// sends the token on every request. The server only believes who's acting
+// (x-user-id) with a valid token of that same person.
+// - A session saved before signed sessions existed (no token) isn't restored:
+//   the person signs in again once (sessionNotice 'signInAgain').
+// - When the server says a session is no longer valid (401 session_*),
+//   axiosConfig fires SESSION_ENDED_EVENT and the person is signed out here
+//   (sessionNotice 'expired'). App.jsx shows the notice.
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import axiosInstance, { SESSION_ENDED_EVENT } from '../utils/axiosConfig';
 
 const AuthContext = createContext();
 
@@ -13,20 +23,44 @@ const sameValue = (field, a, b) => (field.startsWith('is_') || field === 'receiv
 export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Why the person was just signed out: 'signInAgain' | 'expired' | null.
+  const [sessionNotice, setSessionNotice] = useState(null);
+  const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
 
   // Load user from localStorage on mount
   useEffect(() => {
-    const storedUser = localStorage.getItem('currentUser');
+    let storedUser = null;
+    try { storedUser = localStorage.getItem('currentUser'); } catch { /* ignore */ }
     if (storedUser) {
       try {
         const user = JSON.parse(storedUser);
-        setCurrentUser(user);
+        if (user?.id_user && typeof user.token === 'string' && user.token) {
+          setCurrentUser(user);
+        } else {
+          // Saved before signed sessions: no longer valid.
+          try { localStorage.removeItem('currentUser'); } catch { /* ignore */ }
+          if (user?.id_user) setSessionNotice('signInAgain');
+        }
       } catch (err) {
         console.error('Error parsing stored user:', err);
-        localStorage.removeItem('currentUser');
+        try { localStorage.removeItem('currentUser'); } catch { /* ignore */ }
       }
     }
     setLoading(false);
+  }, []);
+
+  // The server said this session is no longer valid (expired, or not this
+  // person's): signed out, and told why.
+  useEffect(() => {
+    const ended = () => {
+      setCurrentUser((prev) => {
+        if (prev) setSessionNotice('expired');
+        return null;
+      });
+      try { localStorage.removeItem('currentUser'); } catch { /* ignore */ }
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, ended);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, ended);
   }, []);
 
   // The session copy (localStorage) is the user as they were at sign-in:
@@ -40,12 +74,14 @@ export const AuthProvider = ({ children }) => {
       try {
         const res = await axiosInstance.post('/user/byId', { id_user: id });
         const fresh = res.data?.data;
+        // A new session token each time: a session in use never runs out.
+        const token = typeof res.data?.token === 'string' ? res.data.token : null;
         if (!fresh || fresh.id_user !== id) return;
         setCurrentUser((prev) => {
           if (!prev || prev.id_user !== id) return prev;
           const changed = SESSION_FIELDS.some((f) => fresh[f] !== undefined && sameValue(f, fresh[f], prev[f]) === false);
-          if (!changed) return prev;
-          const next = { ...prev };
+          if (!changed && (!token || token === prev.token)) return prev;
+          const next = { ...prev, ...(token ? { token } : {}) };
           for (const f of SESSION_FIELDS) if (fresh[f] !== undefined) next[f] = fresh[f];
           try { localStorage.setItem('currentUser', JSON.stringify(next)); } catch { /* ignore */ }
           return next;
@@ -57,58 +93,24 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('focus', refresh);
   }, [currentUser?.id_user]);
 
-  const login = async (username, password) => {
-    try {
-      const response = await axiosInstance.post('/user/login', {
-        name_user: username,
-        pass_user: password
-      });
-
-      if (response.data.error) {
-        return { error: response.data.error };
-      }
-
-      const user = response.data.data;
-      setCurrentUser(user);
-      localStorage.setItem('currentUser', JSON.stringify(user));
-
-      return { success: true, user };
-    } catch (err) {
-      console.error('Login error:', err);
-      return { error: i18n.t('messages.error.login', 'Error al iniciar sesión') };
-    }
-  };
-
   const logout = () => {
     setCurrentUser(null);
-    localStorage.removeItem('currentUser');
+    try { localStorage.removeItem('currentUser'); } catch { /* ignore */ }
   };
 
-  const register = async (userData) => {
-    try {
-      const response = await axiosInstance.post('/user/register', userData);
-
-      if (response.data.error) {
-        return { error: response.data.error };
-      }
-
-      return { success: true, data: response.data.data };
-    } catch (err) {
-      console.error('Registration error:', err);
-      return { error: i18n.t('messages.error.register', 'Error al registrarse') };
-    }
-  };
-
-  // Set user directly (for OAuth or other external auth)
+  // After signing in with Google: the account and its session token
+  // (components/google-auth/GoogleSignIn.jsx). Also used to update the
+  // account's data (photo…): the token is kept when the new data lacks it.
   const setUser = (userData) => {
-    setCurrentUser(userData);
-    localStorage.setItem('currentUser', JSON.stringify(userData));
+    setCurrentUser((prev) => {
+      const next = userData && !userData.token && prev?.token && prev.id_user === userData.id_user
+        ? { ...userData, token: prev.token }
+        : userData;
+      try { localStorage.setItem('currentUser', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+    setSessionNotice(null);
   };
-
-  // Debug logging
-  console.log('AuthContext - currentUser:', currentUser);
-  console.log('AuthContext - currentUser?.is_editor:', currentUser?.is_editor);
-  console.log('AuthContext - isEditor calculation:', currentUser?.is_editor === true || currentUser?.is_editor === 1);
 
   // Returns true if the current user is listed as an author of the given article.
   // Checks both the multi-author `authors` array and the legacy `author_id` field.
@@ -131,10 +133,10 @@ export const AuthProvider = ({ children }) => {
   const value = {
     currentUser,
     loading,
-    login,
     logout,
-    register,
     setUser,
+    sessionNotice,
+    clearSessionNotice,
     setCurrentUser,
     isAuthenticated: !!currentUser,
     isEditor,

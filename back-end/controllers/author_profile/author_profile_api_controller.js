@@ -1,7 +1,7 @@
 // back-end/controllers/author_profile/author_profile_api_controller.js
 import authorProfileController from "./author_profile_controller.js";
 import author_profile_model from "../../models/author_profile_model.js";
-import { requireOwnerOrSuperAdmin, roleSnapshot } from "../../utils/authHelper.js";
+import { requireOwnerOrSuperAdmin, requireSuperAdmin, roleSnapshot } from "../../utils/authHelper.js";
 import { syncUserPhoto } from "../../utils/userPhoto.js";
 
 // A profile is created / changed only by its person or a super admin (sends the 403).
@@ -13,8 +13,10 @@ const ownProfileOnly = (req, res, profileId) => requireOwnerOrSuperAdmin(req, re
     return !!profile && Number(profile.user_id) === Number(user.id_user);
 }, MINE_ONLY);
 
+// Every profile, drafts and hidden ones too: super admins only.
 async function getAll(req, res) {
     try {
+        if (!(await requireSuperAdmin(req, res))) return;
         const { error, data, message } = await authorProfileController.getAll();
         res.json({ error, data, message });
     } catch (err) {

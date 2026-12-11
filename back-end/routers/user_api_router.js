@@ -1,6 +1,5 @@
 import { Router } from "express";
 import userApiController from "../controllers/user/user_api_controller.js";
-import userController from "../controllers/user/user_controller.js";
 import { handleProfileImageUpload } from "../middleware/ProfileUploadMiddleware.js";
 import { requireSuperAdmin, requireAdmin, getRequestUser, roleSnapshot } from "../utils/authHelper.js";
 import config, { isSuperAdminEmail } from "../config/environment.js";
@@ -164,52 +163,23 @@ router.patch('/grant-role', async (req, res) => {
 // ============================================================
 // Auth
 // ============================================================
-router.post("/byId", userApiController.getById);
-router.post("/login", userApiController.login);
-router.post("/create", userApiController.create);
-router.post("/by-email", userApiController.getByEmail);
-router.post("/search-by-name", userApiController.searchByName);
-router.patch("/update", userApiController.update);
-router.delete("/remove/:id_user", userApiController.removeById);
-router.post('/register', userApiController.register);
-router.post("/details", userApiController.getByUserName);
+router.post("/byId", userApiController.getById);                 // the session's refresh: your own account (+ a new token); super admins, anyone's
+router.post("/by-email", userApiController.getByEmail);           // super admins
+router.post("/search-by-name", userApiController.searchByName);   // super admins
+router.post("/details", userApiController.getByUserName);         // super admins
+router.patch("/update", userApiController.update);                // super admins
+router.delete("/remove/:id_user", userApiController.removeById);  // super admins
 
-// Email verification
-router.post('/verify-email', async (req, res) => {
-    try {
-        const { email, token } = req.body;
-        if (!email || !token) return res.status(400).json({ error: 'Email y token son requeridos' });
-        const result = await userController.verifyEmail(email, token);
-        if (result.error) return res.status(400).json(result);
-        res.json(result);
-    } catch (error) {
-        console.error('Error verifying email:', error);
-        res.status(500).json({ error: 'Error al verificar el email', details: error.message });
-    }
-});
-
-router.post('/resend-verification', async (req, res) => {
-    try {
-        const { email } = req.body;
-        if (!email) return res.status(400).json({ error: 'Email es requerido' });
-        const result = await userController.resendVerificationEmail(email);
-        if (result.error) return res.status(400).json(result);
-        res.json(result);
-    } catch (error) {
-        console.error('Error resending verification email:', error);
-        res.status(500).json({ error: 'Error al reenviar el email de verificación', details: error.message });
-    }
-});
-
-router.post('/request-password-reset', userApiController.requestPasswordReset);
-router.post('/reset-password', userApiController.resetPasswordWithToken);
-router.post('/change-password', userApiController.changePassword);
-
-// Google OAuth
+// Google sign-in: the only way in (answers with the signed session).
 router.post('/google-auth', userApiController.googleAuth);
-router.post('/link-google', userApiController.linkGoogleAccount);
-router.post('/select-google-account', userApiController.selectGoogleAccount);
-router.post('/complete-google-registration', userApiController.completeGoogleRegistration);
+
+// Gone: passwords, email verification, account linking by hand and accounts
+// made with a password. Everything Google verifies goes through /google-auth.
+for (const gone of [
+    '/login', '/register', '/create', '/verify-email', '/resend-verification',
+    '/request-password-reset', '/reset-password', '/change-password',
+    '/link-google', '/select-google-account', '/complete-google-registration'
+]) router.post(gone, userApiController.googleOnly);
 
 // ============================================================
 // Profile image upload + serve
@@ -240,8 +210,22 @@ const handleUpload = async (req, res) => {
     }
 };
 
-router.post('/upload-image', handleProfileImageUpload, handleUpload);
-router.post('/upload-profile-image', handleProfileImageUpload, handleUpload);
+// Only your own account photo (or a super admin's change) — checked BEFORE
+// the upload, which writes uploads/user-profiles/<name>/profile.* on disk.
+const ownAccountPhotoOnly = async (req, res, next) => {
+    const userName = String(req.headers['x-user-name'] || '');
+    if (!userName || userName.includes('/') || userName.includes('\\') || userName === '.' || userName === '..') {
+        return res.status(400).json({ error: 'Usuario no especificado' });
+    }
+    const caller = await getRequestUser(req);
+    if (!caller) return res.status(403).json({ error: 'Inicia sesión para continuar', code: 'login_required' });
+    if (caller.name_user !== userName && !roleSnapshot(caller).isSuperAdmin) {
+        return res.status(403).json({ error: 'Solo puedes editar tu propio perfil', code: 'not_owner' });
+    }
+    next();
+};
+router.post('/upload-image', ownAccountPhotoOnly, handleProfileImageUpload, handleUpload);
+router.post('/upload-profile-image', ownAccountPhotoOnly, handleProfileImageUpload, handleUpload);
 router.get('/image/:userName', userApiController.getUserImage);
 
 // The photo used everywhere (utils/userPhoto.js): the photos this person has
@@ -284,9 +268,12 @@ router.post('/toggle-newsletter', async (req, res) => {
     try {
         const { id_user } = req.body;
         if (!id_user) return res.status(400).json({ error: 'id_user is required' });
-
-        const user = await user_model.findByPk(id_user);
-        if (!user) return res.status(404).json({ error: 'User not found' });
+        // Only your own subscription.
+        const user = await getRequestUser(req);
+        if (!user) return res.status(403).json({ error: 'Inicia sesión para continuar', code: 'login_required' });
+        if (Number(user.id_user) !== Number(id_user)) {
+            return res.status(403).json({ error: 'Solo puedes cambiar tu propia suscripción', code: 'not_owner' });
+        }
 
         const wanted = req.body.receives_newsletter;
         const newValue = typeof wanted === 'boolean' ? wanted : !user.receives_newsletter;

@@ -1316,6 +1316,8 @@
   "auth.forgot.subtitle": "Idatzi zure emaila eta jarraibideak bidaliko dizkizugu",
   "auth.forgot.emailPlaceholder": "zu@email.eus",
   "auth.forgot.send": "Bidali jarraibideak",
+  "auth.session.expired": "Saioa iraungi da. Sartu berriro Googlerekin jarraitzeko.",
+  "auth.session.signInAgain": "Aldizkariaren segurtasuna indartu dugu: sartu berriro Googlerekin, oraingo honetan bakarrik.",
   "editor.blocks.iframeLabel": "Txertatutako edukia",
   "editor.blocks.iframeUrl": "Txertatu beharreko edukiaren URLa (YouTube, Vimeo, Google Maps, etab.)",
   "editor.blocks.width": "Zabalera",

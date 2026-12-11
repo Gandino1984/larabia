@@ -14,6 +14,7 @@ Nació dentro de [uribarri.online](https://github.com/Gandino1984/uribarri.onlin
 - [Tecnología](#tecnología)
 - [Estructura del repositorio](#estructura-del-repositorio)
 - [Roles y permisos](#roles-y-permisos)
+- [Seguridad: sesiones y acceso](#seguridad-sesiones-y-acceso)
 - [Cómo funcionan las piezas principales](#cómo-funcionan-las-piezas-principales)
 - [Idiomas (i18n)](#idiomas-i18n)
 - [Desarrollo en local](#desarrollo-en-local)
@@ -64,7 +65,7 @@ Nació dentro de [uribarri.online](https://github.com/Gandino1984/uribarri.onlin
 - **Barra superior:** la campana va justo después de la foto de perfil; «Publica» (editoras/es en adelante) es lo último de la barra (en el móvil, un icono a la izquierda del menú). El selector de idioma es una pequeña píldora fuera de la barra, arriba a la izquierda (debajo, para quien tiene cuenta, «Reportar un error»: un círculo rojo pálido con el icono de un bicho, cuyo nombre se despliega al pasar el ratón — hacia la izquierda junto a la barra en pantallas anchas si cabe, hacia la derecha si no; el botón rojo «Hazte socio/a» va debajo de las dos; no en Admin, donde en el móvil tapaba la página), así que se ve incluso donde la barra se oculta (un artículo); en el móvil está en el menú.
 - **Reportar un error** (quien tiene cuenta; en Más, bajo «Sobre La Rabia», y el botón rojo pálido con el icono de un bicho bajo el selector de idioma, que despliega su nombre al pasar el ratón): un formulario corto («¿Qué ha pasado?»); con él van la dirección, la vista y lo que estaba abierto (un artículo…), el idioma, el tamaño de la pantalla y el navegador; la nota del formulario les pide que cuenten también dónde estaban y con qué dispositivo (`bug_reports`, `/bug-reports`, 10 por hora y persona). Se avisa a las super admins: cada uno nuevo en la campana y en los contadores de Admin; los gestionan en Admin › Errores (al abrir uno queda visto; arreglado; responder por email; eliminar).
 - **Formulario de contacto** y **newsletter** («Recomendaciones»):
-  - **Todas las cuentas nuevas la reciben**: al entrar con Google por primera vez, al registrarse con contraseña, las que crea un super admin y la autora/or o artista invitada al entrar por primera vez (su cuenta se prepara sin ella). La página de inicio de sesión lo avisa. Cualquiera la activa o la quita desde «Recomendaciones». Las cuentas anteriores no cambian.
+  - **Todas las cuentas nuevas la reciben**: al entrar con Google por primera vez, y la autora/or o artista invitada al entrar por primera vez (su cuenta se prepara sin ella). La página de inicio de sesión lo avisa. Cualquiera la activa o la quita desde «Recomendaciones». Las cuentas anteriores no cambian.
   - Cada newsletter lleva un enlace «Darme de baja» de un clic que funciona sin iniciar sesión, y una cabecera `List-Unsubscribe` para el botón propio del programa de correo (un token aleatorio por persona, `user.newsletter_token`, que nunca llega al front-end).
 
 **Tres idiomas:** castellano, inglés y euskera.
@@ -156,13 +157,22 @@ Los roles son marcas independientes en `user`; una cuenta puede tener varias.
 
 - `canCreateContent` = editor/a, admin o super admin. `canPublishDirectly` = solo super admin.
 - **Solo lo propio:** fuera de las super admins, cada persona cambia solo lo suyo: los artículos y proyectos que firma (y sus bloques, portadas…), su perfil de autora/or y su foto, su cuenta y su exposición. Crear exige ser del equipo de la revista y firmarlo (las super admins publican en nombre de otras personas). Lo comprueba el servidor (`requireOwnerOrSuperAdmin` / `requireCreator` en `utils/authHelper.js`, la autoría en `utils/ownership.js`); los roles solo cambian con `/user/grant-role`. La web envía `x-user-id` en cada escritura (`utils/axiosConfig.js`) y solo muestra «Editar» donde se puede; por ejemplo, «Editar proyecto» en el menú ⋯ de la página de un proyecto, que abre su formulario en el creador y vuelve.
-- El servidor comprueba el rol en cada petición: lee la cabecera `x-user-id` y busca al usuario (`back-end/utils/authHelper.js`).
-- Cuando se niega el acceso, el servidor responde 403 con un `code`, nunca 401: con un 401 la web cierra la sesión.
-- Los emails de `SUPER_ADMIN_EMAILS` pasan a ser super admins al iniciar sesión.
+- El servidor comprueba el rol en cada petición: lee la cabecera `x-user-id` —que solo cree con una sesión firmada válida de esa misma persona (ver [Seguridad](#seguridad-sesiones-y-acceso))— y busca al usuario (`back-end/utils/authHelper.js`). Los roles salen siempre de la base de datos, nunca del navegador.
+- Cuando se niega el acceso, el servidor responde 403 con un `code`. Un 401 significa solo que la sesión no es válida (`session_required` / `session_expired` / `session_mismatch`): la web cierra la sesión y pide volver a entrar.
+- Los emails de `SUPER_ADMIN_EMAILS` pasan a ser super admins al entrar con Google; solo cuenta el email que verifica Google.
+
+## Seguridad: sesiones y acceso
+
+- **Sesiones firmadas (JWT).** Entrar con Google, la única forma de entrar, verifica en el servidor el token de identidad de Google (`controllers/user/google_oauth_controller.js`) y responde con un **JWT (HS256)** firmado con `SESSION_SECRET`: `{ sub: <id de usuario>, iat, exp }`, válido 30 días (`back-end/utils/session.js`). La web lo guarda con la cuenta (`currentUser.token` en localStorage) y lo envía en cada petición como `Authorization: Bearer …` (`front-end/src/utils/axiosConfig.js`). Cada refresco de la sesión (`POST /user/byId`, al cargar y al volver a la pestaña) entrega uno nuevo, así que una sesión en uso no caduca.
+- **Quién actúa.** `middleware/sessionAuth.js` va antes de todas las rutas: una petición con `x-user-id` (o `x-profile-user-id`) sin un token válido de esa misma persona se rechaza con 401. Así nadie puede actuar como otra persona, ni como super admin, escribiendo una cabecera. Las peticiones sin `x-user-id` siguen como las de una visitante (lecturas públicas). Solo se acepta la cabecera exacta `{"alg":"HS256","typ":"JWT"}`.
+- **Revocar.** Los roles no van en el token (quitar un rol se aplica al momento). Cambiar `SESSION_SECRET` cierra la sesión de todo el mundo: úsalo si un token ha podido filtrarse. Sin `SESSION_SECRET` se usa una clave temporal y cada reinicio cierra todas las sesiones.
+- **Las sesiones guardadas antes de las sesiones firmadas** (sin token) no se restauran: la persona vuelve a entrar una vez y la web le explica por qué.
+- **Rutas cerradas:** contraseñas, verificación de email y recuperación de contraseña, vincular una cuenta de Google a mano y las cuentas con contraseña responden `410 google_only`. Leer cuentas (`GET /user`, `/user/by-email`, `/user/search-by-name`, `/user/details`), cambiar una a mano (`PATCH /user/update`) y todos los perfiles de autora/or con borradores (`/author-profile/all`) son para super admins; `/user/byId` da solo tu propia cuenta (las super admins, cualquiera). Newsletter y foto de la cuenta: solo las tuyas; la foto se comprueba antes de escribir nada. Los archivos privados (propuestas del Espacio abierto, trabajos enviados a convocatorias) no se sirven nunca, tampoco por la ruta de descarga de archivos de proyecto.
+- **Probar la API a mano** (sin Postman): en el servidor, `docker exec larabia_back-end node back-end/scripts/session-token.js <id_user> [minutos]` imprime un token para esa cuenta (10 minutos por defecto, 60 como mucho; `SESSION_SECRET` no sale del servidor). Después, por ejemplo, `curl -H "Authorization: Bearer <token>" -H "x-user-id: <id_user>" …`. Actúa como esa persona, con sus roles: úsalo para pruebas y deja que caduque.
 
 ## Cómo funcionan las piezas principales
 
-**Inicio de sesión:** solo con Google (Google Identity Services). Si se entra con un email que ya tiene una cuenta sin contraseña, Google se vincula a esa cuenta.
+**Inicio de sesión:** solo con Google (Google Identity Services). El servidor verifica el token de identidad de Google y responde con la sesión firmada ([Seguridad](#seguridad-sesiones-y-acceso)). Si se entra con un email cuya cuenta aún no está vinculada a Google (una que un super admin preparó para una autora/or o artista invitada), se vincula: Google ha verificado el email. Si el email ya está vinculado a otra cuenta de Google, se rechaza.
 
 **Revisión:**
 
@@ -275,7 +285,7 @@ Producción está en un VPS: **https://larabiamag.com** (+ `www.`) y **https://a
 ### Primera puesta en marcha
 
 1. Clona el repositorio en el VPS (por ejemplo, `~/larabia`).
-2. Copia `.env.example` a `.env` y rellénalo. Los valores por defecto apuntan a `larabiamag.com` / `api.larabiamag.com`.
+2. Copia `.env.example` a `.env` y rellénalo. Los valores por defecto apuntan a `larabiamag.com` / `api.larabiamag.com`. Pon `SESSION_SECRET` (`openssl rand -hex 32`).
 3. Arranca: `docker compose up -d --build`. El primer arranque de la base de datos ejecuta `back-end/migrations/001_init_schema.sql`.
 4. Mira cómo se emiten los certificados: `docker logs -f nginx-proxy-le | grep larabiamag`.
 5. Comprueba `https://larabiamag.com` y `https://api.larabiamag.com/health`.
@@ -324,7 +334,7 @@ El esquema está en `back-end/migrations/` ([README](back-end/migrations/README.
 - **Mayúsculas solo en botones de verdad.** Insignias, avisos y textos pulsables mantienen su caja (`text-transform: none`).
 - **Primero el móvil:** comprueba cada pantalla a 390 px de ancho además de en escritorio.
 - **Motor de paisajes sonoros:** no se tocan `src/paisaje/converter`, `styles`, `wizard` ni la lógica del reproductor; el código de la revista va en `integration/`.
-- **Peticiones autenticadas:** pasan `headers: { 'x-user-id': currentUser.id_user }` explícitamente.
+- **Peticiones autenticadas:** pasan `headers: { 'x-user-id': currentUser.id_user }` explícitamente (axios la añade solo en las escrituras, y el token de sesión en todas las peticiones).
 
 ## Créditos
 

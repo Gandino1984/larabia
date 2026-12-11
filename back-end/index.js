@@ -47,6 +47,7 @@ import { syncChatTables } from './models/chat_models.js';
 import subscriptionApiController from './controllers/subscription/subscription_api_controller.js';
 import { PAISAJE_DIR, ensureDirs as ensurePaisajeDirs, cleanupOrphans as cleanupPaisajeOrphans } from './controllers/paisaje/paisaje_store.js';
 import { isPrivateUploadPath } from './controllers/open_space/proposal_store.js';
+import { sessionAuth } from './middleware/sessionAuth.js';
 
 dotenv.config();
 
@@ -54,6 +55,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+// Don't announce the framework in every answer.
+app.disable('x-powered-by');
 // 3000 in the container; BACKEND_LISTEN_PORT only for running it locally
 // next to other services.
 const INTERNAL_PORT = Number(process.env.BACKEND_LISTEN_PORT) || 3000;
@@ -88,6 +91,10 @@ app.use('/paisaje-files', cors(config.cors), (req, res, next) =>
 
 // Messages of the JSON answers in the reader's language (i18n/messages.js).
 app.use(translateResponses);
+
+// Who is calling: x-user-id only counts with a valid signed session of that
+// same person (middleware/sessionAuth.js, utils/session.js).
+app.use(sessionAuth);
 
 app.use("/", router);
 
