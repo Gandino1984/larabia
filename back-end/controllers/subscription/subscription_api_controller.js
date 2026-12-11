@@ -221,6 +221,24 @@ async function getSubscribers(req, res) {
     }
 }
 
+// Whether a stored Stripe customer exists in the account the key belongs to.
+// One made in test mode doesn't exist in live mode (and the other way round),
+// and a customer deleted in the Dashboard is gone too.
+async function usableCustomer(customerId) {
+    if (!customerId) return false;
+    try {
+        const customer = await stripe.customers.retrieve(customerId);
+        return !customer.deleted;
+    } catch (err) {
+        if (err?.code === 'resource_missing' || err?.statusCode === 404) return false;
+        throw err;
+    }
+}
+const NO_STRIPE = {
+    stripe_customer_id: null, stripe_subscription_id: null, status: null, plan: null,
+    current_period_end: null, cancel_at_period_end: false
+};
+
 // POST /subscription/checkout { plan } — start Stripe Checkout; returns its URL.
 async function createCheckout(req, res) {
     if (!isEnabled()) return res.status(503).json({ error: 'Todavía no es posible hacerse socio/a' });
@@ -236,6 +254,14 @@ async function createCheckout(req, res) {
 
     try {
         let row = await reader_subscription_model.findOne({ where: { user_id: user.id_user } });
+        // Stripe data from another account or mode (test → live): forgotten,
+        // so it neither blocks joining nor breaks the payment (complimentary
+        // memberships stay).
+        if (row?.stripe_customer_id && !(await usableCustomer(row.stripe_customer_id))) {
+            console.log(`[subscription] forgetting customer ${row.stripe_customer_id} of user ${user.id_user}: not in this Stripe account`);
+            await row.update(NO_STRIPE);
+            subscribersCache = null;
+        }
         if (isActive(row)) return res.status(409).json({ error: 'Ya eres socio/a' });
 
         // One Stripe customer per user, reused across checkouts.
