@@ -122,6 +122,30 @@
   font-size: 0.8rem;
 }
 
+/* Aviso legal · Privacidad · Cuota de socia/o */
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.6rem;
+}
+.footer-legal-link {
+  padding: 0.2rem 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  text-transform: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.footer-legal-link:hover,
+.footer-legal-link:focus-visible { opacity: 1; }
+
 /* Small Mobile: 480px and up */
 @media (min-width: 480px) {
   .footer {

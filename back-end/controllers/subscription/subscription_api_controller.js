@@ -9,18 +9,23 @@
 //   STRIPE_SECRET_KEY       sk_test_… / sk_live_…
 //   STRIPE_WEBHOOK_SECRET   whsec_… (from the webhook endpoint in Stripe)
 //   STRIPE_PRICE_MONTHLY    price_… (recurring monthly price)
-//   STRIPE_PRICE_YEARLY     price_… (recurring yearly price)
+//   STRIPE_PRICE_YEARLY     price_… (recurring yearly price; optional)
+//   STRIPE_PORTAL_CONFIGURATION  bpc_… (optional) the customer portal set up
+//                           by scripts/stripe-setup.js; else Stripe's default
 //   FRONTEND_URL            where Stripe sends the reader back
 //   MEMBERSHIP_PUBLIC       'true' = anyone can become a member. Otherwise
 //                           (default) only admins and super admins see «Hazte
 //                           socio/a» and can pay — to test it before opening it.
 // Until STRIPE_SECRET_KEY and at least one price are set, the feature reports
 // itself as disabled and the front-end hides the subscribe button.
+// Setting up a Stripe account (live or test): scripts/stripe-setup.js and
+// README › Membership with Stripe.
 //
 // Super admins can also give a complimentary subscription (no Stripe): the
 // reader is a subscriber like a paying one — same badge, workshops.
 import Stripe from 'stripe';
 import { getRequestUser, roleSnapshot } from '../../utils/authHelper.js';
+import { requestLang } from '../../i18n/translateResponses.js';
 import user_model from '../../models/user_model.js';
 import reader_subscription_model, {
     ACTIVE_STATUSES, isPaid, isLiveSubscription, liveSubscriptionWhere
@@ -35,6 +40,15 @@ const frontendUrl = () => (process.env.FRONTEND_URL || 'https://larabiamag.com')
 
 const isEnabled = () => !!stripe && (!!PLANS.monthly || !!PLANS.yearly);
 const isPublic = () => process.env.MEMBERSHIP_PUBLIC === 'true';
+
+// Stripe's pages in the reader's language (Stripe has no Basque: Spanish).
+const stripeLocale = (req) => (requestLang(req) === 'en' ? 'en' : 'es');
+// Under the pay button on Stripe's page: what is being paid for.
+const CHECKOUT_NOTE = {
+    es: 'Cuota de socia/o de la Asociación Cultural La Rabia. Sin permanencia: puedes darte de baja cuando quieras desde tu perfil.',
+    en: 'Membership fee of the Asociación Cultural La Rabia. No commitment: you can cancel whenever you like from your profile.',
+    eu: 'La Rabia Kultur Elkartearen bazkide-kuota. Iraunkortasunik gabe: nahi duzunean eman dezakezu baja zure profiletik.'
+};
 const planForPrice = (priceId) => Object.keys(PLANS).find((k) => PLANS[k] && PLANS[k] === priceId) || null;
 
 // Price amounts are read from Stripe once and cached (they rarely change).
@@ -163,7 +177,7 @@ async function getConfig(req, res) {
 const lastSelfCheck = new Map();
 async function getMine(req, res) {
     const user = await getRequestUser(req);
-    if (!user) return res.status(401).json({ error: 'Autenticación requerida' });
+    if (!user) return res.status(403).json({ error: 'Autenticación requerida', code: 'login_required' });
     let row = await reader_subscription_model.findOne({ where: { user_id: user.id_user } });
     if (stripe && row?.stripe_customer_id && !isActive(row)
         && Date.now() - (lastSelfCheck.get(user.id_user) || 0) > 15 * 1000) {
@@ -211,7 +225,7 @@ async function getSubscribers(req, res) {
 async function createCheckout(req, res) {
     if (!isEnabled()) return res.status(503).json({ error: 'Todavía no es posible hacerse socio/a' });
     const user = await getRequestUser(req);
-    if (!user) return res.status(401).json({ error: 'Inicia sesión para hacerte socio/a' });
+    if (!user) return res.status(403).json({ error: 'Inicia sesión para hacerte socio/a', code: 'login_required' });
     const role = roleSnapshot(user);
     if (!isPublic() && !role.isAdmin && !role.isSuperAdmin) {
         return res.status(403).json({ error: 'Hacerse socio/a todavía no está abierto', code: 'not_open' });
@@ -243,7 +257,8 @@ async function createCheckout(req, res) {
             client_reference_id: String(user.id_user),
             line_items: [{ price: priceId, quantity: 1 }],
             subscription_data: { metadata: { user_id: String(user.id_user), plan } },
-            allow_promotion_codes: true,
+            locale: stripeLocale(req),
+            custom_text: { submit: { message: CHECKOUT_NOTE[requestLang(req)] || CHECKOUT_NOTE.es } },
             success_url: `${frontendUrl()}/?subscription=success`,
             cancel_url: `${frontendUrl()}/?subscription=cancel`
         });
@@ -258,13 +273,15 @@ async function createCheckout(req, res) {
 async function createPortal(req, res) {
     if (!stripe) return res.status(503).json({ error: 'Todavía no es posible hacerse socio/a' });
     const user = await getRequestUser(req);
-    if (!user) return res.status(401).json({ error: 'Autenticación requerida' });
+    if (!user) return res.status(403).json({ error: 'Autenticación requerida', code: 'login_required' });
     const row = await reader_subscription_model.findOne({ where: { user_id: user.id_user } });
     if (!row?.stripe_customer_id) return res.status(404).json({ error: 'No eres socio/a' });
     try {
         const portal = await stripe.billingPortal.sessions.create({
             customer: row.stripe_customer_id,
-            return_url: `${frontendUrl()}/`
+            return_url: `${frontendUrl()}/`,
+            locale: stripeLocale(req),
+            ...(process.env.STRIPE_PORTAL_CONFIGURATION ? { configuration: process.env.STRIPE_PORTAL_CONFIGURATION } : {})
         });
         res.json({ error: null, data: { url: portal.url } });
     } catch (err) {

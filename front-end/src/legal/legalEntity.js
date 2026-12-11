@@ -1,0 +1,33 @@
+// front-end/src/legal/legalEntity.js
+//
+// Who is behind the site: the data the legal pages show (Aviso legal,
+// Privacidad, Condiciones de la cuota — legalTexts.js, LegalPage.jsx).
+// Change it here and only here. The CIF is provisional: update it when the
+// definitive one arrives.
+//
+// Until `address` and `email` are filled in, LEGAL_READY is false and the
+// links to the legal pages (footer, «Hazte socio/a», sign-in) stay hidden;
+// the pages themselves still open from their links (?legal=aviso|privacidad|cuota).
+export const LEGAL_ENTITY = {
+  name: 'Asociación Cultural La Rabia',
+  nif: 'G32541559',
+  nifProvisional: true,
+  // Domicilio social (street, number, postcode, town).
+  address: '',
+  // An e-mail address of the association that someone reads: the legal pages
+  // give it for questions, data-protection requests and refunds.
+  email: '',
+  // e.g. «Registro General de Asociaciones del País Vasco, n.º AS/B/…» (optional).
+  registry: '',
+  site: 'larabiamag.com',
+  // The monthly membership fee as written in the conditions.
+  fee: { es: '3 €', en: '€3', eu: '3 €' },
+  // Where the server runs (privacy policy).
+  hosting: 'OVHcloud',
+  // Last change to the legal texts (shown on the pages).
+  updated: '2026-12-11'
+};
+
+export const LEGAL_DOCS = ['aviso', 'privacidad', 'cuota'];
+
+export const LEGAL_READY = !!(LEGAL_ENTITY.address && LEGAL_ENTITY.email);

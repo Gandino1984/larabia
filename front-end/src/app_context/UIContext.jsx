@@ -35,6 +35,9 @@ export const UIProvider = ({ children }) => {
   const [galleryView, setGalleryView] = useState({ exhibitionId: null, chat: false, tab: 'works', conversationId: null, forUser: null, focusPiece: null, focusWork: null, focusComments: false });
   const [showWorkshopDetail, setShowWorkshopDetail] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  // The legal pages (components/legal/LegalPage.jsx): 'aviso' | 'privacidad' | 'cuota'.
+  const [showLegal, setShowLegal] = useState(false);
+  const [legalDoc, setLegalDoc] = useState('aviso');
   const [showAdmin, setShowAdmin] = useState(false);
   // The tab Admin opens on (navigateToAdmin('workshops')…).
   const [adminTab, setAdminTab] = useState('users');
@@ -158,6 +161,7 @@ export const UIProvider = ({ children }) => {
     setShowExhibition(false);
     setShowMyGallery(false);
     setShowAbout(false);
+    setShowLegal(false);
     setShowAdmin(false);
     setShowWorkshopEditor(false);
   };
@@ -445,6 +449,13 @@ export const UIProvider = ({ children }) => {
     setShowAbout(true);
   };
 
+  const navigateToLegal = (doc = 'aviso') => {
+    setPreviousView('home');
+    resetAllViews();
+    setLegalDoc(doc);
+    setShowLegal(true);
+  };
+
   const navigateToAdmin = (tab) => {
     setPreviousView('home');
     resetAllViews();
@@ -589,6 +600,9 @@ export const UIProvider = ({ children }) => {
     adminTab,
     showAbout,
     navigateToAbout,
+    showLegal,
+    legalDoc,
+    navigateToLegal,
     showAdmin,
     navigateToAdmin,
     navigateBack,

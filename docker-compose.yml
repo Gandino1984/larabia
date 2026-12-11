@@ -67,6 +67,8 @@ services:
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - STRIPE_PRICE_MONTHLY=${STRIPE_PRICE_MONTHLY:-}
       - STRIPE_PRICE_YEARLY=${STRIPE_PRICE_YEARLY:-}
+      # The customer portal made by back-end/scripts/stripe-setup.js (optional)
+      - STRIPE_PORTAL_CONFIGURATION=${STRIPE_PORTAL_CONFIGURATION:-}
       # 'true' opens «Hazte socio/a» to everyone; otherwise only admins (testing).
       - MEMBERSHIP_PUBLIC=${MEMBERSHIP_PUBLIC:-false}
       # nginx-proxy + Let's Encrypt companion read these labels to route traffic + mint a cert.

@@ -28,6 +28,8 @@ import OpenMicPublications from './components/openmic/OpenMicPublications';
 import ActivityProposalsPage from './components/activityProposals/ActivityProposalsPage';
 import CategorySectionPage from './components/magazine/CategorySectionPage';
 import AboutRabia from './components/magazine/AboutRabia';
+import LegalPage from './components/legal/LegalPage';
+import { LEGAL_DOCS } from './legal/legalEntity';
 import WorkshopsList from './components/workshops/WorkshopsList';
 import WorkshopDetail from './components/workshops/WorkshopDetail';
 import GalleryPage from './components/gallery/GalleryPage';
@@ -45,7 +47,7 @@ import { useAuthor } from './app_context/AuthorContext';
 import './App.css';
 
 function App() {
-  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, authorCardUser, closeAuthorCard } = useUI();
+  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showLegal, navigateToLegal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, authorCardUser, closeAuthorCard } = useUI();
   const { fetchArticleById, featuredLoaded } = useMagazine();
   const { authorProfiles, fetchAllProfiles, authorPhotoOf } = useAuthor();
   const { currentUser, setUser, loading: authLoading, sessionNotice, clearSessionNotice } = useAuth();
@@ -87,6 +89,19 @@ function App() {
     });
     setPendingArticleId(null);
   }, [pendingArticleId, authLoading, fetchArticleById, navigateToArticle]);
+
+  // A legal page's own link (?legal=aviso|privacidad|cuota — the footer,
+  // Stripe's customer portal).
+  const legalHandled = useRef(false);
+  useEffect(() => {
+    if (legalHandled.current || authLoading) return;
+    legalHandled.current = true;
+    const doc = new URLSearchParams(window.location.search).get('legal');
+    if (!doc || !LEGAL_DOCS.includes(doc)) return;
+    window.history.replaceState({}, '', '/');
+    navigateToLegal(doc);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading]);
 
   // «Darme de baja» from a newsletter email (?newsletter_unsubscribe=<token>):
   // no sign-in needed. If it's the signed-in reader's, their copy follows.
@@ -200,6 +215,7 @@ function App() {
     if (showExhibition) return <ExhibitionPage key={galleryView.exhibitionId} />;
     if (showMyGallery) return <MyGallery key={`${galleryView.tab}-${galleryView.conversationId}-${galleryView.forUser?.id_user || ''}`} />;
     if (showAbout) return <AboutRabia />;
+    if (showLegal) return <LegalPage />;
     if (showArticleDetail) return <ArticleDetail previewMode={isPreview} />;
     if (showArticlesList) return <ArticlesList />;
     if (showHome) return <HomePage ready={appReady} />;
@@ -230,6 +246,7 @@ function App() {
     (showExhibition && `exhibition-${galleryView.exhibitionId}`) ||
     (showMyGallery && 'myGallery') ||
     (showAbout && 'about') ||
+    (showLegal && 'legal') ||
     (showArticleDetail && 'articleDetail') ||
     (showArticlesList && 'articlesList') ||
     (showHome && 'home') ||

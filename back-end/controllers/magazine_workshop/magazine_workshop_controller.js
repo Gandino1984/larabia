@@ -173,13 +173,13 @@ function spotsSummary(workshop, count, pending = 0) {
 }
 
 // Who of these users can book this workshop: anyone if it's free; otherwise
-// the magazine team (editors, admins, super admins) and socios/as (paying or
-// complimentary). `users` carry id_user and the role flags.
+// super admins and socios/as (paying or complimentary) — not editors or
+// admins (user, 2026-12-11). `users` carry id_user and the role flags.
 async function bookableUserIds(users, { free = false } = {}) {
     if (free) return new Set(users.map(u => u.id_user));
     const truthy = (v) => v === true || v === 1;
     const ids = new Set(users
-        .filter(u => truthy(u.is_editor) || truthy(u.is_admin) || truthy(u.is_super_admin))
+        .filter(u => truthy(u.is_super_admin))
         .map(u => u.id_user));
     const rest = users.map(u => u.id_user).filter(id => !ids.has(id));
     if (rest.length > 0) {

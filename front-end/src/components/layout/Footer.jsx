@@ -2,11 +2,12 @@
 import { useTranslation } from 'react-i18next';
 import { useUI } from '../../app_context/UIContext';
 import { useMetadata } from '../../app_context/MetadataContext';
+import { LEGAL_DOCS, LEGAL_READY } from '../../legal/legalEntity';
 import './Footer.css';
 
 function Footer() {
   const { t } = useTranslation();
-  const { openContactModal, openNewsletterModal } = useUI();
+  const { openContactModal, openNewsletterModal, navigateToLegal } = useUI();
   const { metadata, resolveLogoUrl } = useMetadata();
   const logoSrc = resolveLogoUrl(metadata.logo_light) || '/LogoLaRabiaWhite.png';
 
@@ -36,6 +37,15 @@ function Footer() {
         </div>
 
         <div className="footer-bottom">
+          {LEGAL_READY && (
+            <nav className="footer-legal" aria-label={t('legal.navLabel', 'Textos legales')}>
+              {LEGAL_DOCS.map((d) => (
+                <button key={d} type="button" className="footer-legal-link" onClick={() => navigateToLegal(d)}>
+                  {t(`legal.tabs.${d}`)}
+                </button>
+              ))}
+            </nav>
+          )}
           <p>{t('footer.copyright')}</p>
         </div>
       </div>

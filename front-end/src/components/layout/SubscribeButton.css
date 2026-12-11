@@ -280,6 +280,15 @@
   opacity: 0.6;
   cursor: wait;
 }
+/* «Al continuar aceptas las condiciones… y la política…» (LegalConsent) */
+.subscribe-modal__consent {
+  margin: 0.6rem 0 0;
+  color: #777777;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .subscribe-modal__note {
   display: flex;
   align-items: center;

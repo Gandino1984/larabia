@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, Lock, Check, Flame } from 'lucide-react';
 import { useSubscription } from '../../app_context/SubscriptionContext';
+import LegalConsent from '../legal/LegalConsent';
 import './SubscribeButton.css';
 
 function SubscribeModal({ onClose }) {
@@ -120,6 +121,13 @@ function SubscribeModal({ onClose }) {
           <Lock size={14} />
           {t('subscription.secure', 'Pago seguro con Stripe. Puedes darte de baja cuando quieras.')}
         </p>
+        <LegalConsent
+          i18nKey="subscription.consent"
+          defaultValue="Al continuar aceptas las {{terms}} y la {{privacy}}."
+          docs={{ terms: 'cuota', privacy: 'privacidad' }}
+          onNavigate={onClose}
+          className="legal-consent subscribe-modal__consent"
+        />
       </div>
     </div>,
     document.body

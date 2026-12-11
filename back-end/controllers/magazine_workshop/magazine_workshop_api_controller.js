@@ -71,7 +71,7 @@ async function requireWorkshopManager(req, res, workshopId) {
  *   - signed-in readers: the workshop page;
  *   - booking a place: anyone signed in if the workshop is free
  *     (`free_workshop`); otherwise socios/as (paying or complimentary) and
- *     the magazine team — editors, admins, super admins;
+ *     super admins only (user, 2026-12-11) — not editors or admins;
  *   - the workshop's managers: its participants and invitations (and
  *     managing them: invite, remove, block).
  * Booking standing: { user, code } where code is null (can book),
@@ -82,12 +82,18 @@ async function hasActiveSubscription(userId) {
     return isLiveSubscription(sub);
 }
 
+// Who can take part in a workshop for socios/as: socios/as (paying or
+// complimentary) and super admins.
+async function canJoinPaidWorkshops(user) {
+    if (!user) return false;
+    return roleSnapshot(user).isSuperAdmin || await hasActiveSubscription(user.id_user);
+}
+
 async function workshopAccess(req, workshop) {
     const user = await getRequestUser(req);
     if (!user) return { user: null, code: 'login_required' };
     if (workshop?.free_workshop) return { user, code: null };
-    if (roleSnapshot(user).canCreateContent) return { user, code: null };
-    if (await hasActiveSubscription(user.id_user)) return { user, code: null };
+    if (await canJoinPaidWorkshops(user)) return { user, code: null };
     return { user, code: 'subscription_required' };
 }
 
@@ -136,7 +142,7 @@ async function getAll(req, res) {
         if (error) return res.json({ error, data });
         const user = await getRequestUser(req);
         let list = user
-            ? await magazineWorkshopController.personalize(data, user.id_user, await hasActiveSubscription(user.id_user))
+            ? await magazineWorkshopController.personalize(data, user.id_user, await canJoinPaidWorkshops(user))
             : data;
         if (user) {
             // Whoever runs a workshop doesn't ask for a place in it: they open
@@ -184,7 +190,7 @@ async function getById(req, res) {
         const participants = data.participants || [];
         let bookingCode = null;
         if (await magazineWorkshopController.isBlocked(id_workshop, user.id_user)) bookingCode = 'blocked';
-        else if (!data.free_workshop && !roleSnapshot(user).canCreateContent && !(await hasActiveSubscription(user.id_user))) {
+        else if (!data.free_workshop && !(await canJoinPaidWorkshops(user))) {
             bookingCode = 'subscription_required';
         }
 
@@ -203,7 +209,7 @@ async function getById(req, res) {
             reserved: out.reserved_by_me,
             blocked: bookingCode === 'blocked',
             request: out.my_spot_request?.status || null,
-            isMember: out.is_member
+            isMember: out.is_member || roleSnapshot(user).isSuperAdmin
         });
         // A contest: the reader's own work, and how many works came in (managers).
         if (isContest(data)) {
@@ -440,7 +446,7 @@ async function requestSpot(req, res) {
         if (!user) return res.status(403).json({ error: 'Inicia sesión para pedir una plaza', code: 'login_required' });
         // A free workshop: anyone signed in. Otherwise socios/as only.
         const workshop = await magazine_workshop_model.findByPk(req.params.id_workshop, { attributes: ['id_workshop', 'free_workshop'] });
-        if (!workshop?.free_workshop && !(await hasActiveSubscription(user.id_user))) {
+        if (!workshop?.free_workshop && !(await canJoinPaidWorkshops(user))) {
             return res.status(403).json({ error: 'Solo los socios/as de la revista pueden pedir una plaza extra', code: 'membership_required' });
         }
         const result = await magazineWorkshopController.requestSpot(req.params.id_workshop, user.id_user, req.body?.message);
