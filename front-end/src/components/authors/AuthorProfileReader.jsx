@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useAuthor } from '../../app_context/AuthorContext';
-import { Globe, Twitter, Instagram, BookOpen, Edit, Images } from 'lucide-react';
+import { BookOpen, Edit, Images } from 'lucide-react';
 import ChatButton from '../chat/ChatButton';
+import AuthorSocialLinks from './AuthorSocialLinks';
 import './AuthorProfileReader.css';
 import { personPhotoUrl } from '../../utils/userPhoto';
 
@@ -85,7 +86,10 @@ function AuthorProfileReader() {
 
             <div className="profile-info-section">
               <div className="profile-name-row">
-                <h2 className="profile-name">{profile.display_name}</h2>
+                <div className="profile-name-line">
+                  <h2 className="profile-name">{profile.display_name}</h2>
+                  <AuthorSocialLinks profile={profile} size={20} />
+                </div>
                 {profile.specialty_tags && profile.specialty_tags.length > 0 && (
                   <div className="profile-tags">
                     {profile.specialty_tags.map((tag, idx) => (
@@ -94,47 +98,6 @@ function AuthorProfileReader() {
                   </div>
                 )}
               </div>
-
-              {(profile.website_url || profile.twitter_handle || profile.instagram_handle) && (
-                <div className="profile-social-links">
-                  {profile.website_url && (
-                    <a
-                      href={profile.website_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="social-link"
-                      title={t('authors.website')}
-                    >
-                      <Globe size={20} />
-                      <span>{t('authors.website')}</span>
-                    </a>
-                  )}
-                  {profile.twitter_handle && (
-                    <a
-                      href={`https://twitter.com/${profile.twitter_handle}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="social-link"
-                      title="Twitter"
-                    >
-                      <Twitter size={20} />
-                      <span>@{profile.twitter_handle}</span>
-                    </a>
-                  )}
-                  {profile.instagram_handle && (
-                    <a
-                      href={`https://instagram.com/${profile.instagram_handle}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="social-link"
-                      title="Instagram"
-                    >
-                      <Instagram size={20} />
-                      <span>@{profile.instagram_handle}</span>
-                    </a>
-                  )}
-                </div>
-              )}
 
               {(!artist || isCreator(profile.user)) && (
                 <button

@@ -1,0 +1,33 @@
+/* An author's web / Twitter / Instagram buttons, right of their name
+   (AuthorSocialLinks.jsx: author card and profile page). */
+.author-social {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.author-social__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f0f0f0;
+  color: #1a1a1a;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.author-social__link:hover,
+.author-social__link:focus-visible {
+  background: #000000;
+  color: #ffffff;
+}
+
+/* The profile page's name is larger: slightly larger buttons. */
+.profile-name-line .author-social__link {
+  width: 40px;
+  height: 40px;
+}

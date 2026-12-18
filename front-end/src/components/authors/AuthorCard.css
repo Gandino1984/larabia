@@ -186,33 +186,6 @@
   color: #333;
 }
 
-/* Social Links */
-.social-links {
-  display: flex;
-  gap: 0.75rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid #f0f0f0;
-}
-
-.social-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #f5f5f5;
-  color: #666;
-  transition: all 0.3s;
-  text-decoration: none;
-}
-
-.social-link:hover {
-  background: #000000;
-  color: white;
-  transform: translateY(-2px);
-}
-
 /* View Publications Button */
 .btn-view-publications-card {
   display: inline-flex;
@@ -316,15 +289,18 @@
   font-style: italic;
 }
 
-/* Author name row with inline edit button */
+/* The name, with the author's web / Twitter / Instagram buttons to its right
+   (AuthorSocialLinks). A long name wraps; the buttons stay beside it. */
 .author-name-row {
   display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .author-name-row .author-name {
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Inline edit button on card (super admin) */

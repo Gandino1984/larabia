@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useAuthor } from '../../app_context/AuthorContext';
-import { Globe, Twitter, Instagram, ChevronDown, ChevronUp, BookOpen, Edit, UserPlus, Images } from 'lucide-react';
+import { ChevronDown, ChevronUp, BookOpen, Edit, UserPlus, Images } from 'lucide-react';
 import ChatButton from '../chat/ChatButton';
+import AuthorSocialLinks from './AuthorSocialLinks';
 import './AuthorCard.css';
 import { userPhotoUrl, personPhotoUrl } from '../../utils/userPhoto';
 
@@ -151,6 +152,7 @@ function AuthorCard({ profile, editorUser }) {
       <div className="author-card-content">
         <div className="author-name-row">
           <h3 className="author-name">{profile.display_name}</h3>
+          <AuthorSocialLinks profile={profile} />
         </div>
         {isSuperAdmin && inviteStatusOf(profile.user) && (
           <p className={`author-invite-status is-${inviteStatusOf(profile.user)}`}>
@@ -182,44 +184,6 @@ function AuthorCard({ profile, editorUser }) {
               </>
             )}
           </button>
-        )}
-
-        {(profile.website_url || profile.twitter_handle || profile.instagram_handle) && (
-          <div className="social-links">
-            {profile.website_url && (
-              <a
-                href={profile.website_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="social-link"
-                title={t('authors.website')}
-              >
-                <Globe size={18} />
-              </a>
-            )}
-            {profile.twitter_handle && (
-              <a
-                href={`https://twitter.com/${profile.twitter_handle}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="social-link"
-                title="Twitter"
-              >
-                <Twitter size={18} />
-              </a>
-            )}
-            {profile.instagram_handle && (
-              <a
-                href={`https://instagram.com/${profile.instagram_handle}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="social-link"
-                title="Instagram"
-              >
-                <Instagram size={18} />
-              </a>
-            )}
-          </div>
         )}
 
         {(!artist || isCreator(profile.user)) && (
