@@ -18,7 +18,7 @@ import user_model from "../../models/user_model.js";
 import {
     gallery_exhibition_model, gallery_piece_model, gallery_work_model,
     gallery_work_comment_model, gallery_work_like_model, gallery_piece_like_model,
-    COMMENT_MAX
+    COMMENT_MAX, isPublicExhibition
 } from "../../models/gallery_models.js";
 import { getRequestUser, roleSnapshot } from "../../utils/authHelper.js";
 
@@ -28,17 +28,17 @@ const cleanText = (value) => String(value ?? '').replace(/\r\n/g, '\n').trim();
 
 const withArtist = { model: gallery_exhibition_model, as: 'exhibition', include: [{ model: user_model, as: 'artist', attributes: [...PERSON, 'is_artist'] }] };
 
-/** An illustration the public sees (approved, in an artist's exhibition), or null. */
+/** An illustration the public sees (approved, in a published exhibition), or null. */
 async function publicWork(id) {
     const work = await gallery_work_model.findByPk(id, { include: [withArtist] });
-    if (!work || work.status_work !== 'approved' || !roleSnapshot(work.exhibition?.artist).isArtist) return null;
+    if (!work || work.status_work !== 'approved' || !isPublicExhibition(work.exhibition)) return null;
     return work;
 }
 
-/** An obra the public sees (in an artist's exhibition, with an approved illustration), or null. */
+/** An obra the public sees (in a published exhibition, with an approved illustration), or null. */
 async function publicPiece(id) {
     const piece = await gallery_piece_model.findByPk(id, { include: [withArtist] });
-    if (!piece || !roleSnapshot(piece.exhibition?.artist).isArtist) return null;
+    if (!piece || !isPublicExhibition(piece.exhibition)) return null;
     const shown = await gallery_work_model.count({ where: { piece_id: piece.id_piece, status_work: 'approved' } });
     return shown > 0 ? piece : null;
 }

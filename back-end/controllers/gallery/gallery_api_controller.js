@@ -15,16 +15,22 @@
 //   reviews, and super admins how many works wait.
 // - Super admins review the works and invite artists (like authors: an
 //   account for that email, accepted or declined when they first sign in).
-//   They can also prepare the gallery of someone invited, on their behalf
-//   (/gallery/for/:userId — its works need no review): hidden until the
-//   artist accepts it and takes it over; declining deletes it.
+//   They can also prepare the WHOLE gallery of an artist or someone invited,
+//   on their behalf (/gallery/for/:userId — its works need no review): the
+//   artist isn't asked until it's ready («Enviar la invitación»: offered_at),
+//   then accepts it and takes it over; declining deletes it. Until then the
+//   artist can't change it.
+// - Super admins decide whether an exhibition is visible to everyone
+//   (published_exhibition): a prepared one starts hidden and can be
+//   published before its artist accepts (user, 2026-12-17). They can also
+//   preview a hidden one.
 // Refusals are 403 with a `code` (never 401, which logs the reader out).
 import multer from "multer";
 import { Op } from "sequelize";
 import user_model from "../../models/user_model.js";
 import {
     gallery_exhibition_model, gallery_piece_model, gallery_work_model,
-    PIECES_MAX, PIECE_WORKS_MAX, WORK_DESCRIPTION_MAX
+    PIECES_MAX, PIECE_WORKS_MAX, WORK_DESCRIPTION_MAX, isPublicExhibition
 } from "../../models/gallery_models.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin } from "../../utils/authHelper.js";
 import { sanitizeUserData } from "../user/google_oauth_controller.js";
@@ -88,37 +94,56 @@ async function artistOnly(req, res, next) {
     }
 }
 
-// The person a super admin prepares a gallery for: invited, not an artist yet.
-async function invitedArtist(id, res) {
+// The artist's own exhibition (/gallery/mine…): not while the magazine
+// prepares it for them — it's theirs once they accept it.
+async function ownGallery(req, res, next) {
+    try {
+        const ex = await exhibitionOfArtist(req.galleryUser.id_user);
+        if (ex?.prepared_by) {
+            return res.status(409).json(ex.offered_at
+                ? { error: 'Te han preparado una galería: acéptala para gestionarla', code: 'gallery_offered' }
+                : { error: 'La revista está preparando tu galería: te avisaremos cuando esté lista', code: 'gallery_preparing' });
+        }
+        next();
+    } catch (err) {
+        console.error('gallery - ownGallery:', err);
+        res.status(500).json({ error: 'Error al cargar tu exposición' });
+    }
+}
+
+// Someone a super admin can prepare a gallery for: a visual artist, or
+// someone invited to be one.
+async function galleryPerson(id, res) {
     const user = await user_model.findByPk(id);
     if (!user) {
         res.status(404).json({ error: 'Esta persona no existe' });
         return null;
     }
-    if (roleSnapshot(user).isArtist) {
-        res.status(409).json({ error: `${user.name_user} ya gestiona su galería`, code: 'artist_manages' });
-        return null;
-    }
-    if (user.artist_invite_status !== 'pending') {
-        res.status(409).json({ error: 'Esta persona no tiene una invitación pendiente', code: 'not_invited' });
+    if (!roleSnapshot(user).isArtist && user.artist_invite_status !== 'pending') {
+        res.status(409).json({ error: 'Invita antes a esta persona como artista', code: 'not_invited' });
         return null;
     }
     return user;
 }
 
-// Super admins working on the gallery of someone invited (/gallery/for/:userId):
+// Super admins working on a gallery the magazine prepares (/gallery/for/:userId):
 // the artist's own handlers then run for that person. Before multer, too.
 async function onBehalf(req, res, next) {
     try {
         const admin = await requireSuperAdmin(req, res);
         if (!admin) return;
-        const user = await invitedArtist(req.params.userId, res);
+        const user = await galleryPerson(req.params.userId, res);
         if (!user) return;
-        if (!(await exhibitionOfArtist(user.id_user))) {
+        const ex = await exhibitionOfArtist(user.id_user);
+        if (!ex) {
             return res.status(404).json({ error: 'Esta persona no tiene una galería preparada', code: 'no_gallery' });
+        }
+        if (!ex.prepared_by) {
+            return res.status(409).json({ error: `${user.name_user} ya gestiona su galería`, code: 'artist_manages' });
         }
         req.galleryUser = user;
         req.galleryAdmin = admin;
+        req.galleryExhibition = ex;
         next();
     } catch (err) {
         console.error('gallery - onBehalf:', err);
@@ -167,7 +192,8 @@ async function exhibitionOfArtist(userId, { create = false, preparedBy = null } 
     let ex = await gallery_exhibition_model.findOne({ where: { user_id: userId } });
     if (!ex && create) {
         try {
-            ex = await gallery_exhibition_model.create({ user_id: userId, prepared_by: preparedBy });
+            // One the magazine prepares starts hidden: super admins publish it.
+            ex = await gallery_exhibition_model.create({ user_id: userId, prepared_by: preparedBy, published_exhibition: !preparedBy });
         } catch (err) {
             // Two requests at once (a page loading twice): the other one made it.
             if (err.name !== 'SequelizeUniqueConstraintError') throw err;
@@ -193,14 +219,15 @@ async function piecesOf(exhibitionId, { approvedOnly = false, withReview = false
 /** GET /gallery — the exhibitions with at least one approved illustration, newest first. */
 async function list(req, res) {
     try {
-        const exhibitions = await gallery_exhibition_model.findAll({
+        const exhibitions = (await gallery_exhibition_model.findAll({
+            where: { published_exhibition: true },
             include: [
-                { model: user_model, as: 'artist', attributes: [...PERSON, 'is_artist'], where: { is_artist: true } },
+                { model: user_model, as: 'artist', attributes: [...PERSON, 'is_artist'], required: true },
                 { model: gallery_work_model, as: 'works', where: { status_work: 'approved' }, required: true },
                 { model: gallery_piece_model, as: 'pieces', attributes: ['id_piece', 'position_piece'] }
             ],
             order: [['updated_at', 'DESC']]
-        });
+        })).filter(isPublicExhibition);
         res.json({
             error: null,
             data: exhibitions.map((ex) => {
@@ -227,18 +254,22 @@ async function list(req, res) {
 }
 
 /** GET /gallery/exhibition/:id — one exhibition: its obras with their approved
- *  illustrations, their likes (and the caller's) and comment counts. */
+ *  illustrations, their likes (and the caller's) and comment counts. A hidden
+ *  one only for super admins (a preview: published false). */
 async function exhibition(req, res) {
     try {
         const ex = await gallery_exhibition_model.findByPk(req.params.id, {
             include: [{ model: user_model, as: 'artist', attributes: [...PERSON, 'is_artist'] }]
         });
-        if (!ex || !roleSnapshot(ex.artist).isArtist) {
+        if (!ex) return res.status(404).json({ error: 'Esta exposición no existe' });
+        const caller = await getRequestUser(req);
+        const published = isPublicExhibition(ex);
+        if (!published && !roleSnapshot(caller).isSuperAdmin) {
             return res.status(404).json({ error: 'Esta exposición no existe' });
         }
         const shown = await piecesOf(ex.id_exhibition, { approvedOnly: true });
         if (shown.length === 0) return res.status(404).json({ error: 'Esta exposición no existe' });
-        const pieces = await withEngagement(shown, (await getRequestUser(req))?.id_user);
+        const pieces = await withEngagement(shown, caller?.id_user);
         res.json({
             error: null,
             data: {
@@ -246,6 +277,7 @@ async function exhibition(req, res) {
                 title: ex.title || null,
                 statement: ex.statement || null,
                 artist: personOf(ex.artist),
+                published,
                 pieces
             }
         });
@@ -263,15 +295,29 @@ const unlimited = (req) => !!req.galleryAdmin || roleSnapshot(req.galleryUser).i
 async function mineData(req) {
     const ex = await exhibitionOfArtist(req.galleryUser.id_user, { create: true });
     const free = unlimited(req);
+    const person = req.galleryUser;
     return {
         id_exhibition: ex.id_exhibition,
         title: ex.title || null,
         statement: ex.statement || null,
-        artist: personOf(req.galleryUser),
+        artist: personOf(person),
         pieces: await piecesOf(ex.id_exhibition, { withReview: true }),
         // null: no limit (super admins).
         pieces_max: free ? null : PIECES_MAX,
-        piece_works_max: free ? null : PIECE_WORKS_MAX
+        piece_works_max: free ? null : PIECE_WORKS_MAX,
+        // Visible to everyone (super admins decide).
+        published: ex.published_exhibition === true || ex.published_exhibition === 1,
+        // Prepared on their behalf: where the invitation stands.
+        ...(req.galleryAdmin ? {
+            offered_at: ex.offered_at || null,
+            invitation: {
+                email_user: person.email_user,
+                is_artist: roleSnapshot(person).isArtist,
+                has_signed_in: hasSignedIn(person),
+                artist_invite_status: person.artist_invite_status || null,
+                email_sent_at: person.artist_invite_email_sent_at || null
+            }
+        } : {})
     };
 }
 
@@ -599,8 +645,10 @@ async function reviewList(req, res) {
                 exhibition: { id_exhibition: w.exhibition?.id_exhibition, title: w.exhibition?.title || null },
                 piece: w.piece ? { id_piece: w.piece.id_piece, title_piece: w.piece.title_piece || null } : null,
                 artist: personOf(w.exhibition?.artist),
-                // false: a gallery prepared on their behalf, not public until they accept.
-                artist_accepted: roleSnapshot(w.exhibition?.artist).isArtist
+                // false: a gallery the magazine prepares on their behalf.
+                artist_accepted: !w.exhibition?.prepared_by,
+                // Whether everyone sees its exhibition.
+                exhibition_public: isPublicExhibition(w.exhibition)
             }))
         });
     } catch (err) {
@@ -667,7 +715,8 @@ async function feed(req, res) {
         let reviews = [];
         let activity = null;
         const ex = role.isArtist ? await exhibitionOfArtist(user.id_user) : null;
-        if (ex) {
+        // Not theirs yet while the magazine prepares it.
+        if (ex && !ex.prepared_by) {
             const works = await gallery_work_model.findAll({
                 where: { exhibition_id: ex.id_exhibition, review_seen: false, status_work: ['approved', 'rejected'] }
             });
@@ -701,7 +750,12 @@ const hasSignedIn = (u) => !!(u.google_id || u.pass_user);
 // The gallery of someone not (yet) an artist: { id_exhibition, title,
 // pieces_count (obras), works_count (illustrations), prepared } or null.
 const galleryShape = (ex, piecesCount, worksCount) => (ex
-    ? { id_exhibition: ex.id_exhibition, title: ex.title || null, pieces_count: piecesCount, works_count: worksCount, prepared: !!ex.prepared_by }
+    ? {
+        id_exhibition: ex.id_exhibition, title: ex.title || null, pieces_count: piecesCount, works_count: worksCount,
+        prepared: !!ex.prepared_by,
+        published: ex.published_exhibition === true || ex.published_exhibition === 1,
+        offered_at: ex.offered_at || null
+    }
     : null);
 async function galleryOf(userId) {
     const ex = await exhibitionOfArtist(userId);
@@ -737,7 +791,8 @@ const invitationOf = (u, gallery = null) => ({
 // Sends the email (telling them about the gallery prepared for them, if there
 // is one) and records when it went out (only if it did).
 async function sendInvitation(user, inviter) {
-    const prepared = !!(await exhibitionOfArtist(user.id_user))?.prepared_by;
+    const ex = await exhibitionOfArtist(user.id_user);
+    const prepared = !!(ex?.prepared_by && ex.offered_at);
     const sent = await sendArtistInvitationEmail(user.email_user, user.name_user, inviter?.name_user, { gallery: prepared });
     if (sent) await user.update({ artist_invite_email_sent_at: new Date() });
     return sent;
@@ -745,8 +800,10 @@ async function sendInvitation(user, inviter) {
 
 /**
  * POST /gallery/invite { name, email, gallery? } — super admins: invite a
- * visual artist; with gallery: true, also create the gallery they'll prepare
- * on the artist's behalf (someone already invited: just the gallery).
+ * visual artist (an email goes out). With gallery: true, create instead the
+ * gallery they'll prepare on the artist's behalf — for someone new, someone
+ * invited or an artist without a gallery of their own — and send nothing:
+ * the invitation goes when it's ready (POST /gallery/for/:userId/offer).
  */
 async function invite(req, res) {
     try {
@@ -762,15 +819,22 @@ async function invite(req, res) {
             return res.status(400).json({ error: 'El email no es válido', code: 'invalid_email' });
         }
         let user = await user_model.findOne({ where: { email_user: email } });
+        if (user && withGallery) {
+            const own = await exhibitionOfArtist(user.id_user);
+            if (own && !own.prepared_by) {
+                return res.status(409).json({ error: `${user.name_user} ya gestiona su galería`, code: 'artist_manages', data: invitationOf(user) });
+            }
+        }
         if (user) {
-            if (roleSnapshot(user).isArtist) {
+            if (roleSnapshot(user).isArtist && !withGallery) {
                 return res.status(409).json({ error: `${user.name_user} ya es artista de la galería`, code: 'already_artist', data: invitationOf(user) });
             }
             if (user.artist_invite_status === 'pending' && !withGallery) {
                 return res.status(409).json({ error: `${user.name_user} ya tiene una invitación pendiente`, code: 'already_invited', data: invitationOf(user) });
             }
-            // A reader, an author… or someone who declined before: invite their account.
-            if (user.artist_invite_status !== 'pending') await user.update({
+            // A reader, an author… or someone who declined before: invite their
+            // account (an artist already is one: nothing to change).
+            if (!roleSnapshot(user).isArtist && user.artist_invite_status !== 'pending') await user.update({
                 artist_invite_status: 'pending',
                 artist_invited_by: admin.id_user,
                 artist_invited_at: new Date(),
@@ -799,14 +863,22 @@ async function invite(req, res) {
                 receives_newsletter: false
             });
         }
-        if (withGallery) await exhibitionOfArtist(user.id_user, { create: true, preparedBy: admin.id_user });
+        if (withGallery) {
+            await exhibitionOfArtist(user.id_user, { create: true, preparedBy: admin.id_user });
+            return res.json({
+                error: null,
+                data: invitationOf(user, await galleryOf(user.id_user)),
+                emailSent: null,
+                success: 'Galería creada: prepárala y envíale la invitación cuando esté lista'
+            });
+        }
         const emailSent = await sendInvitation(user, admin);
         res.json({
             error: null,
             data: invitationOf(user, await galleryOf(user.id_user)),
             emailSent,
             success: emailSent
-                ? (withGallery ? `Galería creada: invitación enviada a ${user.email_user}` : `Invitación enviada a ${user.email_user}`)
+                ? `Invitación enviada a ${user.email_user}`
                 : `Invitación guardada, pero el email no se pudo enviar a ${user.email_user}`
         });
     } catch (err) {
@@ -824,10 +896,10 @@ async function invitations(req, res) {
             where: { [Op.or]: [{ is_artist: true }, { artist_invite_status: { [Op.ne]: null } }] },
             order: [['name_user', 'ASC']]
         });
-        // Galleries of those not artists yet (prepared on their behalf).
-        const waiting = users.filter((u) => !roleSnapshot(u).isArtist).map((u) => u.id_user);
-        const exhibitions = waiting.length ? await gallery_exhibition_model.findAll({
-            where: { user_id: waiting },
+        // Their galleries: their own, or prepared on their behalf.
+        const ids = users.map((u) => u.id_user);
+        const exhibitions = ids.length ? await gallery_exhibition_model.findAll({
+            where: { user_id: ids },
             include: [
                 { model: gallery_piece_model, as: 'pieces', attributes: ['id_piece'] },
                 { model: gallery_work_model, as: 'works', attributes: ['id_work'] }
@@ -901,32 +973,95 @@ async function sendUnsent(req, res) {
 }
 
 /**
- * POST /gallery/for/:userId — super admins: create the gallery of someone
- * invited, to prepare it on their behalf, and tell them (email; the
- * invitation they see when signing in mentions it). Already there: nothing new.
+ * POST /gallery/for/:userId — super admins: create the gallery of an artist
+ * (or someone invited) to prepare it on their behalf. Hidden, and nobody is
+ * told until it's sent (…/offer). Already prepared: nothing new.
  */
 async function prepareFor(req, res) {
     try {
         const admin = await requireSuperAdmin(req, res);
         if (!admin) return;
-        const user = await invitedArtist(req.params.userId, res);
+        const user = await galleryPerson(req.params.userId, res);
         if (!user) return;
-        let emailSent = null;
-        if (!(await exhibitionOfArtist(user.id_user))) {
-            await exhibitionOfArtist(user.id_user, { create: true, preparedBy: admin.id_user });
-            emailSent = await sendInvitation(user, admin);
+        const existing = await exhibitionOfArtist(user.id_user);
+        if (existing && !existing.prepared_by) {
+            return res.status(409).json({ error: `${user.name_user} ya gestiona su galería`, code: 'artist_manages' });
         }
+        if (!existing) await exhibitionOfArtist(user.id_user, { create: true, preparedBy: admin.id_user });
         res.json({
             error: null,
             data: invitationOf(user, await galleryOf(user.id_user)),
-            emailSent,
-            success: emailSent === null ? null
-                : emailSent ? `Galería creada: se lo hemos contado a ${user.email_user}`
-                : `Galería creada, pero el email no se pudo enviar a ${user.email_user}`
+            emailSent: null,
+            success: existing ? null : 'Galería creada: prepárala y envíale la invitación cuando esté lista'
         });
     } catch (err) {
         console.error('gallery - prepareFor:', err);
         res.status(500).json({ error: 'Error al crear la galería' });
+    }
+}
+
+/** POST /gallery/for/:userId/publish { published } — super admins (on behalf): show or hide it. */
+async function publishPrepared(req, res) {
+    try {
+        const published = req.body?.published === true;
+        await req.galleryExhibition.update({ published_exhibition: published });
+        await reply(req, res, published ? 'Galería publicada: la ve todo el mundo' : 'Galería oculta: solo la veis las super admins');
+    } catch (err) {
+        console.error('gallery - publishPrepared:', err);
+        res.status(500).json({ error: 'Error al guardar la exposición' });
+    }
+}
+
+/** POST /gallery/exhibitions/:id/publish { published } — super admins: show or hide any exhibition. */
+async function publish(req, res) {
+    try {
+        const admin = await requireSuperAdmin(req, res);
+        if (!admin) return;
+        const ex = await gallery_exhibition_model.findByPk(req.params.id);
+        if (!ex) return res.status(404).json({ error: 'Esta exposición no existe' });
+        const published = req.body?.published === true;
+        await ex.update({ published_exhibition: published });
+        const user = await user_model.findByPk(ex.user_id);
+        res.json({
+            error: null,
+            data: user ? invitationOf(user, await galleryOf(user.id_user)) : null,
+            success: published ? 'Galería publicada: la ve todo el mundo' : 'Galería oculta: solo la veis las super admins'
+        });
+    } catch (err) {
+        console.error('gallery - publish:', err);
+        res.status(500).json({ error: 'Error al guardar la exposición' });
+    }
+}
+
+/**
+ * POST /gallery/for/:userId/offer — super admins (on behalf): the gallery is
+ * ready — ask its artist to accept it (email + the invitation they see when
+ * signing in). Again: sends it again.
+ */
+async function offer(req, res) {
+    try {
+        const user = req.galleryUser;
+        const admin = req.galleryAdmin;
+        const ex = req.galleryExhibition;
+        if (!(await gallery_work_model.count({ where: { exhibition_id: ex.id_exhibition } }))) {
+            return res.status(409).json({ error: 'Sube al menos una ilustración antes de enviarla', code: 'empty_gallery' });
+        }
+        if (user.artist_invite_status !== 'pending') {
+            await user.update({
+                artist_invite_status: 'pending',
+                artist_invited_by: admin.id_user,
+                artist_invited_at: new Date(),
+                artist_invite_email_sent_at: null
+            });
+        }
+        await ex.update({ offered_at: new Date() });
+        const emailSent = await sendInvitation(user, admin);
+        await reply(req, res, emailSent
+            ? `Invitación enviada a ${user.email_user}`
+            : `Invitación guardada, pero el email no se pudo enviar a ${user.email_user}`);
+    } catch (err) {
+        console.error('gallery - offer:', err);
+        res.status(500).json({ error: 'Error al enviar la invitación' });
     }
 }
 
@@ -937,9 +1072,14 @@ async function prepareFor(req, res) {
 async function myInvitation(req, res) {
     try {
         const user = await getRequestUser(req);
-        if (!user || user.artist_invite_status !== 'pending') return res.json({ error: null, data: null });
+        if (!user) return res.json({ error: null, data: null });
+        // A gallery the magazine prepared and sent them: theirs to accept,
+        // artist or not.
+        const ex = await exhibitionOfArtist(user.id_user);
+        const offered = !!(ex?.prepared_by && ex.offered_at);
+        if (user.artist_invite_status !== 'pending' && !offered) return res.json({ error: null, data: null });
         // Made artist by a super admin before answering: the invitation is done.
-        if (roleSnapshot(user).isArtist) {
+        if (roleSnapshot(user).isArtist && !offered) {
             await user.update({ artist_invite_status: 'accepted', email_verified: true });
             return res.json({ error: null, data: null });
         }
@@ -951,8 +1091,8 @@ async function myInvitation(req, res) {
             error: null,
             data: {
                 status: 'pending', invited_at: user.artist_invited_at, inviter,
-                // A gallery prepared for them: { title, pieces_count, works_count }.
-                gallery: gallery?.prepared ? { title: gallery.title, pieces_count: gallery.pieces_count, works_count: gallery.works_count } : null
+                // A gallery prepared and sent to them: { title, pieces_count, works_count, published }.
+                gallery: offered ? { title: gallery.title, pieces_count: gallery.pieces_count, works_count: gallery.works_count, published: gallery.published } : null
             }
         });
     } catch (err) {
@@ -970,20 +1110,23 @@ async function respond(req, res) {
         if (response !== 'accept' && response !== 'decline') {
             return res.status(400).json({ error: "La respuesta debe ser 'accept' o 'decline'" });
         }
-        if (user.artist_invite_status !== 'pending') {
-            return res.status(409).json({ error: 'No tienes ninguna invitación pendiente', code: 'no_invitation' });
-        }
         const ex = await exhibitionOfArtist(user.id_user);
         const prepared = !!ex?.prepared_by;
+        const offered = prepared && !!ex.offered_at;
+        if (user.artist_invite_status !== 'pending' && !offered) {
+            return res.status(409).json({ error: 'No tienes ninguna invitación pendiente', code: 'no_invitation' });
+        }
         if (response === 'accept') {
             await user.update({ is_artist: true, email_verified: true, artist_invite_status: 'accepted' });
-            // A prepared gallery is theirs now (and public, if it has works).
-            if (prepared) await ex.update({ prepared_by: null });
-            else await exhibitionOfArtist(user.id_user, { create: true });
+            // A gallery sent to them is theirs now — published or hidden, as
+            // the super admins left it. One still being prepared stays the
+            // magazine's until it's sent.
+            if (offered) await ex.update({ prepared_by: null });
+            else if (!ex) await exhibitionOfArtist(user.id_user, { create: true });
             return res.json({
                 error: null,
                 data: sanitizeUserData(user),
-                success: prepared ? 'Galería aceptada: ahora la gestionas tú' : 'Invitación aceptada: ya puedes montar tu exposición en la galería'
+                success: offered ? 'Galería aceptada: ahora la gestionas tú' : 'Invitación aceptada: ya puedes montar tu exposición en la galería'
             });
         }
         await user.update({ artist_invite_status: 'declined' });
@@ -996,7 +1139,7 @@ async function respond(req, res) {
 }
 
 export default {
-    upload, artistOnly, onBehalf,
+    upload, artistOnly, ownGallery, onBehalf, publishPrepared, publish, offer,
     list, exhibition,
     mine, updateMine, addPiece, updatePiece, removePiece, reorderPieces,
     addWork, updateWork, removeWork, reorderWorks,

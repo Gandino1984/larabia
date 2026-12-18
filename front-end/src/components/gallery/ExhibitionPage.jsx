@@ -14,7 +14,7 @@
 // delete comments.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Images, Share2 } from 'lucide-react';
+import { ArrowLeft, Images, Share2, EyeOff } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
@@ -187,6 +187,13 @@ function ExhibitionPage() {
         <ArrowLeft size={18} aria-hidden="true" /> {t('gallery.back', 'Volver a la galería')}
       </button>
 
+      {/* A hidden one: only super admins see it (a preview). */}
+      {exhibition.published === false && (
+        <p className="exhibition-page__preview" role="note">
+          <EyeOff size={16} aria-hidden="true" />
+          {t('gallery.exhibition.preview', 'Vista previa: esta galería está oculta y solo la veis las super admins.')}
+        </p>
+      )}
       <header className="exhibition-page__header">
         <h1>{exhibitionTitle(exhibition)}</h1>
         <span className="gallery-artist gallery-artist--large">

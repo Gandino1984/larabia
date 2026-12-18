@@ -714,9 +714,16 @@ export const MESSAGES = {
     "Historia quitada de la portada": { en: "Story removed from the front page", eu: "Istorioa azaletik kenduta" },
     "Error al cambiar la portada": { en: "The front page couldn't be changed", eu: "Ezin izan da azala aldatu" },
     "Esta sesión no es de la persona que dice ser": { en: "This session doesn’t belong to the person it claims to be", eu: "Saio hau ez da dioen pertsonarena" },
+    "Galería creada: prepárala y envíale la invitación cuando esté lista": { en: "Gallery created: prepare it and send the invitation when it’s ready", eu: "Galeria sortuta: presta ezazu eta bidali gonbidapena prest dagoenean" },
+    "Galería oculta: solo la veis las super admins": { en: "Gallery hidden: only super admins see it", eu: "Galeria ezkutuan: super adminek bakarrik ikusten duzue" },
+    "Galería publicada: la ve todo el mundo": { en: "Gallery published: everyone sees it", eu: "Galeria argitaratuta: denek ikusten dute" },
+    "Invita antes a esta persona como artista": { en: "Invite this person as an artist first", eu: "Gonbidatu lehenago pertsona hau artista gisa" },
+    "La revista está preparando tu galería: te avisaremos cuando esté lista": { en: "The magazine is preparing your gallery: we’ll let you know when it’s ready", eu: "Aldizkaria zure galeria prestatzen ari da: prest dagoenean abisatuko dizugu" },
     "Para entrar en la revista, usa tu cuenta de Google": { en: "To sign in to the magazine, use your Google account", eu: "Aldizkarian sartzeko, erabili zure Google kontua" },
     "Solo puedes cambiar tu propia suscripción": { en: "You can only change your own subscription", eu: "Zure harpidetza bakarrik alda dezakezu" },
     "Solo puedes ver los datos de tu propia cuenta": { en: "You can only see your own account’s details", eu: "Zure kontuko datuak bakarrik ikus ditzakezu" },
+    "Sube al menos una ilustración antes de enviarla": { en: "Upload at least one illustration before sending it", eu: "Igo gutxienez ilustrazio bat bidali aurretik" },
+    "Te han preparado una galería: acéptala para gestionarla": { en: "A gallery has been prepared for you: accept it to manage it", eu: "Galeria bat prestatu dizute: onartu ezazu kudeatzeko" },
     "Tu sesión ha caducado: vuelve a entrar con Google": { en: "Your session has expired: sign in again with Google", eu: "Saioa iraungi da: sartu berriro Googlerekin" },
 };
 

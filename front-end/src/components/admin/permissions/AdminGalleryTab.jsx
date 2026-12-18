@@ -7,7 +7,7 @@
 // the others of the list). Server: /gallery/review*, /gallery/invitations*.
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, X, Undo2, Send, UserPlus, ExternalLink, ImagePlus, Pencil } from 'lucide-react';
+import { Check, X, Undo2, Send, UserPlus, ExternalLink, ImagePlus, Pencil, EyeOff, Globe } from 'lucide-react';
 import axiosInstance from '../../../utils/axiosConfig';
 import { useAuth } from '../../../app_context/AuthContext';
 import { useUI } from '../../../app_context/UIContext';
@@ -35,7 +35,10 @@ function ReviewItem({ work, onOpen, onDecide, busy }) {
         <span>{[work.artist?.name_user, work.exhibition?.title, work.piece && t('admin.gallery.inPiece', { title: pieceTitle(work.piece, t), defaultValue: 'obra «{{title}}»' }), workSize(work, t)].filter(Boolean).join(' · ')}</span>
         {work.description_work && <span className="admin-gallery__description">{work.description_work}</span>}
         {work.artist_accepted === false && (
-          <span className="admin-gallery__prepared">{t('admin.gallery.notAccepted', 'Galería preparada en su nombre: no se ve hasta que la acepte')}</span>
+          <span className="admin-gallery__prepared">{t('admin.gallery.preparedByUs', 'Galería preparada en su nombre por la revista')}</span>
+        )}
+        {work.exhibition_public === false && (
+          <span className="admin-gallery__prepared">{t('admin.gallery.hiddenGallery', 'Su galería está oculta: no la ve nadie más')}</span>
         )}
         {work.status_work === 'rejected' && work.rejection_reason && (
           <span className="admin-gallery__reason">{t('gallery.status.reason', { reason: work.rejection_reason, defaultValue: 'Motivo: {{reason}}' })}</span>
@@ -179,6 +182,25 @@ function AdminGalleryTab() {
     }
   };
 
+  // Any gallery: visible to everyone or not (super admins decide).
+  const togglePublished = async (person) => {
+    const g = person.gallery;
+    if (!g) return;
+    const published = !g.published;
+    if (published && g.prepared && !window.confirm(t('gallery.prepared.confirmPublish', { name: person.name_user, defaultValue: 'Se verá en la Galería con el nombre de {{name}}, aunque aún no la haya aceptado. ¿La publicas?' }))) return;
+    if (!published && !g.prepared && !window.confirm(t('admin.gallery.confirmHide', { name: person.name_user, defaultValue: '{{name}} gestiona esta galería. ¿La ocultas? Nadie más la verá hasta que la vuelvas a publicar.' }))) return;
+    setBusy(true);
+    try {
+      const res = await axiosInstance.post(`/gallery/exhibitions/${g.id_exhibition}/publish`, { published }, auth());
+      showSuccess(res.data?.success);
+      loadArtists();
+    } catch (err) {
+      showError(err.response?.data?.error || t('admin.gallery.publishError', 'No se pudo guardar'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const unsent = (artists || []).filter((a) => a.artist_invite_status === 'pending' && !a.artist_invite_email_sent_at && !a.has_signed_in);
   const day = (d) => localDate(d, { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -235,7 +257,7 @@ function AdminGalleryTab() {
         </div>
       </div>
       <p className="admin-gallery__hint">
-        {t('admin.gallery.createHint', '«Crear una galería»: la preparas en nombre de una o un artista (sus obras no pasan por revisión) y le enviamos la invitación. Se ve en la web cuando la acepta, y desde entonces la gestiona ella o él; si la rechaza, se borra.')}
+        {t('admin.gallery.createHint2', '«Crear una galería»: la montas entera en nombre de una o un artista (sus obras no pasan por revisión), decides cuándo se publica y, cuando esté lista, le envías la invitación: solo tendrá que aceptarla, y desde entonces la gestiona ella o él. Si la rechaza, se borra.')}
       </p>
       {unsent.length > 0 && (
         <div className="admin-gallery__unsent" role="status">
@@ -266,25 +288,44 @@ function AdminGalleryTab() {
                         : t('admin.gallery.notSent', 'El email no consta como enviado')}
                     </span>
                   )}
-                  {a.gallery && !a.is_artist && (
+                  {a.gallery && (
                     <span className="admin-gallery__prepared">
-                      {t('admin.gallery.preparedCount', { count: a.gallery.pieces_count, defaultValue: 'Galería preparada: {{count}} obras' })}
+                      {[
+                        a.gallery.prepared
+                          ? t('admin.gallery.preparedCount', { count: a.gallery.pieces_count, defaultValue: 'Galería preparada: {{count}} obras' })
+                          : t('admin.gallery.ownCount', { count: a.gallery.pieces_count, defaultValue: 'Su galería: {{count}} obras' }),
+                        a.gallery.published ? t('admin.gallery.published', 'publicada') : t('admin.gallery.hidden', 'oculta'),
+                        a.gallery.prepared && (a.gallery.offered_at
+                          ? t('admin.gallery.offered', { date: day(a.gallery.offered_at), defaultValue: 'invitación enviada el {{date}}' })
+                          : t('admin.gallery.notOffered', 'sin enviar todavía'))
+                      ].filter(Boolean).join(' · ')}
                     </span>
                   )}
                 </div>
-                {a.artist_invite_status === 'pending' && !a.is_artist && (
-                  <div className="admin-gallery__buttons">
+                <div className="admin-gallery__buttons">
+                  {/* Prepare (or go on preparing) their gallery: an artist or
+                      someone invited, unless they manage their own. */}
+                  {(a.is_artist || a.artist_invite_status === 'pending') && (!a.gallery || a.gallery.prepared) && (
                     <button type="button" className="admin-gallery__btn" onClick={() => prepare(a)} disabled={busy}>
                       {a.gallery
                         ? <><Pencil size={15} aria-hidden="true" /> {t('admin.gallery.editTheirs', 'Editar su galería')}</>
                         : <><ImagePlus size={15} aria-hidden="true" /> {t('admin.gallery.createTheirs', 'Crear su galería')}</>}
                     </button>
+                  )}
+                  {a.gallery && (
+                    <button type="button" className="admin-gallery__btn" onClick={() => togglePublished(a)} disabled={busy}>
+                      {a.gallery.published
+                        ? <><EyeOff size={15} aria-hidden="true" /> {t('gallery.prepared.hide', 'Ocultar')}</>
+                        : <><Globe size={15} aria-hidden="true" /> {t('gallery.prepared.publish', 'Publicar')}</>}
+                    </button>
+                  )}
+                  {a.artist_invite_status === 'pending' && !a.is_artist && !a.gallery?.prepared && (
                     <button type="button" className="admin-gallery__btn" onClick={() => resend(a)} disabled={busy}>
                       <Send size={15} aria-hidden="true" />
                       {a.artist_invite_email_sent_at ? t('authors.invitation.resend', 'Reenviar email') : t('authors.invitation.send', 'Enviar email')}
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </li>
             );
           })}

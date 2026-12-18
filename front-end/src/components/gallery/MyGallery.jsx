@@ -12,18 +12,22 @@
 // changed illustration goes to the team's review before it shows in the
 // gallery (moving it to another obra doesn't); each one says where it stands.
 // «Mis charlas»: the magazine's chat (ChatPanel).
-// With galleryView.forUser, a super admin prepares the gallery of someone
-// invited, on their behalf (/gallery/for/:id): no review, no limits, not
-// public until that person accepts it and takes it over.
+// With galleryView.forUser, a super admin prepares the whole gallery of an
+// artist (or someone invited) on their behalf (/gallery/for/:id): no review,
+// no limits. PreparedPanel: publish or hide it (super admins decide, even
+// before the artist accepts) and, when it's ready, send it to the artist to
+// accept — then it's theirs. Until then the artist sees «Te han preparado
+// una galería» (or that it's being prepared) instead of the editor.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Upload, Save, Eye, MessagesSquare, ImagePlus, RefreshCw, FolderPlus, User } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Upload, Save, Eye, EyeOff, Globe, Send, MessagesSquare, ImagePlus, RefreshCw, FolderPlus, User, Mail } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useGallery } from '../../app_context/GalleryContext';
 import { useChat } from '../../app_context/ChatContext';
 import { workImageUrl, workTitle, workSize, pieceTitle } from './galleryUtils';
+import { localDate } from '../../utils/locale';
 import './Gallery.css';
 
 const TITLE_MAX = 120;
@@ -167,11 +171,76 @@ function NewWorkBox({ piece, busy, progress, onBehalf, onUpload }) {
   );
 }
 
+// A gallery the magazine prepares (on behalf): whether everyone sees it, and
+// whether its artist has been asked to accept it.
+function PreparedPanel({ data, name, busy, onPublish, onOffer, onPreview }) {
+  const { t } = useTranslation();
+  const inv = data.invitation || {};
+  const hasWorks = (data.pieces || []).some((p) => p.works.length > 0);
+  const offeredAt = data.offered_at ? localDate(data.offered_at, { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+  return (
+    <section className="prepared-panel" aria-label={t('gallery.prepared.label', 'Estado de la galería')}>
+      <div className={`prepared-panel__row ${data.published ? 'is-published' : 'is-hidden'}`}>
+        <div className="prepared-panel__text">
+          <strong>
+            {data.published ? <Globe size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+            {data.published ? t('gallery.prepared.published', 'Publicada: la ve todo el mundo') : t('gallery.prepared.hidden', 'Oculta: solo la veis las super admins')}
+          </strong>
+          <p>
+            {!data.published
+              ? t('gallery.prepared.hiddenHint', 'Publícala cuando quieras, antes o después de que la acepte.')
+              : hasWorks
+                ? t('gallery.prepared.publishedHint', { name, defaultValue: 'Aparece en la Galería con el nombre de {{name}}, aunque aún no la haya aceptado.' })
+                : t('gallery.prepared.publishedEmpty', 'Aparecerá en la Galería en cuanto tenga al menos una ilustración.')}
+          </p>
+        </div>
+        <button type="button" className="gallery-btn" onClick={() => onPublish(!data.published)} disabled={busy}>
+          {data.published
+            ? <><EyeOff size={16} aria-hidden="true" /> {t('gallery.prepared.hide', 'Ocultar')}</>
+            : <><Globe size={16} aria-hidden="true" /> {t('gallery.prepared.publish', 'Publicar')}</>}
+        </button>
+      </div>
+      <div className={`prepared-panel__row ${offeredAt ? 'is-offered' : ''}`}>
+        <div className="prepared-panel__text">
+          <strong>
+            <Mail size={16} aria-hidden="true" />
+            {offeredAt
+              ? t('gallery.prepared.offered', { date: offeredAt, defaultValue: 'Invitación enviada: {{date}}' })
+              : t('gallery.prepared.notOffered', { name, defaultValue: '{{name}} aún no ha recibido la invitación' })}
+          </strong>
+          <p>
+            {!offeredAt
+              ? t('gallery.prepared.notOfferedHint', { email: inv.email_user, defaultValue: 'Cuando esté lista, envíale la invitación a {{email}}: solo tendrá que aceptarla.' })
+              : inv.email_sent_at
+                ? t('gallery.prepared.offeredHint', { email: inv.email_user, defaultValue: 'Le escribimos a {{email}}. La verá al entrar en la revista con ese email; cuando la acepte, pasará a gestionarla. Si la rechaza, se borrará con sus obras.' })
+                : t('gallery.prepared.emailFailed', { email: inv.email_user, defaultValue: 'El email a {{email}} no se pudo enviar: la verá igualmente al entrar en la revista con ese email.' })}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="gallery-btn gallery-btn--primary"
+          onClick={onOffer}
+          disabled={busy || !hasWorks}
+          title={hasWorks ? undefined : t('gallery.prepared.needWorks', 'Sube al menos una ilustración antes de enviarla')}
+        >
+          <Send size={16} aria-hidden="true" />
+          {offeredAt ? t('gallery.prepared.resend', 'Reenviar la invitación') : t('gallery.prepared.offer', 'Enviar la invitación')}
+        </button>
+      </div>
+      {hasWorks && (
+        <button type="button" className="gallery-btn prepared-panel__preview" onClick={onPreview}>
+          <Eye size={16} aria-hidden="true" /> {t('gallery.prepared.preview', 'Ver cómo queda')}
+        </button>
+      )}
+    </section>
+  );
+}
+
 function MyGallery() {
   const { t } = useTranslation();
   const { galleryView, navigateToGallery, navigateToExhibition, navigateToAdmin, navigateToAuthorEditor, showSuccess, showError } = useUI();
   const { currentUser, isSuperAdmin } = useAuth();
-  const { isArtist, feed, markReviewsSeen } = useGallery();
+  const { isArtist, feed, markReviewsSeen, openInviteModal } = useGallery();
   const chat = useChat();
   // A super admin preparing the gallery of someone invited (on their behalf).
   const forUser = galleryView.forUser || null;
@@ -179,6 +248,9 @@ function MyGallery() {
   const allowed = forUser ? isSuperAdmin : isArtist;
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  // The artist's gallery is being prepared by the magazine ('gallery_preparing')
+  // or was sent to them to accept ('gallery_offered').
+  const [blockedCode, setBlockedCode] = useState(null);
   const [title, setTitle] = useState('');
   const [statement, setStatement] = useState('');
   const [busy, setBusy] = useState(false);
@@ -204,10 +276,14 @@ function MyGallery() {
     window.scrollTo(0, 0);
     if (!allowed) return;
     setLoadError(null);
+    setBlockedCode(null);
     axiosInstance.get(base, auth())
       .then((res) => apply(res.data?.data, { texts: true }))
       .catch((err) => {
-        // e.g. on behalf: «… ya gestiona su galería» (they accepted it).
+        // e.g. on behalf: «… ya gestiona su galería» (they accepted it); the
+        // artist: their gallery is still the magazine's.
+        const code = err.response?.data?.code;
+        if (code === 'gallery_offered' || code === 'gallery_preparing') setBlockedCode(code);
         setLoadError(err.response?.data?.error || t('gallery.mine.loadError', 'No se pudo cargar tu exposición'));
       });
   }, [allowed, base, auth, apply, t]);
@@ -325,6 +401,17 @@ function MyGallery() {
   };
 
   const hasPublished = !forUser && works.some((w) => w.status_work === 'approved');
+
+  // On behalf: show or hide it, and send it to the artist when it's ready.
+  const publish = (published) => {
+    if (published && !window.confirm(t('gallery.prepared.confirmPublish', { name: forUser?.name_user, defaultValue: 'Se verá en la Galería con el nombre de {{name}}, aunque aún no la haya aceptado. ¿La publicas?' }))) return;
+    run(() => axiosInstance.post(`${base}/publish`, { published }, auth()));
+  };
+  const sendOffer = () => {
+    const email = data?.invitation?.email_user || '';
+    if (!window.confirm(t('gallery.prepared.confirmOffer', { name: forUser?.name_user, email, defaultValue: 'Enviaremos a {{name}} ({{email}}) la invitación para que acepte su galería. ¿La envías?' }))) return;
+    run(() => axiosInstance.post(`${base}/offer`, {}, auth()));
+  };
   const artistName = forUser?.name_user || data?.artist?.name_user || '';
   // null: no limit (super admins).
   const piecesMax = data?.pieces_max ?? null;
@@ -383,12 +470,29 @@ function MyGallery() {
 
       {forUser && (
         <p className="my-gallery__behalf" role="note">
-          {t('gallery.forUser.notice', { name: artistName, defaultValue: 'No se verá en la galería hasta que {{name}} acepte la invitación: entonces pasará a gestionarla. Si la rechaza, se borrará con sus obras.' })}
+          {t('gallery.forUser.notice2', { name: artistName, defaultValue: 'La gestionáis las super admins hasta que {{name}} la acepte: entonces pasa a gestionarla. Si la rechaza, se borra con sus obras.' })}
         </p>
+      )}
+      {forUser && data && (
+        <PreparedPanel
+          data={data}
+          name={artistName}
+          busy={busy}
+          onPublish={publish}
+          onOffer={sendOffer}
+          onPreview={() => navigateToExhibition(data.id_exhibition)}
+        />
       )}
 
       {!data ? (
-        <p className="gallery-page__empty">{loadError || t('common.states.loading', 'Cargando…')}</p>
+        <div className="gallery-page__empty">
+          <p>{loadError || t('common.states.loading', 'Cargando…')}</p>
+          {blockedCode === 'gallery_offered' && (
+            <button type="button" className="gallery-btn gallery-btn--primary" onClick={openInviteModal}>
+              <Mail size={16} aria-hidden="true" /> {t('gallery.mine.seeInvitation', 'Ver la invitación')}
+            </button>
+          )}
+        </div>
       ) : (
         <>
           <form id="exhibition-form" className="gallery-form" onSubmit={saveAll}>

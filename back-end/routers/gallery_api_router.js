@@ -19,21 +19,26 @@ router.post("/works/:id/comments", engagement.createComment);
 router.delete("/comments/:id", engagement.deleteComment);
 
 // Artists: their own exhibition (artistOnly runs before any image is received).
-router.get("/mine", gallery.artistOnly, gallery.mine);
-router.patch("/mine", gallery.artistOnly, gallery.updateMine);
+router.get("/mine", gallery.artistOnly, gallery.ownGallery, gallery.mine);
+router.patch("/mine", gallery.artistOnly, gallery.ownGallery, gallery.updateMine);
 // Its obras (pieces) — "order" before ":id" — and their illustrations (works).
-router.post("/mine/pieces", gallery.artistOnly, gallery.addPiece);
-router.patch("/mine/pieces/order", gallery.artistOnly, gallery.reorderPieces);
-router.patch("/mine/pieces/:id", gallery.artistOnly, gallery.updatePiece);
-router.delete("/mine/pieces/:id", gallery.artistOnly, gallery.removePiece);
-router.patch("/mine/pieces/:id/order", gallery.artistOnly, gallery.reorderWorks);
-router.post("/mine/works", gallery.artistOnly, gallery.upload, gallery.addWork);
-router.patch("/mine/works/:id", gallery.artistOnly, gallery.upload, gallery.updateWork);
-router.delete("/mine/works/:id", gallery.artistOnly, gallery.removeWork);
+router.post("/mine/pieces", gallery.artistOnly, gallery.ownGallery, gallery.addPiece);
+router.patch("/mine/pieces/order", gallery.artistOnly, gallery.ownGallery, gallery.reorderPieces);
+router.patch("/mine/pieces/:id", gallery.artistOnly, gallery.ownGallery, gallery.updatePiece);
+router.delete("/mine/pieces/:id", gallery.artistOnly, gallery.ownGallery, gallery.removePiece);
+router.patch("/mine/pieces/:id/order", gallery.artistOnly, gallery.ownGallery, gallery.reorderWorks);
+router.post("/mine/works", gallery.artistOnly, gallery.ownGallery, gallery.upload, gallery.addWork);
+router.patch("/mine/works/:id", gallery.artistOnly, gallery.ownGallery, gallery.upload, gallery.updateWork);
+router.delete("/mine/works/:id", gallery.artistOnly, gallery.ownGallery, gallery.removeWork);
 
-// Super admins: the gallery of someone invited, prepared on their behalf until
-// they accept it (onBehalf, then the artist's own handlers for that person).
+// Super admins: a gallery prepared on an artist's behalf (or someone invited),
+// until they accept it (onBehalf, then the artist's own handlers for that
+// person). «publish»: visible to everyone or not; «offer»: ready — ask them.
 router.post("/for/:userId", gallery.prepareFor);
+router.post("/for/:userId/publish", gallery.onBehalf, gallery.publishPrepared);
+router.post("/for/:userId/offer", gallery.onBehalf, gallery.offer);
+// Super admins: show or hide any exhibition.
+router.post("/exhibitions/:id/publish", gallery.publish);
 router.get("/for/:userId", gallery.onBehalf, gallery.mine);
 router.patch("/for/:userId", gallery.onBehalf, gallery.updateMine);
 router.post("/for/:userId/pieces", gallery.onBehalf, gallery.addPiece);

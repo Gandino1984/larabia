@@ -143,7 +143,7 @@ One person can hold several of these roles at once.
 **Gallery.**
 - Each invited artist gets an exhibition: a title, a short text and up to five works, each with up to ten images (with a title and a description of up to 300 characters).
 - Every new or changed image is reviewed by the team before it shows.
-- The team can also prepare a gallery on an artist's behalf. The artist receives it as an invitation and, on accepting, takes it over; if they decline, it's deleted.
+- The team can also build an artist's whole gallery on their behalf — works and images — and decide when it's published, even before the artist accepts. When it's ready, the artist receives it as an invitation and only has to accept it to take it over; if they decline, it's deleted.
 - Artists can also have a profile in *Authors*, marked «Artista visual»: it leads to their exhibition, and their name on the exhibition leads back to it.
 - Anyone can share an exhibition, one of its works or a single image. People with an account can like works and images and comment on images; the artist hears of it in their notifications and can delete comments (as can the team).
 - On the public pages the images can't be right-clicked, dragged out or saved with a long press. This deters casual copying; it can't stop a screenshot.

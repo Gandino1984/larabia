@@ -6,9 +6,10 @@
 // that email. The server emails the invitation (Spanish and English) and the
 // person answers when they sign in (GalleryInvitationModal). Same look as the
 // author invitation (AuthorInvitationModal.css).
-// withGallery: «Crear una galería» — the same invitation, plus a gallery the
-// super admin prepares on their behalf (the caller opens it); someone already
-// invited just gets the gallery.
+// withGallery: «Crear una galería» — a gallery the super admin prepares on
+// their behalf (the caller opens it), for someone new, someone invited or an
+// artist without a gallery of their own. Nothing is sent yet: the invitation
+// goes from the gallery itself when it's ready («Enviar la invitación»).
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -70,7 +71,7 @@ function InviteArtistModal({ onClose, onInvited, withGallery = false }) {
         <h2 id="invite-artist-title">{withGallery ? t('gallery.create.title', 'Crear una galería') : t('gallery.invite.title', 'Invitar artista')}</h2>
         <p className="author-invite-modal__text">
           {withGallery
-            ? t('gallery.create.lead', 'Prepara la galería de una o un artista en su nombre. Le enviaremos un email (en castellano e inglés) para que la acepte al iniciar sesión con ese email; entonces pasará a gestionarla. Hasta que la acepte, no se ve en la web.')
+            ? t('gallery.create.lead2', 'Monta entera la galería de una o un artista en su nombre: sus obras y sus imágenes. Tú decides cuándo se publica. Cuando esté lista, le envías la invitación (un email en castellano e inglés) y solo tendrá que aceptarla al entrar con ese email; entonces pasará a gestionarla.')
             : t('gallery.invite.lead', 'Le enviaremos un email (en castellano e inglés). Cuando inicie sesión con ese email, podrá aceptar y montar su exposición en la galería: un título, un texto breve y hasta quince obras.')}
         </p>
         <form className="author-invite-form" onSubmit={submit} noValidate>
@@ -91,13 +92,15 @@ function InviteArtistModal({ onClose, onInvited, withGallery = false }) {
           </div>
           {error && !error.field && <p className="author-invite-form__error" role="alert">{error.message}</p>}
           <p className="author-invite-form__note">
-            {t('gallery.invite.note', 'Si ya tiene cuenta en la revista, la conserva: ser artista se suma a lo que ya es.')}
+            {withGallery
+              ? t('gallery.create.note', 'Si ya tiene cuenta en la revista, o ya es artista, la conserva. Todavía no le escribimos.')
+              : t('gallery.invite.note', 'Si ya tiene cuenta en la revista, la conserva: ser artista se suma a lo que ya es.')}
           </p>
           <div className="author-invite-modal__actions">
             <button type="submit" className="author-invite-modal__btn author-invite-modal__btn--primary" disabled={busy}>
               {busy
                 ? t('authors.invite.sending', 'Enviando…')
-                : withGallery ? t('gallery.create.submit', 'Crear y enviar la invitación') : t('gallery.invite.submit', 'Enviar la invitación')}
+                : withGallery ? t('gallery.create.submit2', 'Crear la galería') : t('gallery.invite.submit', 'Enviar la invitación')}
             </button>
             <button type="button" className="author-invite-modal__btn" onClick={onClose} disabled={busy}>
               {t('common.buttons.cancel', 'Cancelar')}

@@ -36,8 +36,26 @@ export const gallery_exhibition_model = sequelize.define("gallery_exhibition", {
     statement: { type: DataTypes.TEXT, allowNull: true },
     // The super admin who prepared it on the artist's behalf, until they
     // accept it (then NULL: it's theirs). Declining deletes a prepared one.
-    prepared_by: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true }
+    prepared_by: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
+    // Visible to everyone (migration 042). Super admins decide: a prepared
+    // gallery starts hidden and can be published before the artist accepts.
+    // An artist's own gallery is published.
+    published_exhibition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    // When a prepared gallery was sent to the artist to accept (042). NULL:
+    // still being prepared — the artist isn't asked yet.
+    offered_at: { type: DataTypes.DATE, allowNull: true }
 }, { tableName: "gallery_exhibitions", ...timestamps });
+
+const truthy = (v) => v === true || v === 1;
+/**
+ * Whether everyone sees an exhibition (with at least one approved
+ * illustration): published, and either its artist's (a visual artist) or
+ * one the magazine prepares for someone (prepared_by). `ex.artist` must be
+ * loaded (is_artist).
+ */
+export const isPublicExhibition = (ex) => !!ex
+    && truthy(ex.published_exhibition)
+    && (truthy(ex.artist?.is_artist) || !!ex.prepared_by);
 
 // An obra: a title and its illustrations, in order.
 export const gallery_piece_model = sequelize.define("gallery_piece", {
@@ -138,9 +156,20 @@ export async function syncGalleryTables() {
     await gallery_exhibition_model.sync();
     // Added after the table existed in production (migration 028).
     const qi = sequelize.getQueryInterface();
-    if (!(await qi.describeTable('gallery_exhibitions')).prepared_by) {
+    const exhibitionCols = await qi.describeTable('gallery_exhibitions');
+    if (!exhibitionCols.prepared_by) {
         await qi.addColumn('gallery_exhibitions', 'prepared_by', { type: DataTypes.INTEGER.UNSIGNED, allowNull: true });
         console.log('>>> Added gallery_exhibitions.prepared_by');
+    }
+    // 042: who decides visibility (existing galleries stay published) and when
+    // a prepared one was sent to its artist.
+    if (!exhibitionCols.published_exhibition) {
+        await qi.addColumn('gallery_exhibitions', 'published_exhibition', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true });
+        console.log('>>> Added gallery_exhibitions.published_exhibition');
+    }
+    if (!exhibitionCols.offered_at) {
+        await qi.addColumn('gallery_exhibitions', 'offered_at', { type: DataTypes.DATE, allowNull: true });
+        console.log('>>> Added gallery_exhibitions.offered_at');
     }
     await gallery_piece_model.sync();
     // Obras (migration 030): on a table from before, the illustration's obra

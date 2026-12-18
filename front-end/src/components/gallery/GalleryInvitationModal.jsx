@@ -67,7 +67,9 @@ function GalleryInvitationModal() {
         )}
         <p className="author-invite-modal__text">
           {gallery
-            ? t('gallery.invitation.preparedInfo', 'Si la aceptas, pasarás a gestionarla tú: podrás cambiar su título, su texto y sus obras (hasta quince), y responder a quien te escriba. No se verá en la web hasta que la aceptes; si la rechazas, se borrará.')
+            ? (gallery.published
+              ? t('gallery.invitation.preparedInfoPublished', 'Ya está publicada en la Galería. Si la aceptas, pasarás a gestionarla tú: podrás cambiar su título, su texto y sus obras. Si la rechazas, se borrará con sus obras.')
+              : t('gallery.invitation.preparedInfo2', 'Si la aceptas, pasarás a gestionarla tú: podrás cambiar su título, su texto y sus obras. Si la rechazas, se borrará con sus obras.'))
             : t('gallery.invitation.info', 'Si aceptas, podrás montar tu exposición: un título, un texto breve y hasta quince obras, que el equipo revisa antes de mostrarlas. Quien visite la galería podrá escribirte, y le responderás desde tu galería.')}
         </p>
         <div className="author-invite-modal__actions">
