@@ -163,6 +163,7 @@ export const MESSAGES = {
     "El título no puede exceder 255 caracteres": { en: "The title can’t be longer than 255 characters", eu: "Izenburuak ezin ditu 255 karaktere baino gehiago izan" },
     "El título y el contenido son obligatorios": { en: "The title and the content are required", eu: "Izenburua eta edukia derrigorrezkoak dira" },
     "El usuario de Instagram no es válido": { en: "The Instagram user isn't valid", eu: "Instagrameko erabiltzailea ez da baliozkoa" },
+    "El usuario de Twitter no es válido": { en: "The Twitter user isn't valid", eu: "Twitterreko erabiltzailea ez da baliozkoa" },
     "El usuario no existe": { en: "That user doesn’t exist", eu: "Erabiltzaile hori ez dago" },
     "El usuario se ha eliminado exitosamente.": { en: "The user has been deleted.", eu: "Erabiltzailea ezabatu da." },
     "El usuario ya existe": { en: "That user already exists", eu: "Erabiltzaile hori badago dagoeneko" },

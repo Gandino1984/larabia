@@ -7,27 +7,54 @@ import { useTranslation } from 'react-i18next';
 import { Globe, Twitter, Instagram } from 'lucide-react';
 import './AuthorSocialLinks.css';
 
+// The user name out of what was saved: «user», «@user» or a pasted profile
+// address («https://www.instagram.com/user/»). Older profiles hold all three;
+// the server keeps only the name since 2026-12-19 (utils/socialLinks.js).
+const handleOf = (raw, hosts) => {
+  let handle = String(raw || '').trim();
+  const fromUrl = handle.match(hosts);
+  if (fromUrl) handle = fromUrl[1];
+  return handle.replace(/^@+/, '').replace(/\/+$/, '');
+};
+
+// Only http(s) websites become links (never «javascript:»); «example.org» gets https://.
+const websiteOf = (raw) => {
+  let web = String(raw || '').trim();
+  if (!web) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(web)) web = `https://${web}`;
+  try {
+    const url = new URL(web);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
 function AuthorSocialLinks({ profile, size = 18 }) {
   const { t } = useTranslation();
   if (!profile) return null;
 
+  const website = websiteOf(profile.website_url);
+  const twitter = handleOf(profile.twitter_handle, /(?:twitter\.com|x\.com)\/@?([^/?#\s]+)/i);
+  const instagram = handleOf(profile.instagram_handle, /(?:instagram\.com|instagr\.am)\/@?([^/?#\s]+)/i);
+
   const links = [
-    profile.website_url && {
+    website && {
       key: 'web',
-      href: profile.website_url,
+      href: website,
       label: t('authors.website'),
       Icon: Globe
     },
-    profile.twitter_handle && {
+    twitter && {
       key: 'twitter',
-      href: `https://twitter.com/${profile.twitter_handle}`,
-      label: `Twitter @${profile.twitter_handle}`,
+      href: `https://twitter.com/${encodeURIComponent(twitter)}`,
+      label: `Twitter @${twitter}`,
       Icon: Twitter
     },
-    profile.instagram_handle && {
+    instagram && {
       key: 'instagram',
-      href: `https://instagram.com/${profile.instagram_handle}`,
-      label: `Instagram @${profile.instagram_handle}`,
+      href: `https://www.instagram.com/${encodeURIComponent(instagram)}/`,
+      label: `Instagram @${instagram}`,
       Icon: Instagram
     }
   ].filter(Boolean);

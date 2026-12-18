@@ -3,6 +3,7 @@ import authorProfileController from "./author_profile_controller.js";
 import author_profile_model from "../../models/author_profile_model.js";
 import { requireOwnerOrSuperAdmin, requireSuperAdmin, roleSnapshot } from "../../utils/authHelper.js";
 import { syncUserPhoto } from "../../utils/userPhoto.js";
+import { cleanSocialFields } from "../../utils/socialLinks.js";
 
 // A profile is created / changed only by its person or a super admin (sends the 403).
 const MINE_ONLY = 'Solo puedes editar tu propio perfil';
@@ -129,14 +130,18 @@ async function create(req, res) {
         const caller = await ownUserOnly(req, res, user_id);
         if (!caller) return;
 
+        // Web must be http(s); handles keep only the user name (a pasted profile link works too).
+        const social = cleanSocialFields({ website_url, twitter_handle, instagram_handle });
+        if (social.error) return res.status(400).json({ error: social.error });
+
         const profileData = {
             user_id,
             display_name,
             bio_text,
             specialty_tags: specialty_tags || null,
-            website_url: website_url || null,
-            twitter_handle: twitter_handle || null,
-            instagram_handle: instagram_handle || null,
+            website_url: social.data.website_url ?? null,
+            twitter_handle: social.data.twitter_handle ?? null,
+            instagram_handle: social.data.instagram_handle ?? null,
             status_profile: status_profile || 'draft',
             // Featuring an author is the super admins' call.
             featured_profile: roleSnapshot(caller).isSuperAdmin ? (featured_profile || false) : false
@@ -185,9 +190,10 @@ async function update(req, res) {
         if (display_name !== undefined) updateData.display_name = display_name;
         if (bio_text !== undefined) updateData.bio_text = bio_text;
         if (specialty_tags !== undefined) updateData.specialty_tags = specialty_tags;
-        if (website_url !== undefined) updateData.website_url = website_url;
-        if (twitter_handle !== undefined) updateData.twitter_handle = twitter_handle;
-        if (instagram_handle !== undefined) updateData.instagram_handle = instagram_handle;
+        // Web must be http(s); handles keep only the user name (a pasted profile link works too).
+        const social = cleanSocialFields({ website_url, twitter_handle, instagram_handle });
+        if (social.error) return res.status(400).json({ error: social.error });
+        Object.assign(updateData, social.data);
         if (status_profile !== undefined) updateData.status_profile = status_profile;
         if (featured_profile !== undefined && roleSnapshot(caller).isSuperAdmin) updateData.featured_profile = featured_profile;
 
