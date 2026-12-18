@@ -86,9 +86,6 @@ function AuthorProfileReader() {
             <div className="profile-info-section">
               <div className="profile-name-row">
                 <h2 className="profile-name">{profile.display_name}</h2>
-                {artist && (
-                  <span className="profile-role-chip">{t('authors.card.artist', 'Artista visual')}</span>
-                )}
                 {profile.specialty_tags && profile.specialty_tags.length > 0 && (
                   <div className="profile-tags">
                     {profile.specialty_tags.map((tag, idx) => (

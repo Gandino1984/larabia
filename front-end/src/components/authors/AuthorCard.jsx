@@ -51,9 +51,6 @@ function AuthorCard({ profile, editorUser }) {
           {invited && (
             <p className="author-invite-status">{t('authors.invitation.pendingBadge', 'Invitación pendiente')}</p>
           )}
-          {isArtist(editorUser) && (
-            <p className="author-role-chip">{t('authors.card.artist', 'Artista visual')}</p>
-          )}
           <p className="bio-preview no-profile-text">
             {invited
               ? t('authors.invitation.noProfileText', 'Aún no ha aceptado la invitación. Ya puedes crear su perfil.')
@@ -155,9 +152,6 @@ function AuthorCard({ profile, editorUser }) {
         <div className="author-name-row">
           <h3 className="author-name">{profile.display_name}</h3>
         </div>
-        {artist && (
-          <p className="author-role-chip">{t('authors.card.artist', 'Artista visual')}</p>
-        )}
         {isSuperAdmin && inviteStatusOf(profile.user) && (
           <p className={`author-invite-status is-${inviteStatusOf(profile.user)}`}>
             {inviteStatusOf(profile.user) === 'pending'

@@ -193,7 +193,7 @@ La autora puede volver a pasar su trabajo a borrador cuando quiera. Fuera del eq
 - Cada artista invitada tiene una exposición: un título, un texto breve y hasta cinco obras, cada una con hasta diez imágenes (con título y una descripción de hasta 300 caracteres).
 - Cada imagen nueva o cambiada la revisa el equipo antes de que se vea.
 - El equipo también puede montar entera la galería de una artista en su nombre (obras e imágenes) y decidir cuándo se publica, incluso antes de que ella la acepte. Cuando está lista, la recibe como invitación y solo tiene que aceptarla para pasar a gestionarla; si la rechaza, se borra.
-- Las artistas también pueden tener perfil en *Autoras/es*, con la etiqueta «Artista visual»: lleva a su exposición, y su nombre en la exposición lleva de vuelta al perfil.
+- Las artistas también pueden tener perfil en *Autoras/es*: lleva a su exposición, y su nombre en la exposición lleva de vuelta al perfil.
 - Cualquiera puede compartir una exposición, una de sus obras o una sola imagen. Quien tiene cuenta da «me gusta» a obras e imágenes y comenta las imágenes; la artista se entera por sus avisos y puede borrar los comentarios (también el equipo).
 - En las páginas públicas las imágenes no se pueden copiar con el botón derecho, arrastrar ni guardar con una pulsación larga. Esto disuade de la copia rápida, pero no impide una captura de pantalla.
 

@@ -935,7 +935,6 @@
   "authors.card.noProfile": "No profile",
   "authors.card.noProfileText": "This editor has no author profile yet.",
   "authors.card.noProfileTextArtist": "This Gallery artist has no author profile yet.",
-  "authors.card.artist": "Visual artist",
   "authors.card.createProfileTitle": "Create a profile for this editor",
   "authors.card.createProfile": "Create profile",
   "authors.card.editAsAdmin": "Edit profile (super admin)",
