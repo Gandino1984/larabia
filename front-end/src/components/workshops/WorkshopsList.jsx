@@ -32,6 +32,7 @@ import { Person } from './WorkshopParticipantsPanel';
 import { EMPTY_WORKSHOP_FILTERS, applyWorkshopFilters, countActiveWorkshopFilters, isPastWorkshop } from '../../utils/workshopFilters';
 import { useDragScroll } from '../../hooks/useDragScroll';
 import AuthorChip from '../common/AuthorChip';
+import RollText from '../common/RollText';
 import WorkshopMap from '../maps/WorkshopMap';
 // Grid / carousel toggle + carousel: the same pieces as the article lists;
 // the cards' options bar, the article cards' one.
@@ -395,8 +396,9 @@ function WorkshopsList() {
               aria-label={contestsTab ? t('contests.create', 'Crear convocatoria') : t('workshops.create', 'Crear taller')}
             >
               <Plus size={18} aria-hidden="true" />
-              <span className="workshops-header-create__long">{contestsTab ? t('contests.create', 'Crear convocatoria') : t('workshops.create', 'Crear taller')}</span>
-              <span className="workshops-header-create__short" aria-hidden="true">{t('common.buttons.create', 'Crear')}</span>
+              {/* The header bar's rolling text on hover (RollText). */}
+              <span className="workshops-header-create__long"><RollText text={contestsTab ? t('contests.create', 'Crear convocatoria') : t('workshops.create', 'Crear taller')} /></span>
+              <span className="workshops-header-create__short" aria-hidden="true"><RollText text={t('common.buttons.create', 'Crear')} /></span>
             </button>
           )}
         </header>

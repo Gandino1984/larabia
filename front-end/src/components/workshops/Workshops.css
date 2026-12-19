@@ -1136,6 +1136,11 @@
 .workshops-header-create__short {
   display: none;
 }
+/* Its text rolls up on hover, like the header bar's buttons. */
+.workshops-header-create:hover .roll__line,
+.workshops-header-create:focus-visible .roll__line {
+  transform: translateY(-100%);
+}
 @media (max-width: 599px) {
   .workshops-header-create__long { display: none; }
   .workshops-header-create__short { display: inline; }
