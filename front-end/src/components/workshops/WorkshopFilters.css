@@ -62,11 +62,15 @@
 }
 
 /* ---- The menu ---- */
+/* Centred under the button (its own transform is the spring's, so the
+   centring is a negative margin of half its width). */
 .ws-filters__menu {
+  --menu-w: min(380px, calc(100vw - 4rem));
   position: absolute;
   top: 100%;
-  left: 0;
-  width: min(380px, calc(100vw - 4rem));
+  left: 50%;
+  width: var(--menu-w);
+  margin-left: calc(var(--menu-w) / -2);
   max-height: min(75vh, 680px);
   margin-top: 8px;
   overflow-x: hidden;
