@@ -39,10 +39,22 @@ function AuthorAvatar({ author, getUrl }) {
   return <SubscriberMark userId={author.id_user}>{avatar}</SubscriberMark>;
 }
 
-// Play the hero staggered entrance + the scroll-hint overlay only once per
-// session; afterwards the hero content is simply there.
+// Play the hero staggered entrance only once per page load; afterwards the
+// hero content is simply there.
 let heroEntrancePlayed = false;
-let scrollOverlayShown = false;
+
+// The scroll-hint overlay: only the very first time the home page loads in
+// this browser (user, 2026-12-19 — it came back after visiting a section).
+// Remembered in localStorage (and here, if storage is blocked), and marked as
+// soon as it's due — leaving the home page before it appears counts too.
+const SCROLL_HINT_KEY = 'larabia_scroll_hint_seen';
+let scrollOverlayShown = (() => {
+  try { return localStorage.getItem(SCROLL_HINT_KEY) === '1'; } catch { return false; }
+})();
+const markScrollOverlayShown = () => {
+  scrollOverlayShown = true;
+  try { localStorage.setItem(SCROLL_HINT_KEY, '1'); } catch { /* storage blocked: this page load only */ }
+};
 
 // Sections whose name also goes on the story's image, next to its category.
 const HERO_SECTIONS = ['internacional'];
@@ -135,7 +147,7 @@ function HomePage({ ready = true }) {
 
   // Scroll-hint overlay: after the whole entrance sequence, show a centered
   // scroll message over a darkened, blurred backdrop. Auto-hides and is
-  // dismissed by any scroll intent. Once per session.
+  // dismissed by any scroll intent. Once, the first time (see above).
   const [scrollOverlay, setScrollOverlay] = useState(false);
   const [overlayClosing, setOverlayClosing] = useState(false);
   // Play the reverse (fade + slide down) exit, then unmount.
@@ -148,9 +160,9 @@ function HomePage({ ready = true }) {
   }, []);
   useEffect(() => {
     if (!heroIn || scrollOverlayShown) return;
+    markScrollOverlayShown();
     let hideT;
     const showT = setTimeout(() => {
-      scrollOverlayShown = true;
       setScrollOverlay(true);
       const isDesktop = window.matchMedia('(min-width: 1024px)').matches;
       // On screen 2.5 s on a computer, 3 s on a phone.
