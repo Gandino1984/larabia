@@ -295,7 +295,7 @@ Desde el **panel de administración** (solo el equipo editorial):
   - cambiar su texto en castellano, inglés y euskera;
   - elegir quién lo ve: todo el mundo, autoras/es, admins o el equipo editorial;
   - elegir qué abre: una sección, una categoría de artículos, una ventana (contacto, newsletter), un artículo, un proyecto o una autora concretos, o un enlace externo.
-- **Portada:** qué historias se destacan y en qué orden.
+- **Portada:** qué historias y exposiciones de la Galería se destacan y en qué orden.
 - **Personas:** papeles, socias de cortesía, invitaciones a autoras/es y artistas.
 - **Revisión:** la cola de piezas, proyectos, imágenes de la galería y peticiones de sección pendientes de aprobar.
 - **Talleres, convocatorias y propuestas** (las literarias y las de actividades).
@@ -342,7 +342,7 @@ La primera vez que alguien del equipo editorial entra con uno de los emails conf
 - Revisar la cola: piezas, proyectos, imágenes de la galería, peticiones de sección.
 - Leer y responder las propuestas del Espacio abierto.
 - Revisar los trabajos de las convocatorias; responder a las propuestas de actividades.
-- Elegir y ordenar las historias destacadas de la portada.
+- Elegir y ordenar las historias y exposiciones de la Galería destacadas de la portada.
 - Enviar la newsletter con recomendaciones.
 - Publicar y gestionar talleres; responder a las peticiones de plazas extra.
 - Invitar a nuevas autoras/es y artistas.

@@ -243,7 +243,7 @@ From the **administration panel** (editorial team only):
   - change its label in Spanish, English and Basque;
   - choose who sees it (everyone, authors, admins, the editorial team);
   - choose what it opens: a section, a category of articles, a window (contact, newsletter), a specific article, project or author, or an external link.
-- **Front page:** which stories are featured and in which order.
+- **Front page:** which stories and Galería exhibitions are featured and in which order.
 - **People:** roles, complimentary memberships, invitations to authors and artists.
 - **Review:** the queue of pieces, projects, gallery images and section requests waiting for approval.
 - **Workshops, open calls and proposals** (literary ones and activities).
@@ -290,7 +290,7 @@ The first time someone from the editorial team signs in with one of the configur
 - Review the queue: pieces, projects, gallery images, section requests.
 - Read the Open space proposals and answer them.
 - Review the works sent to open calls; answer the activity proposals.
-- Choose and order the featured stories on the front page.
+- Choose and order the featured stories and Galería exhibitions on the front page.
 - Send the newsletter with recommendations.
 - Publish and manage workshops; answer requests for extra places.
 - Invite new authors and artists.

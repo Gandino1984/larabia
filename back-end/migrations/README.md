@@ -73,6 +73,7 @@ Since `012`, the back-end checks at boot (`back-end/index.js`) for the columns i
 | `040` | Table `user_notifications`: the bell's informational notifications kept until their person deletes them (`notif_key`, payload with title / message as translation keys and what it opens, `read_at`, `dismissed_at` — forgotten 120 days after) — also at boot |
 | `041` | Table `activity_proposals` («Propón una actividad»): proposals of workshops and open calls — kind, title, description, details, the proposer's language (for the email), `status_proposal` new / considering / declined, who decided and when the email went out — also at boot |
 | `042` | `gallery_exhibitions.published_exhibition` (super admins decide whether an exhibition is visible; existing ones stay published, a prepared one starts hidden) and `offered_at` (when a prepared gallery was sent to its artist to accept) — also at boot |
+| `043` | `gallery_exhibitions.featured_exhibition` + `featured_order`: exhibitions in the home hero, ordered together with the featured stories (one numbering shared with `magazine_articles.featured_order`; Admin › Portada) — also at boot |
 
 The tables of `009`, `010`, `011`, `014`, `015`, `020`, `023` and `027` are created at boot with Sequelize `sync()` when missing (the gallery's in order, as they reference each other). The SQL files stay the reference for a fresh database.
 

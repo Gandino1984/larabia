@@ -28,6 +28,7 @@ router.post(
 
 // PATCH routes
 router.patch("/hero/order", magazineArticleApiController.setHeroOrder);      // super-admin: order of the featured stories
+router.patch("/hero/exhibition/:id", magazineArticleApiController.setHeroExhibition); // super-admin: a Galería exhibition in / out of the hero
 router.patch("/hero/:id_article", magazineArticleApiController.setHeroFeatured); // super-admin: in / out of the hero
 router.patch("/update/:id_article", magazineArticleApiController.update);
 router.patch("/revert-to-draft/:id_article", magazineArticleApiController.revertToDraft);  // author / super-admin

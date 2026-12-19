@@ -117,12 +117,14 @@ export const MagazineProvider = ({ children }) => {
     }
   }, []);
 
-  // Fetch featured articles — uses a short timeout so the preloader is never blocked
+  // Fetch the hero's slides: featured stories and Galería exhibitions (?gallery=1,
+  // utils/heroItems.js) — uses a short timeout so the preloader is never blocked
   // long by cold-start retries. A 5s timeout + 1 fast retry = at most ~6s before
   // featuredLoaded is set to true and the preloader can proceed.
   const fetchFeaturedArticles = useCallback(async () => {
     try {
       const response = await axiosInstance.get('/magazine-article/featured', {
+        params: { gallery: 1 },
         timeout: 5000,
         _skipRetry: true
       });
@@ -137,6 +139,7 @@ export const MagazineProvider = ({ children }) => {
       try {
         await new Promise(r => setTimeout(r, 1500));
         const retry = await axiosInstance.get('/magazine-article/featured', {
+          params: { gallery: 1 },
           timeout: 5000,
           _skipRetry: true
         });

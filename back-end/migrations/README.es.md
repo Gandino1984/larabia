@@ -78,6 +78,7 @@ Desde la `012`, el back-end comprueba al arrancar (`back-end/index.js`) las colu
 | `040` | Tabla `user_notifications`: los avisos informativos de la campana, guardados hasta que su persona los borra (`notif_key`, el contenido con título / texto como claves de traducción y lo que abre, `read_at`, `dismissed_at` — se olvidan 120 días después) — también al arrancar |
 | `041` | Tabla `activity_proposals` («Propón una actividad»): propuestas de talleres y convocatorias — tipo, título, descripción, detalles, el idioma de quien la envía (para el correo), `status_proposal` nueva / en consideración / descartada, quién decidió y cuándo salió el correo — también al arrancar |
 | `042` | `gallery_exhibitions.published_exhibition` (las super admins deciden si una exposición se ve; las que ya había siguen publicadas, una preparada empieza oculta) y `offered_at` (cuándo se envió una galería preparada a su artista para que la acepte) — también al arrancar |
+| `043` | `gallery_exhibitions.featured_exhibition` + `featured_order`: exposiciones en la portada, ordenadas junto a las historias destacadas (una sola numeración, compartida con `magazine_articles.featured_order`; Admin › Portada) — también al arrancar |
 
 Las tablas de `009`, `010`, `011`, `014`, `015`, `020`, `023` y `027` se crean al arrancar con `sync()` de Sequelize si no existen (las de la galería en orden, porque se referencian entre sí). Los archivos SQL siguen siendo la referencia para una base nueva.
 

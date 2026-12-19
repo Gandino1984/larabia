@@ -28,7 +28,7 @@ It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.on
 
 **Reading**
 
-- **Home:** a hero slider of featured stories (its title, excerpt and project follow the language chosen in the header; the story's category and, when it's in that section, «Internacional» go on its image), followed by previews of the sections. In the Barrio row, which gathers several sections, each card also says in a light grey badge where it comes from — Espacio abierto, Micro-perfiles, Galería, Talleres or Convocatorias, named as in the menu (workshops and open calls carry only that one).
+- **Home:** a hero slider of featured stories (its title, excerpt and project follow the language chosen in the header; the story's category and, when it's in that section, «Internacional» go on its image) and of featured Galería exhibitions (first illustration, title, text shortened, number of works, a «Galería» badge and the artist; «Entrar» opens the exhibition), followed by previews of the sections. In the Barrio row, which gathers several sections, each card also says in a light grey badge where it comes from — Espacio abierto, Micro-perfiles, Galería, Talleres or Convocatorias, named as in the menu (workshops and open calls carry only that one).
 - **Sections:** the top-bar buttons (Articles, Projects, Workshops, More › Fiction, International…). Any article or project can also appear in other sections, if a super admin approves it.
 - **Projects page:** «Projects» in the top bar opens the page of every published project, newest first, with a search bar (title, description or author, ignoring case and accents); each card shows its authors and how many publications it has.
 - **Publications** can belong to a **project** (a series, a zine, a book…) or stand on their own. Articles and projects can have a **subtitle** (optional, up to 100 characters, translatable): a line under the title on the page, in the hero and on the cards. Each one is one of these types:
@@ -87,7 +87,7 @@ See [Languages (i18n)](#languages-i18n).
 
 - users and roles;
 - the review queue (articles, projects, open calls and section changes);
-- the **front page** (*Portada*): the order of the hero's featured stories (arrows or drag and drop), taking one out, adding any published story (`magazine_articles.featured_order`). The hero shows only the featured stories; the most liked ones that aren't featured are listed as suggestions, to feature with one click;
+- the **front page** (*Portada*): the order of the hero's featured stories and Galería exhibitions — one list (arrows or drag and drop), taking one out, adding any published story or public exhibition (`magazine_articles.featured_order` and `gallery_exhibitions.featured_order`, one numbering; `GET /magazine-article/featured?gallery=1`, `PATCH /hero/order { items }`, `PATCH /hero/exhibition/:id`). The hero shows only what's featured (at most 10), and an exhibition only while it's public; the most liked stories and the Galería's exhibitions that aren't featured are listed as suggestions, to feature with one click;
 - the proposals sent from Espacio abierto (read them, accept or decline them, download the file, reply by e-mail);
 - the errors people report («Errores»: what happened and where, seen / fixed, reply by e-mail);
 - magazine details (name, slogan, logos);

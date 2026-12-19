@@ -15,6 +15,8 @@ import { inSection, sameKey } from '../../utils/sections';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { localDate } from '../../utils/locale';
 import { articleTitle, articleSubtitle, articleExcerpt, articleProjectTitle } from '../../utils/contentLang';
+import { isExhibitionSlide, heroKey, heroImageUrl, shortStatement } from '../../utils/heroItems';
+import { exhibitionTitle, exhibitionLink } from '../gallery/galleryUtils';
 import './HomePage.css';
 import { useAuthorPhoto } from '../../app_context/AuthorContext';
 
@@ -48,12 +50,14 @@ const HERO_SECTIONS = ['internacional'];
 function HomePage({ ready = true }) {
   const { t, i18n } = useTranslation();
   const { featuredArticles, setSelectedArticle, fetchArticleById, projects, fetchProjects } = useMagazine();
-  const { navigateToArticle, openAuthorCard, showSuccess } = useUI();
+  const { navigateToArticle, navigateToExhibition, openAuthorCard, showSuccess } = useUI();
   const sectionCatalog = useSectionCatalog();
 
   const handleShare = (e, article) => {
     e.stopPropagation();
-    const url = `${window.location.origin}?article=${article.id_article}`;
+    const url = isExhibitionSlide(article)
+      ? exhibitionLink(article.id_exhibition)
+      : `${window.location.origin}?article=${article.id_article}`;
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(url)
         .then(() => showSuccess(t('hero.linkCopied', '¡Enlace copiado!')))
@@ -304,6 +308,11 @@ function HomePage({ ready = true }) {
   };
 
   const handleArticleClick = async (article) => {
+    // A Galería exhibition in the hero opens its exhibition.
+    if (isExhibitionSlide(article)) {
+      navigateToExhibition(article.id_exhibition);
+      return;
+    }
     // Load the full, canonical article by id (same path as an article card /
     // deep link) so the detail always has the complete data — the featured
     // object alone was leaving the description empty in the detail view.
@@ -327,24 +336,22 @@ function HomePage({ ready = true }) {
   // Their author profile's photo first (as in «Autoras/es»), else the account image.
   const getAuthorImageUrl = useAuthorPhoto();
 
-  const getCoverImageUrl = (article) => {
-    const cover = article?.cover_image_article;
-    if (!cover) return '/logoFondoNegro.jpg';
-    if (cover.startsWith('http://') || cover.startsWith('https://')) return cover;
-    const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-    return `${apiUrl}${cover.startsWith('/') ? cover : '/' + cover}`;
-  };
+  // A story's cover or an exhibition's first illustration (utils/heroItems.js).
+  const getCoverImageUrl = (item) => heroImageUrl(item) || '/logoFondoNegro.jpg';
 
   const currentArticle = featuredArticles?.[currentSlide];
+  // A Galería exhibition (Admin › Portada mixes them with the stories).
+  const isExhibition = isExhibitionSlide(currentArticle);
+  const slideKey = currentArticle ? heroKey(currentArticle) : null;
   // The story's category, translated when it's one of the known ones
   // ("general" isn't shown)…
-  const category = currentArticle?.category_article;
+  const category = isExhibition ? null : currentArticle?.category_article;
   const heroCategory = category && category.toLowerCase() !== 'general' && !HERO_SECTIONS.some((key) => sameKey(key, category))
     ? categoryLabel(category, t)
     : null;
   // …and the sections of HERO_SECTIONS it's in (older stories: as their
   // category), named as in the header menu.
-  const heroSections = currentArticle
+  const heroSections = currentArticle && !isExhibition
     ? HERO_SECTIONS
       .filter((key) => inSection(currentArticle, key))
       .map((key) => sectionCatalog.find((s) => sameKey(s.key, key))?.label || categoryLabel(key, t))
@@ -352,6 +359,16 @@ function HomePage({ ready = true }) {
   // Title, excerpt and project in the language chosen in the header (or the
   // original when there's no version in it — utils/contentLang.js).
   const lang = i18n.language;
+  // An exhibition: its title (the artist's name when it has none), its text
+  // shortened, a «Galería» badge on the image and its artist.
+  const slideTitle = isExhibition ? exhibitionTitle(currentArticle) : (currentArticle ? articleTitle(currentArticle, lang) : '');
+  const slideExcerpt = isExhibition ? shortStatement(currentArticle.statement) : (currentArticle?.excerpt_article ? articleExcerpt(currentArticle, lang) : '');
+  const slideBadges = isExhibition
+    ? [t('gallery.title', 'Galería')]
+    : [...(heroCategory ? [heroCategory] : []), ...heroSections];
+  const slidePeople = isExhibition
+    ? (currentArticle.artist ? [currentArticle.artist] : [])
+    : (currentArticle?.authors || []);
 
   return (
     <div className="home-page">
@@ -377,7 +394,7 @@ function HomePage({ ready = true }) {
               <div
                 className="hero-slide__bg"
                 style={{
-                  backgroundImage: `url(${brokenImages[currentArticle.id_article] ? '/logoFondoNegro.jpg' : getCoverImageUrl(currentArticle)})`,
+                  backgroundImage: `url(${brokenImages[slideKey] ? '/logoFondoNegro.jpg' : getCoverImageUrl(currentArticle)})`,
                   transform: `translate3d(0, ${parallaxY * 0.4}px, 0)`,
                 }}
               />
@@ -386,21 +403,27 @@ function HomePage({ ready = true }) {
                 src={getCoverImageUrl(currentArticle)}
                 alt=""
                 style={{ display: 'none' }}
-                onError={() => setBrokenImages(prev => ({ ...prev, [currentArticle.id_article]: true }))}
+                onError={() => setBrokenImages(prev => ({ ...prev, [slideKey]: true }))}
               />
               <div className={`hero-content hero-anim ${heroIn ? 'hero-in' : ''}`}>
                 <div className={`hero-headline ${titleLeaving ? 'is-leaving' : ''}`}>
-                  {currentArticle.project_title && (
+                  {!isExhibition && currentArticle.project_title && (
                     <span className="hero-project-label">
                       {t('article.projectLabel', { title: articleProjectTitle(currentArticle, lang), defaultValue: 'Proyecto: {{title}}' })}
                     </span>
                   )}
-                  <h1 className="hero-title">{articleTitle(currentArticle, lang)}</h1>
-                  {articleSubtitle(currentArticle, lang) && (
+                  <h1 className="hero-title">{slideTitle}</h1>
+                  {!isExhibition && articleSubtitle(currentArticle, lang) && (
                     <p className="hero-subtitle">{articleSubtitle(currentArticle, lang)}</p>
                   )}
                 </div>
-                {currentArticle.date_published && (
+                {isExhibition && (
+                  <span className="hero-date">
+                    <ImageIcon size={18} />
+                    {t('gallery.worksCount', { count: currentArticle.pieces_count })}
+                  </span>
+                )}
+                {!isExhibition && currentArticle.date_published && (
                   <span className="hero-date">
                     <Calendar size={18} />
                     {formatDate(currentArticle.date_published)}
@@ -421,23 +444,23 @@ function HomePage({ ready = true }) {
                   </span>
                 )}
                 <div className="hero-desc-row">
-                  {currentArticle.excerpt_article && (
-                    <p className="hero-excerpt">{articleExcerpt(currentArticle, lang)}</p>
+                  {slideExcerpt && (
+                    <p className="hero-excerpt">{slideExcerpt}</p>
                   )}
                   <div className="hero-media">
                     {/* The story's image, with its category (and Internacional)
-                        on top, like the badges of the article cards. */}
+                        on top, like the badges of the article cards — or the
+                        exhibition's first illustration, with «Galería». */}
                     <div className="hero-desc-figure">
                       <div
                         className="hero-desc-image"
-                        style={{ backgroundImage: `url(${brokenImages[currentArticle.id_article] ? '/logoFondoNegro.jpg' : getCoverImageUrl(currentArticle)})` }}
+                        style={{ backgroundImage: `url(${brokenImages[slideKey] ? '/logoFondoNegro.jpg' : getCoverImageUrl(currentArticle)})` }}
                         role="img"
-                        aria-label={articleTitle(currentArticle, lang)}
+                        aria-label={slideTitle}
                       />
-                      {(heroCategory || heroSections.length > 0) && (
+                      {slideBadges.length > 0 && (
                         <div className="hero-badges">
-                          {heroCategory && <span className="hero-category">{heroCategory}</span>}
-                          {heroSections.map((label) => <span key={label} className="hero-category">{label}</span>)}
+                          {slideBadges.map((label) => <span key={label} className="hero-category">{label}</span>)}
                         </div>
                       )}
                     </div>
@@ -464,14 +487,16 @@ function HomePage({ ready = true }) {
                   {/* Authors: inside the row so on desktop they share a grid row
                       with the Share/Entrar buttons (horizontally aligned). */}
                   <div className="hero-meta">
-                    {(currentArticle.authors?.length > 0 || currentArticle.author_name) && (
-                      <span className="hero-authors-label">{t('project.collaborators')}</span>
+                    {(slidePeople.length > 0 || (!isExhibition && currentArticle.author_name)) && (
+                      <span className="hero-authors-label">
+                        {isExhibition ? t('hero.artist', 'Artista') : t('project.collaborators')}
+                      </span>
                     )}
                     <div className="hero-meta-row">
-                      {(currentArticle.authors?.length > 0 || currentArticle.author_name) && (
+                      {(slidePeople.length > 0 || (!isExhibition && currentArticle.author_name)) && (
                         <span className="meta-item hero-authors">
-                          {currentArticle.authors?.length > 0
-                            ? currentArticle.authors.map((author) => (
+                          {slidePeople.length > 0
+                            ? slidePeople.map((author) => (
                                 <span
                                   key={author.id_user}
                                   className="hero-author hero-author--clickable"

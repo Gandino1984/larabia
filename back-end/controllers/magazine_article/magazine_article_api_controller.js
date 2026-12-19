@@ -94,7 +94,8 @@ async function getByCategory(req, res) {
 async function getFeatured(req, res) {
     try {
         const callerUser = await getRequestUser(req);
-        const { error, data, message } = await magazineArticleController.getFeatured(roleSnapshot(callerUser));
+        // ?gallery=1: featured Galería exhibitions mixed in (the hero).
+        const { error, data, message } = await magazineArticleController.getFeatured(roleSnapshot(callerUser), { withGallery: req.query.gallery === '1' });
         res.json({ error, data, message });
     } catch (err) {
         console.error("-> magazine_article_api_controller.js - getFeatured() - Error =", err);
@@ -120,11 +121,11 @@ async function getHero(req, res) {
     }
 }
 
-// PATCH /hero/order { ids } — first to last.
+// PATCH /hero/order { items: [{ kind, id }] } — first to last (older tabs: { ids }).
 async function setHeroOrder(req, res) {
     try {
         if (!(await requireSuperAdmin(req, res))) return;
-        const result = await magazineArticleController.setFeaturedOrder(req.body?.ids);
+        const result = await magazineArticleController.setFeaturedOrder(req.body?.items ?? req.body?.ids);
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {
@@ -142,6 +143,19 @@ async function setHeroFeatured(req, res) {
         res.json(result);
     } catch (err) {
         console.error("-> magazine_article_api_controller.js - setHeroFeatured() - Error =", err);
+        res.status(500).json({ error: "Error al cambiar la portada" });
+    }
+}
+
+// PATCH /hero/exhibition/:id { featured } — a Galería exhibition in the hero (at the end) or out.
+async function setHeroExhibition(req, res) {
+    try {
+        if (!(await requireSuperAdmin(req, res))) return;
+        const result = await magazineArticleController.setExhibitionFeatured(req.params.id, req.body?.featured === true);
+        if (result.error) return res.status(400).json(result);
+        res.json(result);
+    } catch (err) {
+        console.error("-> magazine_article_api_controller.js - setHeroExhibition() - Error =", err);
         res.status(500).json({ error: "Error al cambiar la portada" });
     }
 }
@@ -751,5 +765,6 @@ export default {
     setSections,
     getHero,
     setHeroOrder,
-    setHeroFeatured
+    setHeroFeatured,
+    setHeroExhibition
 };

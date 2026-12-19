@@ -28,7 +28,7 @@ Nació dentro de [uribarri.online](https://github.com/Gandino1984/uribarri.onlin
 
 **Lectura**
 
-- **Portada:** un hero con las historias destacadas (su título, entradilla y proyecto siguen el idioma elegido en la cabecera; sobre su imagen van su categoría y, si está en esa sección, «Internacional») y, debajo, avances de las secciones. En la fila Barrio, que reúne varias secciones, cada tarjeta dice además en una etiqueta gris clara de dónde viene: Espacio abierto, Micro-perfiles, Galería, Talleres o Convocatorias, con el nombre del menú (los talleres y convocatorias llevan solo esa).
+- **Portada:** un hero con las historias destacadas (su título, entradilla y proyecto siguen el idioma elegido en la cabecera; sobre su imagen van su categoría y, si está en esa sección, «Internacional») y las exposiciones destacadas de la Galería (primera ilustración, título, texto recortado, número de obras, la etiqueta «Galería» y su artista; «Entrar» abre la exposición) y, debajo, avances de las secciones. En la fila Barrio, que reúne varias secciones, cada tarjeta dice además en una etiqueta gris clara de dónde viene: Espacio abierto, Micro-perfiles, Galería, Talleres o Convocatorias, con el nombre del menú (los talleres y convocatorias llevan solo esa).
 - **Secciones:** los botones de la barra superior (Artículos, Proyectos, Talleres, Más › Ficción, Internacional…). Cualquier artículo o proyecto puede aparecer también en otras secciones si un super admin lo aprueba.
 - **Página de proyectos:** «Proyectos» en la barra superior abre la página con todos los proyectos publicados, del más nuevo al más antiguo, con buscador (título, descripción o autora/or, sin importar mayúsculas ni tildes); cada tarjeta muestra sus autoras/es y cuántas publicaciones tiene.
 - **Las publicaciones** pueden pertenecer a un **proyecto** (una serie, un fanzine, un libro…) o ir sueltas. Los artículos y los proyectos pueden llevar un **subtítulo** (opcional, hasta 100 caracteres, traducible): una línea bajo el título en su página, en la portada y en las tarjetas. Cada una es de uno de estos tipos:
@@ -87,7 +87,7 @@ Ver [Idiomas (i18n)](#idiomas-i18n).
 
 - usuarios y roles;
 - la cola de revisión (artículos, proyectos, convocatorias y cambios de sección);
-- la **portada**: el orden de las historias destacadas del hero (flechas o arrastrando), quitar una, añadir cualquier historia publicada (`magazine_articles.featured_order`). El hero muestra solo las destacadas; las más gustadas que no lo están aparecen como sugerencias, para destacarlas con un clic;
+- la **portada**: el orden de las historias y exposiciones de la Galería destacadas del hero, en una sola lista (flechas o arrastrando), quitar una, añadir cualquier historia publicada o exposición pública (`magazine_articles.featured_order` y `gallery_exhibitions.featured_order`, una sola numeración; `GET /magazine-article/featured?gallery=1`, `PATCH /hero/order { items }`, `PATCH /hero/exhibition/:id`). El hero muestra solo lo destacado (10 como mucho), y una exposición solo mientras es pública; las historias más gustadas y las exposiciones de la Galería que no están destacadas aparecen como sugerencias, para destacarlas con un clic;
 - las propuestas enviadas desde Espacio abierto (leerlas, aceptarlas o descartarlas, descargar el archivo, responder por email);
 - los errores que reporta la gente («Errores»: qué ha pasado y dónde, visto / arreglado, responder por email);
 - datos de la revista (nombre, eslogan, logos);

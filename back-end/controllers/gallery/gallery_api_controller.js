@@ -216,36 +216,55 @@ async function piecesOf(exhibitionId, { approvedOnly = false, withReview = false
 
 // ---------- public ----------
 
+/**
+ * Exhibitions as cards (the Galería's list, the home hero, Admin › Portada),
+ * newest first: title, statement, artist, cover — the first approved
+ * illustration of the first obra that has one — and counts. `publicOnly`:
+ * only those everyone sees (with an approved illustration); otherwise also
+ * hidden ones, flagged `public: false` (Admin › Portada lists a featured
+ * exhibition that was hidden since). `where`: on gallery_exhibitions.
+ */
+export async function exhibitionCards({ where = {}, publicOnly = true } = {}) {
+    const exhibitions = await gallery_exhibition_model.findAll({
+        where: publicOnly ? { ...where, published_exhibition: true } : where,
+        include: [
+            { model: user_model, as: 'artist', attributes: [...PERSON, 'is_artist'], required: true },
+            { model: gallery_work_model, as: 'works', where: { status_work: 'approved' }, required: publicOnly },
+            { model: gallery_piece_model, as: 'pieces', attributes: ['id_piece', 'position_piece'] }
+        ],
+        order: [['updated_at', 'DESC']]
+    });
+    return exhibitions
+        .map((ex) => ({ ex, isPublic: isPublicExhibition(ex) && ex.works.length > 0 }))
+        .filter(({ isPublic }) => isPublic || !publicOnly)
+        .map(({ ex, isPublic }) => {
+            const pieces = [...ex.pieces].sort(byPiecePosition);
+            const shown = pieces.filter((p) => ex.works.some((w) => w.piece_id === p.id_piece));
+            const first = shown[0];
+            const cover = [...ex.works].filter((w) => !first || w.piece_id === first.id_piece).sort(byPosition)[0];
+            return {
+                id_exhibition: ex.id_exhibition,
+                title: ex.title || null,
+                statement: ex.statement || null,
+                artist: personOf(ex.artist),
+                cover: cover ? workOf(cover) : null,
+                pieces_count: shown.length,
+                works_count: ex.works.length,
+                public: isPublic,
+                featured: !!ex.featured_exhibition,
+                featured_order: ex.featured_order ?? null,
+                updated_at: ex.updated_at
+            };
+        });
+}
+
 /** GET /gallery — the exhibitions with at least one approved illustration, newest first. */
 async function list(req, res) {
     try {
-        const exhibitions = (await gallery_exhibition_model.findAll({
-            where: { published_exhibition: true },
-            include: [
-                { model: user_model, as: 'artist', attributes: [...PERSON, 'is_artist'], required: true },
-                { model: gallery_work_model, as: 'works', where: { status_work: 'approved' }, required: true },
-                { model: gallery_piece_model, as: 'pieces', attributes: ['id_piece', 'position_piece'] }
-            ],
-            order: [['updated_at', 'DESC']]
-        })).filter(isPublicExhibition);
+        const cards = await exhibitionCards();
         res.json({
             error: null,
-            data: exhibitions.map((ex) => {
-                const pieces = [...ex.pieces].sort(byPiecePosition);
-                const shown = pieces.filter((p) => ex.works.some((w) => w.piece_id === p.id_piece));
-                // The cover: the first approved illustration of the first obra that has one.
-                const first = shown[0];
-                const cover = [...ex.works].filter((w) => !first || w.piece_id === first.id_piece).sort(byPosition)[0];
-                return {
-                    id_exhibition: ex.id_exhibition,
-                    title: ex.title || null,
-                    statement: ex.statement || null,
-                    artist: personOf(ex.artist),
-                    cover: workOf(cover),
-                    pieces_count: shown.length,
-                    works_count: ex.works.length
-                };
-            })
+            data: cards.map(({ public: _public, featured, featured_order, updated_at, ...card }) => card)
         });
     } catch (err) {
         console.error('gallery - list:', err);

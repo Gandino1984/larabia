@@ -43,7 +43,12 @@ export const gallery_exhibition_model = sequelize.define("gallery_exhibition", {
     published_exhibition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     // When a prepared gallery was sent to the artist to accept (042). NULL:
     // still being prepared — the artist isn't asked yet.
-    offered_at: { type: DataTypes.DATE, allowNull: true }
+    offered_at: { type: DataTypes.DATE, allowNull: true },
+    // In the home hero, among the featured stories (043; Admin › Portada).
+    // featured_order shares its numbering with magazine_articles.featured_order:
+    // one list, stories and exhibitions mixed. Shown only while it's public.
+    featured_exhibition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    featured_order: { type: DataTypes.INTEGER, allowNull: true }
 }, { tableName: "gallery_exhibitions", ...timestamps });
 
 const truthy = (v) => v === true || v === 1;
@@ -170,6 +175,15 @@ export async function syncGalleryTables() {
     if (!exhibitionCols.offered_at) {
         await qi.addColumn('gallery_exhibitions', 'offered_at', { type: DataTypes.DATE, allowNull: true });
         console.log('>>> Added gallery_exhibitions.offered_at');
+    }
+    // 043: exhibitions in the home hero, ordered with the featured stories.
+    if (!exhibitionCols.featured_exhibition) {
+        await qi.addColumn('gallery_exhibitions', 'featured_exhibition', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false });
+        console.log('>>> Added gallery_exhibitions.featured_exhibition');
+    }
+    if (!exhibitionCols.featured_order) {
+        await qi.addColumn('gallery_exhibitions', 'featured_order', { type: DataTypes.INTEGER, allowNull: true });
+        console.log('>>> Added gallery_exhibitions.featured_order');
     }
     await gallery_piece_model.sync();
     // Obras (migration 030): on a table from before, the illustration's obra

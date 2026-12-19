@@ -1,6 +1,7 @@
 // magazine-front/src/hooks/usePreloader.js
 import { useState, useEffect, useRef } from 'react';
 import { useMagazine } from '../app_context/MagazineContext';
+import { heroImageUrl } from '../utils/heroItems';
 
 /**
  * Custom hook to preload home page content (featured articles only).
@@ -46,13 +47,9 @@ export const usePreloader = () => {
     // Stage 2: featured articles ready — preload cover images
     setProgress(60);
 
-    const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
+    // The same URLs the hero uses (stories' covers, exhibitions' first illustration).
     const imageUrls = [...new Set(
-      featuredArticles.map(article => {
-        const cover = article?.cover_image_article;
-        if (!cover) return '/logoFondoNegro.jpg';
-        return cover.startsWith('/') ? cover : `${apiUrl}/${cover}`;
-      })
+      featuredArticles.map((item) => heroImageUrl(item) || '/logoFondoNegro.jpg')
     )];
 
     let cancelled = false;

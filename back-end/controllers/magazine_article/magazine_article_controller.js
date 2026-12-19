@@ -13,6 +13,8 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { deleteFile, cleanupArticleImages, cleanupBlockImages } from '../../utils/file_cleanup.js';
 import { normalizeSections, sectionsUpdate, sectionsOnApproval } from '../../utils/sections.js';
+import { gallery_exhibition_model } from '../../models/gallery_models.js';
+import { exhibitionCards } from '../gallery/gallery_api_controller.js';
 
 const EMPTY_ROLE_CTX = Object.freeze({
     userId: null,
@@ -407,8 +409,38 @@ const HERO_ORDER = [
 ];
 const HERO_FEATURED_MAX = 10;
 
-async function getFeatured(roleCtx = EMPTY_ROLE_CTX) {
+// The hero mixes stories and Galería exhibitions (kind 'exhibition'), in one
+// order: featured_order (shared numbering), NULL last, then newest first.
+const heroRank = (item) => [
+    item.featured_order == null ? 1 : 0,
+    item.featured_order ?? 0,
+    -new Date(item.kind === 'exhibition' ? item.updated_at : item.date_published || 0).getTime()
+];
+const byHeroOrder = (a, b) => {
+    const ra = heroRank(a);
+    const rb = heroRank(b);
+    for (let i = 0; i < ra.length; i += 1) if (ra[i] !== rb[i]) return ra[i] - rb[i];
+    return 0;
+};
+const exhibitionSlide = (card) => ({ kind: 'exhibition', ...card });
+
+// The next position at the end of the hero (stories and exhibitions).
+async function nextHeroOrder() {
+    const [lastArticle, lastExhibition] = await Promise.all([
+        magazine_article_model.max('featured_order', { where: { featured_article: true } }),
+        gallery_exhibition_model.max('featured_order', { where: { featured_exhibition: true } })
+    ]);
+    return Math.max(Number(lastArticle) || 0, Number(lastExhibition) || 0) + 1;
+}
+
+// `withGallery`: the featured Galería exhibitions too, mixed in (the web asks
+// for them with ?gallery=1; older open tabs get only stories).
+async function getFeatured(roleCtx = EMPTY_ROLE_CTX, { withGallery = false } = {}) {
     try {
+        const exhibitions = withGallery
+            ? (await exhibitionCards({ where: { featured_exhibition: true } })).map(exhibitionSlide)
+            : [];
+
         // 1) Featured articles, in the order a super admin set (Admin ›
         //    Portada); those without a position after them, newest first.
         const featuredWhere = await buildVisibilityWhere(roleCtx);
@@ -425,7 +457,7 @@ async function getFeatured(roleCtx = EMPTY_ROLE_CTX) {
         // Portada (getHeroManage), to feature with one click.
         const articles = featuredArticles;
 
-        if (!articles || articles.length === 0) {
+        if ((!articles || articles.length === 0) && exhibitions.length === 0) {
             return { data: [], message: "No hay artículos destacados" };
         }
 
@@ -470,6 +502,7 @@ async function getFeatured(roleCtx = EMPTY_ROLE_CTX) {
                 ? (featuredLegacyUsersMap[article.author_id] || null)
                 : null;
             return {
+                kind: 'article',
                 ...article.toJSON(),
                 project_title: featuredProjectMap[article.project_id]?.title_project || null,
                 project_translations: featuredProjectMap[article.project_id]?.translations_project || null,
@@ -485,7 +518,10 @@ async function getFeatured(roleCtx = EMPTY_ROLE_CTX) {
             };
         });
 
-        return { data: articlesWithDetails };
+        const slides = withGallery
+            ? [...articlesWithDetails, ...exhibitions].sort(byHeroOrder).slice(0, HERO_FEATURED_MAX)
+            : articlesWithDetails;
+        return { data: slides };
     } catch (err) {
         console.error("-> magazine_article_controller.js - getFeatured() - Error =", err);
         return { error: "Error al obtener artículos destacados" };
@@ -495,6 +531,7 @@ async function getFeatured(roleCtx = EMPTY_ROLE_CTX) {
 // ── Admin › Portada (super admins): the hero's featured stories ──
 
 const heroItem = (a, authorsMap, extra = {}) => ({
+    kind: 'article',
     id_article: a.id_article,
     title_article: a.title_article,
     cover_image_article: a.cover_image_article,
@@ -526,11 +563,21 @@ async function getHeroManage() {
         const likedById = new Map(likedRows.map((a) => [a.id_article, a]));
         const liked = likedIds.map((id) => likedById.get(id)).filter(Boolean);
         const authorsMap = await loadBatchArticleAuthors([...featured, ...liked].map((a) => a.id_article));
+        // Galería exhibitions: the featured ones (also hidden since — flagged
+        // public: false, they don't show), and the public ones to add.
+        const [featuredExhibitions, publicExhibitions] = await Promise.all([
+            exhibitionCards({ where: { featured_exhibition: true }, publicOnly: false }),
+            exhibitionCards()
+        ]);
         return {
             data: {
                 max: HERO_FEATURED_MAX,
-                featured: featured.map((a) => heroItem(a, authorsMap)),
-                liked: liked.map((a) => heroItem(a, authorsMap, { likes: likesOf.get(a.id_article) || 0 }))
+                featured: [
+                    ...featured.map((a) => heroItem(a, authorsMap)),
+                    ...featuredExhibitions.map(exhibitionSlide)
+                ].sort(byHeroOrder),
+                liked: liked.map((a) => heroItem(a, authorsMap, { likes: likesOf.get(a.id_article) || 0 })),
+                exhibitions: publicExhibitions.filter((e) => !e.featured).map(exhibitionSlide)
             }
         };
     } catch (err) {
@@ -539,20 +586,32 @@ async function getHeroManage() {
     }
 }
 
-// The new order of the featured stories: ids, first to last.
-async function setFeaturedOrder(ids) {
-    const list = (Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+// The new order of the hero, first to last: items [{ kind: 'article' |
+// 'exhibition', id }] (a plain id is a story — older open tabs send ids).
+async function setFeaturedOrder(items) {
+    const list = (Array.isArray(items) ? items : [])
+        .map((it) => (typeof it === 'object' && it !== null
+            ? { kind: it.kind === 'exhibition' ? 'exhibition' : 'article', id: Number(it.id) }
+            : { kind: 'article', id: Number(it) }))
+        .filter((it) => Number.isInteger(it.id) && it.id > 0);
     if (list.length === 0) return { error: "Falta el orden de las historias" };
     try {
         await sequelize.transaction(async (transaction) => {
-            for (const [i, id] of list.entries()) {
-                await magazine_article_model.update(
-                    { featured_order: i + 1 },
-                    { where: { id_article: id, featured_article: true }, transaction }
-                );
+            for (const [i, { kind, id }] of list.entries()) {
+                if (kind === 'exhibition') {
+                    await gallery_exhibition_model.update(
+                        { featured_order: i + 1 },
+                        { where: { id_exhibition: id, featured_exhibition: true }, transaction, silent: true }
+                    );
+                } else {
+                    await magazine_article_model.update(
+                        { featured_order: i + 1 },
+                        { where: { id_article: id, featured_article: true }, transaction }
+                    );
+                }
             }
         });
-        return { success: "Orden de la portada guardado", data: { ids: list } };
+        return { success: "Orden de la portada guardado", data: { items: list } };
     } catch (err) {
         console.error("-> magazine_article_controller.js - setFeaturedOrder() - Error =", err);
         return { error: "Error al guardar el orden" };
@@ -566,14 +625,37 @@ async function setFeatured(id_article, featured) {
         if (!article || !article.active_article) return { error: "Artículo no encontrado" };
         if (featured) {
             if (article.status_article !== 'published') return { error: "Solo se pueden destacar historias publicadas" };
-            const last = await magazine_article_model.max('featured_order', { where: { featured_article: true } });
-            await article.update({ featured_article: true, featured_order: (Number(last) || 0) + 1 });
+            await article.update({ featured_article: true, featured_order: await nextHeroOrder() });
             return { success: "Historia añadida a la portada", data: { id_article: article.id_article, featured: true } };
         }
         await article.update({ featured_article: false, featured_order: null });
         return { success: "Historia quitada de la portada", data: { id_article: article.id_article, featured: false } };
     } catch (err) {
         console.error("-> magazine_article_controller.js - setFeatured() - Error =", err);
+        return { error: "Error al cambiar la portada" };
+    }
+}
+
+// Put a public Galería exhibition in the hero (at the end) or take it out.
+// `silent`: the exhibition's updated_at (the Galería's newest-first order)
+// isn't touched.
+async function setExhibitionFeatured(id_exhibition, featured) {
+    try {
+        const exhibition = await gallery_exhibition_model.findByPk(id_exhibition);
+        if (!exhibition) return { error: "Esta exposición no existe" };
+        if (featured) {
+            const [card] = await exhibitionCards({ where: { id_exhibition: exhibition.id_exhibition } });
+            if (!card) return { error: "Solo se pueden destacar exposiciones publicadas" };
+            // Already in the hero: it keeps its place.
+            if (!exhibition.featured_exhibition || exhibition.featured_order == null) {
+                await exhibition.update({ featured_exhibition: true, featured_order: await nextHeroOrder() }, { silent: true });
+            }
+            return { success: "Exposición añadida a la portada", data: { id_exhibition: exhibition.id_exhibition, featured: true } };
+        }
+        await exhibition.update({ featured_exhibition: false, featured_order: null }, { silent: true });
+        return { success: "Exposición quitada de la portada", data: { id_exhibition: exhibition.id_exhibition, featured: false } };
+    } catch (err) {
+        console.error("-> magazine_article_controller.js - setExhibitionFeatured() - Error =", err);
         return { error: "Error al cambiar la portada" };
     }
 }
@@ -1199,5 +1281,6 @@ export default {
     setSections,
     getHeroManage,
     setFeaturedOrder,
-    setFeatured
+    setFeatured,
+    setExhibitionFeatured
 };
