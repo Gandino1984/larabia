@@ -2254,5 +2254,11 @@
   "workshops.spotlight.opensIn_other": "Se abre dentro de {{count}} días",
   "workshops.spotlight.publishedIn": "Las obras se publican en {{section}}",
   "workshops.spotlight.send": "Enviar mi propuesta",
-  "workshops.spotlight.viewCall": "Ver convocatoria"
+  "workshops.spotlight.viewCall": "Ver convocatoria",
+  "workshops.filters.audience": "Público",
+  "workshops.filters.anyAudience": "Todos",
+  "workshops.filters.audienceGeneral": "Generales",
+  "workshops.filters.audienceKids": "Infantiles",
+  "workshops.filters.view": "Vista",
+  "workshops.calendar.field": "Fecha"
 }

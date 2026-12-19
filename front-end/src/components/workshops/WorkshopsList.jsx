@@ -1,11 +1,12 @@
 // magazine-front/src/components/workshops/WorkshopsList.jsx
 //
-// The Talleres section: workshops and contests (utils/contests.js), in three
-// tabs — Talleres, Talleres infantiles, Convocatorias. Each card says which it
-// is. On top, the spotlight (the next workshop and the next convocatoria,
-// taking turns — WorkshopSpotlight) and the calendar of the filters
-// (WorkshopCalendar): beside each other from 900px; on phones the calendar
-// folds behind «Calendario», next to «Filtros».
+// The Talleres section: workshops and contests (utils/contests.js). On top,
+// the spotlight (the next workshop and the next convocatoria, taking turns —
+// WorkshopSpotlight). Below, a paper folder with two tabs — Talleres and
+// Convocatorias: the one picked comes to the front, joined to the folder;
+// the other stays behind. Inside: the filters (with the children's workshops
+// as «Público», the calendar folded behind its button, and the grid /
+// carousel switch) and the cards, each saying what it is.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../utils/locale';
@@ -25,7 +26,6 @@ import WorkshopCalendar from './WorkshopCalendar';
 import WorkshopSpotlight from './WorkshopSpotlight';
 import { isFreeWorkshop } from './WorkshopAccessTag';
 import { spotlightItems } from '../../utils/workshopSpotlight';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { Person } from './WorkshopParticipantsPanel';
 import { EMPTY_WORKSHOP_FILTERS, applyWorkshopFilters, countActiveWorkshopFilters, isPastWorkshop } from '../../utils/workshopFilters';
 import { useDragScroll } from '../../hooks/useDragScroll';
@@ -54,9 +54,10 @@ const formatDate = (d) => {
   } catch { return null; }
 };
 
-// The sections of the page: workshops (adults, children) and contests.
-const AUDIENCE_TABS = ['general', 'infantil', 'contests'];
-const audienceOf = (w) => (isContest(w) ? 'contests' : w.audience_workshop === 'infantil' ? 'infantil' : 'general');
+// The folder's tabs: workshops (children's ones too: «Público» in the
+// filters) and contests.
+const TABS = ['workshops', 'contests'];
+const tabOf = (w) => (isContest(w) ? 'contests' : 'workshops');
 
 // A card's colour: finished (greyed out, still legible), full (orange: ask
 // for a place) or with places left (green). A contest: sign-ups soon (blue),
@@ -74,7 +75,7 @@ function WorkshopsList() {
     workshops, loading, fetchWorkshops, setSelectedWorkshop, focusWorkshopId, setFocusWorkshopId,
     reserveWorkshop, setDetailFocus
   } = useWorkshop();
-  const [audience, setAudience] = useState('general');
+  const [tab, setTab] = useState('workshops');
   // Search / month / instructor / spots / order (WorkshopFilters); `when`
   // is the «Ocultar / Mostrar talleres finalizados» button ('all', the
   // default, | 'upcoming').
@@ -122,7 +123,7 @@ function WorkshopsList() {
       setFocusWorkshopId(null);
       const w = (res?.data || []).find((x) => x.id_workshop === focusWorkshopId);
       if (!w) return;
-      setAudience(audienceOf(w));
+      setTab(tabOf(w));
       setSharedId(w.id_workshop);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,27 +173,49 @@ function WorkshopsList() {
     navigateToWorkshopDetail();
   };
   const spotItems = useMemo(() => spotlightItems(workshops), [workshops]);
-  const compact = useMediaQuery('(max-width: 700px)');
 
-  // Filters first; the tabs then split by audience (their counts follow the
-  // filters).
+  // Filters first; the tabs then split workshops and contests (their counts
+  // follow the filters).
   const filtered = applyWorkshopFilters(workshops, filters);
   const filtersActive = countActiveWorkshopFilters(filters) > 0;
-  const counts = Object.fromEntries(AUDIENCE_TABS.map((key) => [key, filtered.filter(w => audienceOf(w) === key).length]));
-  const contestsTab = audience === 'contests';
-  const visible = filtered.filter(w => audienceOf(w) === audience);
+  const counts = Object.fromEntries(TABS.map((key) => [key, filtered.filter(w => tabOf(w) === key).length]));
+  const contestsTab = tab === 'contests';
+  const visible = filtered.filter(w => tabOf(w) === tab);
   // The finished ones of this tab (with the other filters): the button says
   // how many there are.
   const pastCount = applyWorkshopFilters(workshops, { ...filters, when: 'all' })
-    .filter(w => audienceOf(w) === audience && isPastWorkshop(w)).length;
+    .filter(w => tabOf(w) === tab && isPastWorkshop(w)).length;
   // The calendar shows this tab's workshops that match the other filters.
-  const tabWorkshops = useMemo(() => workshops.filter(w => audienceOf(w) === audience), [workshops, audience]);
+  const tabWorkshops = useMemo(() => workshops.filter(w => tabOf(w) === tab), [workshops, tab]);
   const calendarItems = useMemo(
     () => applyWorkshopFilters(tabWorkshops, { ...filters, days: [], month: '' }),
     [tabWorkshops, filters]
   );
   const calendar = (
-    <WorkshopCalendar key={audience} items={calendarItems} filters={filters} onChange={setFilters} contests={contestsTab} />
+    <WorkshopCalendar key={tab} items={calendarItems} filters={filters} onChange={setFilters} contests={contestsTab} />
+  );
+  // Grid or carousel (desktop; phones always get the vertical list): with the filters.
+  const viewToggle = (
+    <div className="articles-view-toggle workshops-view-toggle" data-mode={viewMode} role="group" aria-label={t('article.list.viewMode')}>
+      <button
+        type="button"
+        className={`view-toggle-btn ${viewMode === 'grid' ? 'view-toggle-btn--active' : ''}`}
+        onClick={() => changeViewMode('grid')}
+        title={t('article.list.viewGrid')}
+        aria-pressed={viewMode === 'grid'}
+      >
+        <LayoutGrid size={18} />
+      </button>
+      <button
+        type="button"
+        className={`view-toggle-btn ${viewMode === 'carousel' ? 'view-toggle-btn--active' : ''}`}
+        onClick={() => changeViewMode('carousel')}
+        title={t('article.list.viewCarousel')}
+        aria-pressed={viewMode === 'carousel'}
+      >
+        <GalleryHorizontal size={18} />
+      </button>
+    </div>
   );
 
   const renderCard = (w) => {
@@ -344,48 +367,43 @@ function WorkshopsList() {
         <>
             {spotFor && <WorkshopSpotDialog workshop={spotFor} onClose={() => setSpotFor(null)} />}
 
-        {/* Sections (general / children's) + grid/carousel toggle */}
-            <div className="workshops-toolbar">
-            <div className="workshops-tabs" role="tablist" aria-label={t('workshops.tabsLabel', 'Talleres o convocatorias')}>
-              {AUDIENCE_TABS.map(key => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={audience === key}
-                  className={`workshops-tab ${audience === key ? 'is-active' : ''}`}
-                  onClick={() => setAudience(key)}
-                >
-                  {key === 'contests'
-                    ? t('contests.tab', 'Convocatorias')
-                    : key === 'infantil'
-                    ? t('workshops.tabKids', 'Talleres infantiles')
-                    : t('workshops.tabGeneral', 'Talleres')}
-                  <span className="workshops-tab__count">{counts[key]}</span>
-                </button>
-              ))}
-            </div>
-            <div className="articles-view-toggle workshops-view-toggle" data-mode={viewMode} role="group" aria-label={t('article.list.viewMode')}>
-              <button
-                type="button"
-                className={`view-toggle-btn ${viewMode === 'grid' ? 'view-toggle-btn--active' : ''}`}
-                onClick={() => changeViewMode('grid')}
-                title={t('article.list.viewGrid')}
-                aria-pressed={viewMode === 'grid'}
-              >
-                <LayoutGrid size={18} />
-              </button>
-              <button
-                type="button"
-                className={`view-toggle-btn ${viewMode === 'carousel' ? 'view-toggle-btn--active' : ''}`}
-                onClick={() => changeViewMode('carousel')}
-                title={t('article.list.viewCarousel')}
-                aria-pressed={viewMode === 'carousel'}
-              >
-                <GalleryHorizontal size={18} />
-              </button>
-            </div>
-            </div>
+            {/* The next workshop and the next convocatoria, taking turns. */}
+            {spotItems.length > 0 && (
+              <div className="workshops-showcase">
+                <WorkshopSpotlight
+                  items={spotItems}
+                  onBook={bookFromSpotlight}
+                  onAskSpot={setSpotFor}
+                  onOpen={openWorkshop}
+                  onParticipate={participate}
+                  busyId={bookingId}
+                  hold={!!spotFor}
+                />
+              </div>
+            )}
+
+            {/* The folder: its tabs, and everything else inside it. */}
+            <section className={`ws-folder ws-folder--${tab}`}>
+              <div className="ws-folder__tabs" role="tablist" aria-label={t('workshops.tabsLabel', 'Talleres o convocatorias')}>
+                {TABS.map(key => (
+                  <button
+                    key={key}
+                    id={`ws-folder-tab-${key}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === key}
+                    aria-controls="ws-folder-panel"
+                    className={`ws-folder__tab ${tab === key ? 'is-active' : ''}`}
+                    onClick={() => setTab(key)}
+                  >
+                    <span className="ws-folder__tab-label">
+                      {key === 'contests' ? t('contests.tab', 'Convocatorias') : t('workshops.tabGeneral', 'Talleres')}
+                    </span>
+                    <span className="ws-folder__tab-count">{counts[key]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="ws-folder__panel" id="ws-folder-panel" role="tabpanel" aria-labelledby={`ws-folder-tab-${tab}`}>
 
             {/* The finished workshops, greyed out after the upcoming ones:
                 shown by default, the button hides them (only when this tab
@@ -411,30 +429,18 @@ function WorkshopsList() {
             </div>
             )}
 
-            {/* The spotlight and, wider than a phone, the calendar beside it. */}
-            {(spotItems.length > 0 || !compact) && (
-              <div className={`workshops-showcase ${spotItems.length ? '' : 'workshops-showcase--calendar-only'}`}>
-                <WorkshopSpotlight
-                  items={spotItems}
-                  onBook={bookFromSpotlight}
-                  onAskSpot={setSpotFor}
-                  onOpen={openWorkshop}
-                  onParticipate={participate}
-                  busyId={bookingId}
-                  hold={!!spotFor}
-                />
-                {!compact && calendar}
-              </div>
-            )}
-
             <WorkshopFilters
               workshops={tabWorkshops}
               filters={filters}
               onChange={setFilters}
               contests={contestsTab}
-              calendar={compact ? calendar : null}
+              calendar={calendar}
+              viewToggle={viewToggle}
             />
 
+            {/* The cards, re-keyed per tab: they come in with a short slide
+                (the filters above stay as they are — the calendar too). */}
+            <div className="ws-folder__content" key={tab}>
             {loading && <div className="workshops-loading"><div className="workshops-spinner" /></div>}
 
             {!loading && visible.length === 0 && (
@@ -449,11 +455,7 @@ function WorkshopsList() {
                       ? t('contests.emptyUpcoming', 'No hay convocatorias abiertas ni próximas.')
                       : t('contests.empty', 'Todavía no hay convocatorias.'))
                     : filters.when === 'upcoming'
-                    ? (audience === 'infantil'
-                      ? t('workshops.emptyKidsUpcoming', 'No hay talleres infantiles próximos.')
-                      : t('workshops.emptyUpcoming', 'No hay talleres próximos.'))
-                    : audience === 'infantil'
-                    ? t('workshops.emptyKids', 'Todavía no hay talleres infantiles programados.')
+                    ? t('workshops.emptyUpcoming', 'No hay talleres próximos.')
                     : t('workshops.empty')}
                 </p>
                 {filtersActive && (
@@ -487,6 +489,9 @@ function WorkshopsList() {
           </div>
           )
             )}
+              </div>
+              </div>
+            </section>
           </>
       </div>
     </div>

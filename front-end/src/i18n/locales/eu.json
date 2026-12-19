@@ -2254,5 +2254,11 @@
   "workshops.spotlight.opensIn_other": "{{count}} egun barru zabalduko da",
   "workshops.spotlight.publishedIn": "Lanak {{section}} atalean argitaratzen dira",
   "workshops.spotlight.send": "Bidali nire proposamena",
-  "workshops.spotlight.viewCall": "Ikusi deialdia"
+  "workshops.spotlight.viewCall": "Ikusi deialdia",
+  "workshops.filters.audience": "Publikoa",
+  "workshops.filters.anyAudience": "Guztiak",
+  "workshops.filters.audienceGeneral": "Orokorrak",
+  "workshops.filters.audienceKids": "Haurrentzakoak",
+  "workshops.filters.view": "Ikuspegia",
+  "workshops.calendar.field": "Data"
 }

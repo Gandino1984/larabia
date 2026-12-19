@@ -5,7 +5,8 @@
 // only the upcoming: the page's «Ocultar talleres finalizados» button),
 // the calendar's days or whole month (WorkshopCalendar; a convocatoria is on
 // the days its sign-ups are open and on its results day —
-// utils/workshopCalendar.js), instructor, availability, access (free / for
+// utils/workshopCalendar.js), instructor, audience (children's workshops —
+// they used to have their own tab), availability, access (free / for
 // socios/as) and order. Pure functions — the UI lives in
 // components/workshops/WorkshopFilters.jsx.
 import { serverDate } from './locale';
@@ -18,6 +19,7 @@ export const EMPTY_WORKSHOP_FILTERS = {
   month: '',          // 'YYYY-MM' (the calendar's «Todo el mes»)
   days: [],           // ['YYYY-MM-DD'] (the days picked in the calendar)
   author: '',         // instructor id_user
+  audience: '',       // '' | 'general' | 'infantil' (workshops' «Público»)
   availability: '',   // '' | 'free' (places left)
   access: '',         // '' | 'free' (free workshop) | 'members' (for socios/as)
   sort: 'date'        // 'date' | 'recent' | 'title'
@@ -60,7 +62,7 @@ export function buildWorkshopFilterOptions(workshops) {
 /** How many filters are set (not the sort, nor the finished ones: that's
  *  the page's own button). The calendar's days count as one. */
 export const countActiveWorkshopFilters = (f) =>
-  [f.q?.trim(), f.month, f.days?.length, f.author, f.availability, f.access].filter(Boolean).length;
+  [f.q?.trim(), f.month, f.days?.length, f.author, f.audience, f.availability, f.access].filter(Boolean).length;
 
 /** Filter + sort. */
 export function applyWorkshopFilters(workshops, f, now = new Date()) {
@@ -76,9 +78,10 @@ export function applyWorkshopFilters(workshops, f, now = new Date()) {
     if (f.month && !isInMonth(w, f.month)) return false;
     if (f.days?.length && !isOnDays(w, f.days)) return false;
     if (f.author && !(w.authors || []).some((a) => String(a.id_user) === f.author)) return false;
-    // Places and access are workshops' (anyone with an account signs up to
-    // a contest).
+    // Audience, places and access are workshops' (anyone with an account
+    // signs up to a contest).
     if (isContest(w)) return true;
+    if (f.audience && (w.audience_workshop === 'infantil' ? 'infantil' : 'general') !== f.audience) return false;
     if (f.availability === 'free' && !hasFreeSpots(w)) return false;
     const free = w.free_workshop === true || w.free_workshop === 1;
     if (f.access === 'free' && !free) return false;
