@@ -12,8 +12,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Calendar, MapPin, Users, Sparkles, Megaphone, Trophy, BookOpen, Send, Eye,
-  CheckCircle2, Hourglass, HandHelping, Pause, Play, Ticket
+  Calendar, MapPin, Users, Megaphone, Trophy, BookOpen, Send, Eye,
+  CheckCircle2, Hourglass, HandHelping, Pause, Play, Ticket, CreditCard
 } from 'lucide-react';
 import { localDate } from '../../utils/locale';
 import { isContest, contestPhase, awardList, awardLabel, dayOf } from '../../utils/contests';
@@ -22,7 +22,8 @@ import { workshopDay, dayKey } from '../../utils/workshopCalendar';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sectionLabel } from '../../utils/sections';
 import AuthorChip from '../common/AuthorChip';
-import WorkshopAccessTag from './WorkshopAccessTag';
+import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
+import { workshopPrice, formatPrice } from '../../utils/price';
 import WorkshopKindTag from './WorkshopKindTag';
 import { ContestDates } from './ContestInfo';
 import './WorkshopSpotlight.css';
@@ -88,9 +89,8 @@ function Spots({ workshop: w }) {
   );
 }
 
-function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, busy }) {
+function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) {
   const { t } = useTranslation();
-  const kids = w.audience_workshop === 'infantil';
   // «Sábado, 9 de enero, 18:00».
   const longDate = w.date_workshop
     ? localDate(w.date_workshop, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
@@ -101,14 +101,15 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, busy }) {
     : inDays === 1 ? t('workshops.spotlight.tomorrow', 'Mañana')
       : inDays > 1 ? t('workshops.spotlight.inDays', { count: inDays, defaultValue: 'Dentro de {{count}} días' }) : null;
   const full = !!w.is_full;
+  // Not a socio/a: the place is paid (its price for non-members).
+  const price = workshopPrice(w);
+  const pays = !!w.can_pay && price > 0;
+  const openedForMe = w.my_spot_request?.status === 'accepted' && w.my_spot_request.awaiting_payment && !w.reserved_by_me;
 
   return (
     <>
+      {/* How soon (the tabs underneath say which card is which). */}
       <div className="ws-spot__top">
-        <span className="ws-spot__kicker">
-          <Sparkles size={14} aria-hidden="true" />
-          {kids ? t('workshops.spotlight.nextKids', 'Próximo taller infantil') : t('workshops.spotlight.next', 'Próximo taller')}
-        </span>
         {when && <span className="ws-spot__when">{when}</span>}
       </div>
       <h3 className="ws-spot__title">{w.title_workshop}</h3>
@@ -118,7 +119,9 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, busy }) {
         <li><MapPin size={16} aria-hidden="true" /><span>{w.location_workshop || t('workshops.map.defaultPlace', 'Matiko, Uribarri')}</span></li>
       </ul>
       <div className="ws-spot__tags">
+        <WorkshopKindTag workshop={w} />
         <WorkshopAccessTag workshop={w} />
+        <WorkshopPriceTag workshop={w} />
         {w.authors?.slice(0, 2).map((a) => (
           <AuthorChip key={a.id_user || a.name_user} author={a.id_user ? a : null} name={a.name_user} tone="dark" />
         ))}
@@ -127,6 +130,10 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, busy }) {
       <div className="ws-spot__actions">
         {w.reserved_by_me ? (
           <span className="ws-spot__chip ws-spot__chip--ok"><CheckCircle2 size={16} aria-hidden="true" /> {t('workshops.spotlight.reserved', 'Ya tienes plaza')}</span>
+        ) : openedForMe ? (
+          <button type="button" className="ws-spot__cta" onClick={() => onPay(w)} disabled={busy}>
+            <CreditCard size={17} aria-hidden="true" /> {t('workshops.pay.payOpened', { price: formatPrice(price), defaultValue: 'Pagar {{price}} y reservar' })}
+          </button>
         ) : full ? (
           w.my_spot_request?.status === 'pending' ? (
             <span className="ws-spot__chip"><Hourglass size={16} aria-hidden="true" /> {t('workshops.extra.cardPending', 'Plaza solicitada')}</span>
@@ -137,7 +144,9 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, busy }) {
           ) : null
         ) : (
           <button type="button" className="ws-spot__cta" onClick={() => onBook(w)} disabled={busy}>
-            <Ticket size={17} aria-hidden="true" /> {t('workshops.reserve', 'Reservar plaza')}
+            {pays
+              ? <><CreditCard size={17} aria-hidden="true" /> {t('workshops.pay.reserve', { price: formatPrice(price), defaultValue: 'Reservar plaza · {{price}}' })}</>
+              : <><Ticket size={17} aria-hidden="true" /> {t('workshops.reserve', 'Reservar plaza')}</>}
           </button>
         )}
         <button type="button" className="ws-spot__ghost" onClick={() => onOpen(w)}>
@@ -164,10 +173,6 @@ function CallSlide({ call: w, onParticipate }) {
   return (
     <>
       <div className="ws-spot__top">
-        <span className="ws-spot__kicker">
-          <Megaphone size={14} aria-hidden="true" />
-          {open ? t('workshops.spotlight.callOpen', 'Convocatoria abierta') : t('workshops.spotlight.nextCall', 'Próxima convocatoria')}
-        </span>
         {when && <span className="ws-spot__when">{when}</span>}
       </div>
       <h3 className="ws-spot__title">{w.title_workshop}</h3>
@@ -202,7 +207,7 @@ function CallSlide({ call: w, onParticipate }) {
   );
 }
 
-function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, busyId = null, hold = false }) {
+function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, onPay, busyId = null, hold = false }) {
   const { t } = useTranslation();
   const count = items.length;
   const [index, setIndex] = useState(0);
@@ -294,7 +299,7 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, bu
               <div className="ws-spot__body">
                 {isContest(item)
                   ? <CallSlide call={item} onParticipate={onParticipate} />
-                  : <WorkshopSlide workshop={item} onBook={onBook} onAskSpot={onAskSpot} onOpen={onOpen} busy={busyId === item.id_workshop} />}
+                  : <WorkshopSlide workshop={item} onBook={onBook} onAskSpot={onAskSpot} onOpen={onOpen} onPay={onPay} busy={busyId === item.id_workshop} />}
               </div>
             </article>
           );

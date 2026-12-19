@@ -27,7 +27,8 @@ import { useAuthorPhoto } from '../../app_context/AuthorContext';
 import { canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import LocationPicker from '../maps/LocationPicker';
 import { localDate, serverDate } from '../../utils/locale';
-import { toForm, toAuthors, toPayload, formDate, resolveCover } from './workshopForm';
+import { toForm, toAuthors, toPayload, formDate, resolveCover, priceProblem, PRICE_MIN, PRICE_MAX } from './workshopForm';
+import { formatPrice } from '../../utils/price';
 import WorkshopAccessTag from './WorkshopAccessTag';
 import WorkshopKindTag, { WorkshopReviewTag, WorkshopFinishedTag } from './WorkshopKindTag';
 import { isContest, formatDay, signupRange, AWARD_PLACES, awardLabel, reviewStateOf } from '../../utils/contests';
@@ -132,6 +133,12 @@ function WorkshopEditor() {
       if (!form.title_workshop.trim()) return { field: 'title_workshop', message: t('workshops.editor.need.title', 'Escribe el título del taller') };
       if (form.title_workshop.length > TITLE_MAX) return { field: 'title_workshop', message: t('workshops.editor.need.titleLong', { max: TITLE_MAX, defaultValue: 'El título es demasiado largo (máximo {{max}} caracteres)' }) };
       if (contest && !form.section_workshop) return { field: 'section_workshop', message: t('calls.editor.need.section', 'Elige la sección donde se publicarán los trabajos') };
+      // For socios/as: the price for anyone else, from the start.
+      if (!contest && !form.free_workshop) {
+        const problem = priceProblem(form.price_workshop);
+        if (problem === 'missing') return { field: 'price_workshop', message: t('workshops.editor.need.price', 'Pon el precio para quien no es socio/a') };
+        if (problem) return { field: 'price_workshop', message: t('workshops.editor.need.priceInvalid', 'El precio tiene que estar entre 0,50 € y 999 €') };
+      }
     }
     if (n === 2 && contest) {
       const { registration_start_workshop: start, registration_end_workshop: end, resolution_date_workshop: jury } = form;
@@ -155,7 +162,7 @@ function WorkshopEditor() {
     return null;
   };
   const FIELD_IDS = {
-    title_workshop: 'ws-title', section_workshop: 'ws-section', capacity_workshop: 'ws-capacity', date_day: 'ws-date', date_time: 'ws-time',
+    title_workshop: 'ws-title', section_workshop: 'ws-section', capacity_workshop: 'ws-capacity', date_day: 'ws-date', date_time: 'ws-time', price_workshop: 'ws-price',
     registration_start_workshop: 'ct-start', registration_end_workshop: 'ct-end', resolution_date_workshop: 'ct-jury'
   };
   const showProblem = (p) => {
@@ -455,6 +462,27 @@ function WorkshopEditor() {
             </button>
           ))}
         </div>
+        {/* For socios/as: what someone who isn't one pays, online, to book. */}
+        {!form.free_workshop && (
+          <div className="form-group ws-price-field">
+            <label htmlFor="ws-price">{t('workshops.editor.price', 'Precio para quien no es socio/a (€) *')}</label>
+            <input
+              type="number"
+              id="ws-price"
+              min={PRICE_MIN}
+              max={PRICE_MAX}
+              step="0.01"
+              inputMode="decimal"
+              value={form.price_workshop}
+              onChange={(e) => set('price_workshop', e.target.value)}
+              placeholder={t('workshops.editor.pricePlaceholder', 'Ej. 15')}
+              className={errors.price_workshop ? 'input-error' : ''}
+              aria-invalid={!!errors.price_workshop}
+            />
+            <p className="pub-step-hint">{t('workshops.editor.priceHint', 'Los socios/as reservan sin pagar. Quien no lo es paga este precio con tarjeta al reservar su plaza.')}</p>
+            {errorOf('price_workshop')}
+          </div>
+        )}
       </fieldset>
 
       </>)}
@@ -719,6 +747,10 @@ function WorkshopEditor() {
         <dd>{audienceLabel(form.audience_workshop)} {change(1)}</dd>
         <dt>{t('workshops.editor.access', 'Quién puede reservar plaza')}</dt>
         <dd>{form.free_workshop ? t('workshops.access.free', 'Gratuito') : t('workshops.access.members', 'Para socios/as')} {change(1)}</dd>
+        {!form.free_workshop && (<>
+          <dt>{t('workshops.editor.priceShort', 'Precio sin ser socio/a')}</dt>
+          <dd>{form.price_workshop ? formatPrice(form.price_workshop) : '—'} {change(1)}</dd>
+        </>)}
         <dt>{t('workshops.form.date', 'Fecha y hora')}</dt>
         <dd>{when || t('admin.workshops.noDate', 'Sin fecha')} {change(2)}</dd>
         <dt>{t('workshops.form.place', 'Lugar')}</dt>

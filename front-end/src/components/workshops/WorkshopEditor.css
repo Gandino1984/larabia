@@ -194,3 +194,12 @@
   display: block;
 }
 .contest-editor__review-award strong { margin-right: 0.4rem; }
+
+/* «Para socios/as»: the price for non-members, under the two choices. */
+.ws-price-field {
+  max-width: 320px;
+  margin: 1rem 0 0;
+}
+.ws-price-field input {
+  width: 100%;
+}

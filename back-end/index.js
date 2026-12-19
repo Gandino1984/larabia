@@ -42,6 +42,7 @@ import userNotificationModel from './models/user_notification_model.js';
 import activityProposalModel from './models/activity_proposal_model.js';
 import { forgetOldDismissed } from './controllers/notification/notification_api_controller.js';
 import workshopSpotRequestModel from './models/workshop_spot_request_model.js';
+import workshopPaymentModel from './models/workshop_payment_model.js';
 import { syncGalleryTables } from './models/gallery_models.js';
 import { syncChatTables } from './models/chat_models.js';
 import subscriptionApiController from './controllers/subscription/subscription_api_controller.js';
@@ -111,6 +112,7 @@ Promise.all([
     workshopInvitationModel.sync(),
     openSpaceProposalModel.sync(),
     workshopSpotRequestModel.sync(),
+    workshopPaymentModel.sync(),
     bugReportModel.sync(),
     contestEntryModel.sync()
 ])
@@ -145,6 +147,18 @@ Promise.all([
         if (!workshops.free_workshop) {
             await qi.addColumn('magazine_workshops', 'free_workshop', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false });
             console.log('>>> Added magazine_workshops.free_workshop');
+        }
+        // A workshop for socios/as: its price for someone who isn't one, and
+        // an extra place held until it's paid (migration 044).
+        if (!workshops.price_workshop) {
+            await qi.addColumn('magazine_workshops', 'price_workshop', { type: DataTypes.DECIMAL(8, 2), allowNull: true });
+            console.log('>>> Added magazine_workshops.price_workshop');
+        }
+        await workshopSpotRequestModel.sync();
+        const spotRequests = await qi.describeTable('workshop_spot_requests');
+        if (!spotRequests.awaiting_payment) {
+            await qi.addColumn('workshop_spot_requests', 'awaiting_payment', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false });
+            console.log('>>> Added workshop_spot_requests.awaiting_payment');
         }
         // Contests (migration 034): kind, sign-up and jury days, awards, review.
         const contestColumns = {

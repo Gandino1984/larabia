@@ -47,11 +47,11 @@ import { useAuthor } from './app_context/AuthorContext';
 import './App.css';
 
 function App() {
-  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showLegal, navigateToLegal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, authorCardUser, closeAuthorCard } = useUI();
+  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showLegal, navigateToLegal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, showInfo, authorCardUser, closeAuthorCard } = useUI();
   const { fetchArticleById, featuredLoaded } = useMagazine();
   const { authorProfiles, fetchAllProfiles, authorPhotoOf } = useAuthor();
   const { currentUser, setUser, loading: authLoading, sessionNotice, clearSessionNotice } = useAuth();
-  const { fetchWorkshopById, setFocusWorkshopId } = useWorkshop();
+  const { fetchWorkshopById, setFocusWorkshopId, confirmWorkshopPayment } = useWorkshop();
   const { isLoading, progress } = usePreloader();
   const { t } = useTranslation();
   const [showLoadingScreen, setShowLoadingScreen] = useState(true);
@@ -149,6 +149,13 @@ function App() {
     const id = new URLSearchParams(window.location.search).get('workshop');
     return id ? parseInt(id, 10) : null;
   });
+  // Back from paying a place on Stripe (&payment=success&session_id=… |
+  // &payment=cancel): the booking is confirmed, and the workshop opens.
+  const [workshopPayment] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('payment');
+    return params.get('workshop') && status ? { status, sessionId: params.get('session_id') } : null;
+  });
   const showedSharedWorkshop = useRef(false);
   useEffect(() => {
     if (pendingWorkshopId == null || authLoading) return;
@@ -164,10 +171,22 @@ function App() {
       return;
     }
     setPendingWorkshopId(null);
-    fetchWorkshopById(pendingWorkshopId).then((res) => {
+    const open = () => fetchWorkshopById(pendingWorkshopId).then((res) => {
       if (res?.success) navigateToWorkshopDetail();
       else navigateToTalleres();
     });
+    if (workshopPayment?.status === 'success' && workshopPayment.sessionId) {
+      confirmWorkshopPayment(pendingWorkshopId, workshopPayment.sessionId).then((r) => {
+        if (r.status === 'paid') showSuccess(r.message || t('workshops.pay.done', 'Pago recibido: tu plaza está reservada'));
+        else showInfo(t('workshops.pay.checking', 'Estamos confirmando tu pago: tu plaza aparecerá en unos segundos.'));
+        open();
+      });
+      return;
+    }
+    if (workshopPayment?.status === 'cancel') {
+      showInfo(t('workshops.pay.cancelled', 'Has cancelado el pago: no se ha hecho ningún cargo.'));
+    }
+    open();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingWorkshopId, authLoading, currentUser]);
 

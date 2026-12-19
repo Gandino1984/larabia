@@ -125,7 +125,7 @@
   opacity: 0.8;
 }
 
-/* Narrow: the body's pieces sit in the card's grid (kicker and title beside
+/* Narrow: the body's pieces sit in the card's grid (how soon and title beside
    the poster, the rest under both). */
 .ws-spot__body {
   display: contents;
@@ -167,20 +167,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.6rem;
-}
-.ws-spot__kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.22rem 0.65rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-family: 'Source Code Pro', monospace;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
 }
 .ws-spot__when {
   color: var(--accent);

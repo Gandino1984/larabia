@@ -244,12 +244,47 @@ export const WorkshopProvider = ({ children }) => {
     }
   }, [authHeader, showSuccess, showError, fetchWorkshopById, fetchWorkshops]);
 
+  // ── Paying a place (not a socio/a, a workshop for socios/as with a price) ──
+
+  // Opens Stripe's Checkout page (the place is held while they pay). Returns
+  // { code } when they can't (sign in, a socio/a already, full…).
+  const startWorkshopCheckout = useCallback(async (id) => {
+    try {
+      const res = await axiosInstance.post(`/magazine-workshop/checkout/${id}`, {}, authHeader());
+      if (res.data?.data?.url) { window.location.assign(res.data.data.url); return { success: true, redirecting: true }; }
+      if (res.data?.data?.status === 'paid') {
+        showSuccess(res.data.success || i18n.t('workshops.pay.done', 'Pago recibido: tu plaza está reservada'));
+        if (id === selectedIdRef.current) await fetchWorkshopById(id);
+        fetchWorkshops({ quiet: true });
+        return { success: true };
+      }
+      return { error: true };
+    } catch (err) {
+      const code = err.response?.data?.code || null;
+      const msg = err.response?.data?.error || i18n.t('workshops.pay.error', 'No se pudo iniciar el pago. Inténtalo de nuevo.');
+      if (code === 'login_required') return { error: msg, code };
+      showError(msg);
+      return { error: msg, code };
+    }
+  }, [authHeader, showSuccess, showError, fetchWorkshopById, fetchWorkshops]);
+
+  // Back from Stripe: books the place now if it's paid (the webhook may come
+  // a moment later). { status: 'paid' | 'open' | 'expired' }.
+  const confirmWorkshopPayment = useCallback(async (id, sessionId) => {
+    try {
+      const res = await axiosInstance.get(`/magazine-workshop/checkout/${id}/confirm`, { ...authHeader(), params: { session_id: sessionId } });
+      return { status: res.data?.data?.status || null, message: res.data?.success || null };
+    } catch (err) {
+      return { status: null, error: err.response?.data?.error || null };
+    }
+  }, [authHeader]);
+
   const withdrawExtraSpot = useCallback(async (id) => {
     try {
       const res = await axiosInstance.delete(`/magazine-workshop/spot-requests/${id}`, authHeader());
       showSuccess(res.data?.success || i18n.t('messages.success.done', 'Hecho'));
       if (id === selectedIdRef.current) await fetchWorkshopById(id);
-      fetchWorkshops();
+      fetchWorkshops({ quiet: true });
       return { success: true };
     } catch (err) {
       showError(err.response?.data?.error || i18n.t('workshops.extra.withdrawError', 'No se pudo retirar la solicitud'));
@@ -355,7 +390,8 @@ export const WorkshopProvider = ({ children }) => {
     reserveWorkshop, cancelWorkshopReservation,
     searchWorkshopUsers, manageWorkshopParticipant,
     invitationFeed, refreshInvitationFeed, respondToWorkshopInvitation, markInvitationResponsesSeen,
-    requestExtraSpot, withdrawExtraSpot, respondExtraSpot, markSpotAnswersSeen, markContestReviewsSeen
+    requestExtraSpot, withdrawExtraSpot, respondExtraSpot, markSpotAnswersSeen, markContestReviewsSeen,
+    startWorkshopCheckout, confirmWorkshopPayment
   };
 
   return <WorkshopContext.Provider value={value}>{children}</WorkshopContext.Provider>;

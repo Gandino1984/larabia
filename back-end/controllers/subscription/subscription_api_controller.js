@@ -23,26 +23,23 @@
 //
 // Super admins can also give a complimentary subscription (no Stripe): the
 // reader is a subscriber like a paying one — same badge, workshops.
-import Stripe from 'stripe';
 import { getRequestUser, roleSnapshot } from '../../utils/authHelper.js';
+// One Stripe client for the whole back-end (utils/stripeClient.js).
+import { stripe, frontendUrl, paymentsPublic, stripeLocale } from '../../utils/stripeClient.js';
 import { requestLang } from '../../i18n/translateResponses.js';
 import user_model from '../../models/user_model.js';
 import reader_subscription_model, {
     ACTIVE_STATUSES, isPaid, isLiveSubscription, liveSubscriptionWhere
 } from '../../models/reader_subscription_model.js';
+// The same webhook also confirms the workshop places paid by non-members.
+import { finalizeWorkshopPayment, expireWorkshopPayment } from '../magazine_workshop/workshop_payment_api_controller.js';
 
 const PLANS = {
     monthly: process.env.STRIPE_PRICE_MONTHLY || '',
     yearly: process.env.STRIPE_PRICE_YEARLY || ''
 };
-const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
-const frontendUrl = () => (process.env.FRONTEND_URL || 'https://larabiamag.com').split(',')[0].trim().replace(/\/$/, '');
-
 const isEnabled = () => !!stripe && (!!PLANS.monthly || !!PLANS.yearly);
-const isPublic = () => process.env.MEMBERSHIP_PUBLIC === 'true';
-
-// Stripe's pages in the reader's language (Stripe has no Basque: Spanish).
-const stripeLocale = (req) => (requestLang(req) === 'en' ? 'en' : 'es');
+const isPublic = paymentsPublic;
 // Under the pay button on Stripe's page: what is being paid for.
 const CHECKOUT_NOTE = {
     es: 'Cuota de socia/o de la Asociación Cultural La Rabia. Sin permanencia: puedes darte de baja cuando quieras desde tu perfil.',
@@ -390,9 +387,15 @@ async function handleWebhook(req, res) {
                         { id: session.subscription, customer: session.customer, metadata: {} },
                         session.client_reference_id
                     );
+                } else if (session.mode === 'payment' && session.metadata?.kind === 'workshop') {
+                    // A place in a workshop for socios/as, paid by someone who isn't one.
+                    await finalizeWorkshopPayment(session);
                 }
                 break;
             }
+            case 'checkout.session.expired':
+                await expireWorkshopPayment(event.data.object);
+                break;
             case 'customer.subscription.created':
             case 'customer.subscription.updated':
             case 'customer.subscription.deleted':

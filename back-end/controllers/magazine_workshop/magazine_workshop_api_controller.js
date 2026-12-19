@@ -5,6 +5,10 @@ import reader_subscription_model, { isLiveSubscription } from "../../models/read
 import magazine_workshop_model from "../../models/magazine_workshop_model.js";
 import workshop_author_model from "../../models/workshop_author_model.js";
 import workshop_invitation_model from "../../models/workshop_invitation_model.js";
+import workshop_payment_model from "../../models/workshop_payment_model.js";
+import user_model from "../../models/user_model.js";
+import { stripe, paymentsPublic } from "../../utils/stripeClient.js";
+import { priceOf } from "./magazine_workshop_controller.js";
 
 /**
  * Creating workshops: admins and super admins only. Returns the user, or
@@ -38,14 +42,20 @@ export async function isWorkshopManager(user, workshop) {
 }
 
 /**
- * Requests for an extra place: seen and answered by the super admins and the
- * workshop's creator only (not its other talleristas) — on its page, its
- * card and in the bell.
+ * Requests for an extra place: seen (how many and who) and answered by the
+ * super admins only — they decide whether to add places or open another
+ * workshop (user, 2026-12-19). On the card, the workshop page and the bell.
  */
-function answersSpotRequests(user, workshop) {
-    if (!user || !workshop) return false;
+function answersSpotRequests(user) {
+    return !!user && roleSnapshot(user).isSuperAdmin;
+}
+
+/** Online payments (Stripe) for this person: on, and open to everyone — or,
+ *  until then, to admins and super admins (to test them). */
+function paymentsOpenFor(user) {
+    if (!stripe || !user) return false;
     const role = roleSnapshot(user);
-    return role.isSuperAdmin || (role.canCreateContent && workshop.author_id === user.id_user);
+    return paymentsPublic() || role.isAdmin || role.isSuperAdmin;
 }
 
 /**
@@ -142,7 +152,7 @@ async function getAll(req, res) {
         if (error) return res.json({ error, data });
         const user = await getRequestUser(req);
         let list = user
-            ? await magazineWorkshopController.personalize(data, user.id_user, await canJoinPaidWorkshops(user))
+            ? await magazineWorkshopController.personalize(data, user.id_user, await canJoinPaidWorkshops(user), { paymentsOpen: paymentsOpenFor(user) })
             : data;
         if (user) {
             // Whoever runs a workshop doesn't ask for a place in it: they open
@@ -151,10 +161,12 @@ async function getAll(req, res) {
                 if (w.can_request_spot && await isWorkshopManager(user, w)) w.can_request_spot = false;
             }
             // Who asked for an extra place, on the cards of whoever answers them.
-            const ids = list.filter((w) => w.spot_request_count > 0 && answersSpotRequests(user, w)).map((w) => w.id_workshop);
+            const ids = list.filter((w) => w.spot_request_count > 0 && answersSpotRequests(user)).map((w) => w.id_workshop);
             const byWorkshop = await magazineWorkshopController.spotRequestsByWorkshop(ids);
             if (byWorkshop.size) list = list.map((w) => (byWorkshop.has(w.id_workshop) ? { ...w, spot_requests: byWorkshop.get(w.id_workshop) } : w));
         }
+        // How many asked for an extra place: the super admins' only.
+        if (!answersSpotRequests(user)) list = list.map(({ spot_request_count, ...w }) => w);
         res.json({ error: null, data: await shapeForViewer(list, user) });
     } catch (err) {
         console.error("-> workshop api getAll() - Error =", err);
@@ -194,6 +206,15 @@ async function getById(req, res) {
             bookingCode = 'subscription_required';
         }
 
+        const isMember = await canJoinPaidWorkshops(user);
+        // Not a socio/a, a workshop for socios/as with a price, payments open
+        // to them: they can pay for a place (or ask for an extra one, paying).
+        const canPay = !isMember && paymentsOpenFor(user) && priceOf(data) > 0;
+        const paid = await workshop_payment_model.findOne({
+            where: { workshop_id: id_workshop, user_id: user.id_user, status: 'paid' },
+            attributes: ['amount_cents', 'paid_at'],
+            order: [['paid_at', 'DESC']]
+        });
         const out = {
             ...data,
             reserved_by_me: participants.some((p) => p.id_user === user.id_user),
@@ -209,15 +230,20 @@ async function getById(req, res) {
             reserved: out.reserved_by_me,
             blocked: bookingCode === 'blocked',
             request: out.my_spot_request?.status || null,
-            isMember: out.is_member || roleSnapshot(user).isSuperAdmin
+            isMember,
+            canPay
         });
+        out.can_pay = canPay && !out.reserved_by_me && bookingCode !== 'blocked';
+        // Their booking was paid (not a socio/a): what, and when.
+        out.paid_by_me = paid && out.reserved_by_me ? { amount_cents: paid.amount_cents, paid_at: paid.paid_at } : null;
+        if (!answersSpotRequests(user)) delete out.spot_request_count;
         // A contest: the reader's own work, and how many works came in (managers).
         if (isContest(data)) {
             out.my_entry = await magazineWorkshopController.myEntry(id_workshop, user.id_user);
             if (canManage) out.entry_count = await magazineWorkshopController.countEntries(id_workshop);
         }
         if (canManage) {
-            if (answersSpotRequests(user, data)) out.spot_requests = await magazineWorkshopController.loadWorkshopSpotRequests(id_workshop);
+            if (answersSpotRequests(user)) out.spot_requests = await magazineWorkshopController.loadWorkshopSpotRequests(id_workshop);
             out.invitations = await magazineWorkshopController.loadWorkshopInvitations(id_workshop);
             out.blocked_users = await magazineWorkshopController.loadWorkshopBlocked(id_workshop);
         } else {
@@ -236,7 +262,7 @@ async function create(req, res) {
         if (!admin) return; // 403 already sent
 
         const { title_workshop, description_workshop, location_workshop, date_workshop,
-            cover_image_workshop, capacity_workshop, audience_workshop, free_workshop, lat_workshop, lng_workshop, authors, author_name,
+            cover_image_workshop, capacity_workshop, audience_workshop, free_workshop, price_workshop, lat_workshop, lng_workshop, authors, author_name,
             kind_workshop, registration_start_workshop, registration_end_workshop, resolution_date_workshop, awards_workshop,
             with_prizes_workshop, section_workshop } = req.body;
 
@@ -259,6 +285,7 @@ async function create(req, res) {
             capacity_workshop,
             audience_workshop,
             free_workshop: free_workshop === true,
+            price_workshop,
             lat_workshop,
             lng_workshop,
             author_id: admin.id_user,
@@ -283,7 +310,7 @@ async function update(req, res) {
         if (!admin) return;
 
         const { title_workshop, description_workshop, location_workshop, date_workshop,
-            cover_image_workshop, capacity_workshop, audience_workshop, free_workshop, lat_workshop, lng_workshop, authors, author_name,
+            cover_image_workshop, capacity_workshop, audience_workshop, free_workshop, price_workshop, lat_workshop, lng_workshop, authors, author_name,
             registration_start_workshop, registration_end_workshop, resolution_date_workshop, awards_workshop,
             with_prizes_workshop, section_workshop } = req.body;
 
@@ -303,6 +330,7 @@ async function update(req, res) {
         if (capacity_workshop !== undefined) data.capacity_workshop = capacity_workshop;
         if (audience_workshop !== undefined) data.audience_workshop = audience_workshop;
         if (free_workshop !== undefined) data.free_workshop = free_workshop === true;
+        if (price_workshop !== undefined) data.price_workshop = price_workshop;
         if (lat_workshop !== undefined) data.lat_workshop = lat_workshop;
         if (lng_workshop !== undefined) data.lng_workshop = lng_workshop;
         if (author_name !== undefined) data.author_name = author_name;
@@ -382,6 +410,11 @@ async function cancelReservation(req, res) {
         if (!user) return res.status(401).json({ error: 'Autenticación requerida' });
         const { id_workshop } = req.params;
         if (!id_workshop) return res.status(400).json({ error: 'El ID del taller es obligatorio' });
+        // A paid place isn't cancelled from here: the money would be lost.
+        const paid = await workshop_payment_model.findOne({ where: { workshop_id: id_workshop, user_id: user.id_user, status: 'paid' }, attributes: ['id_payment'] });
+        if (paid) {
+            return res.status(409).json({ error: 'Has pagado esta plaza: si no puedes venir, escribe a la revista para cancelarla', code: 'paid' });
+        }
         const result = await magazineWorkshopController.cancelReservation(id_workshop, user.id_user);
         if (result.error) return res.status(400).json(result);
         res.json(result);
@@ -444,9 +477,10 @@ async function requestSpot(req, res) {
     try {
         const user = await getRequestUser(req);
         if (!user) return res.status(403).json({ error: 'Inicia sesión para pedir una plaza', code: 'login_required' });
-        // A free workshop: anyone signed in. Otherwise socios/as only.
-        const workshop = await magazine_workshop_model.findByPk(req.params.id_workshop, { attributes: ['id_workshop', 'free_workshop'] });
-        if (!workshop?.free_workshop && !(await canJoinPaidWorkshops(user))) {
+        // A free workshop: anyone signed in. Otherwise socios/as — or someone
+        // who isn't one, if it has a price they can pay.
+        const workshop = await magazine_workshop_model.findByPk(req.params.id_workshop, { attributes: ['id_workshop', 'free_workshop', 'price_workshop', 'kind_workshop'] });
+        if (!workshop?.free_workshop && !(await canJoinPaidWorkshops(user)) && !(paymentsOpenFor(user) && priceOf(workshop) > 0)) {
             return res.status(403).json({ error: 'Solo los socios/as de la revista pueden pedir una plaza extra', code: 'membership_required' });
         }
         const result = await magazineWorkshopController.requestSpot(req.params.id_workshop, user.id_user, req.body?.message);
@@ -473,19 +507,22 @@ async function withdrawSpotRequest(req, res) {
 }
 
 // POST /manage/:id_workshop/spot-requests/:id_user { response: 'accept' | 'decline' }
-// The workshop's creator or a super admin (answersSpotRequests).
+// The super admins (answersSpotRequests).
 async function respondSpotRequest(req, res) {
     try {
         const { id_workshop } = req.params;
         const user = await getRequestUser(req);
-        const workshop = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['id_workshop', 'author_id'] });
+        const workshop = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['id_workshop', 'author_id', 'free_workshop'] });
         if (!workshop) return res.status(404).json({ error: 'Taller no encontrado' });
-        if (!answersSpotRequests(user, workshop)) {
-            return res.status(403).json({ error: 'Solo quien creó el taller (o el super-administrador) puede responder a las solicitudes de plaza' });
+        if (!answersSpotRequests(user)) {
+            return res.status(403).json({ error: 'Solo el super-administrador puede responder a las solicitudes de plaza' });
         }
         const userId = targetUserId(req);
         if (!userId) return res.status(400).json({ error: 'Falta el usuario' });
-        const result = await magazineWorkshopController.respondSpotRequest(id_workshop, userId, user.id_user, req.body?.response);
+        // Not a socio/a in a workshop for socios/as: the place is theirs once paid.
+        const requester = await user_model.findByPk(userId);
+        const requesterPays = !workshop.free_workshop && !(await canJoinPaidWorkshops(requester));
+        const result = await magazineWorkshopController.respondSpotRequest(id_workshop, userId, user.id_user, req.body?.response, { requesterPays });
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {
@@ -533,12 +570,10 @@ async function invitationFeed(req, res) {
         if (!user) return res.json({ error: null, data: { invitations: [], responses: [], spot_requests: [], spot_answers: [], contest_reviews: [] } });
         const result = await magazineWorkshopController.invitationFeed(user.id_user);
         if (result.error) return res.status(500).json(result);
-        // Extra-place requests: pending ones on the workshops they created
-        // (super admins: all of them — answersSpotRequests), and the answers
-        // to their own.
+        // Extra-place requests: the pending ones for the super admins (all of
+        // them — answersSpotRequests), and to everyone the answers to their own.
         const role = roleSnapshot(user);
-        const managed = role.isSuperAdmin ? 'all'
-            : role.canCreateContent ? await magazineWorkshopController.createdWorkshopIds(user.id_user) : [];
+        const managed = answersSpotRequests(user) ? 'all' : [];
         const spots = await magazineWorkshopController.spotFeed(user.id_user, managed);
         // The super admins' decisions on the contests they created.
         const contest_reviews = role.canCreateContent ? await magazineWorkshopController.reviewFeed(user.id_user) : [];
@@ -659,3 +694,6 @@ export default {
     respondSpotRequest,
     markSpotAnswersSeen
 };
+
+// For the workshop payments (workshop_payment_api_controller.js).
+export { canJoinPaidWorkshops, paymentsOpenFor };

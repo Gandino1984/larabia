@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, Send } from 'lucide-react';
 import { useWorkshop } from '../../app_context/WorkshopContext';
+import { workshopPrice, formatPrice } from '../../utils/price';
 import './WorkshopSpotDialog.css';
 
 const MESSAGE_MAX = 300;
@@ -43,10 +44,13 @@ function WorkshopSpotDialog({ workshop, onClose }) {
         </button>
         <h2 id="spot-dialog-title">{t('workshops.extra.dialogTitle', { title: workshop.title_workshop, defaultValue: 'Pedir una plaza en «{{title}}»' })}</h2>
         <p className="spot-dialog__text">
-          {t('workshops.extra.dialogText', 'El taller está completo. Quien lo gestiona decidirá si abre una plaza más; te avisaremos en la campana.')}
+          {t('workshops.extra.dialogTextOnce', 'El taller está completo. El equipo de La Rabia decidirá si abre una plaza más; te avisaremos en la campana. Solo se puede pedir una vez.')}
+          {workshop.can_pay && workshopPrice(workshop) > 0 && (
+            <> {t('workshops.extra.hintPay', { price: formatPrice(workshopPrice(workshop)), defaultValue: 'Si se abre, tendrás que pagarla ({{price}}) para confirmarla.' })}</>
+          )}
         </p>
         <form onSubmit={send} className="spot-dialog__form">
-          <label htmlFor="spot-dialog-message">{t('workshops.extra.messageLabel', 'Un mensaje para quien gestiona el taller (opcional)')}</label>
+          <label htmlFor="spot-dialog-message">{t('workshops.extra.messageLabelTeam', 'Un mensaje para el equipo de La Rabia (opcional)')}</label>
           <textarea
             id="spot-dialog-message"
             rows={3}

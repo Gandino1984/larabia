@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../utils/locale';
-import { ArrowLeft, Calendar, MapPin, Users, Send, Pencil, Undo2, Paperclip, BookOpen, Hourglass, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Users, Send, Pencil, Undo2, Paperclip, BookOpen, Hourglass, CheckCircle2, XCircle, CreditCard } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
@@ -18,7 +18,8 @@ import WorkshopMap from '../maps/WorkshopMap';
 import { useWorkshopAccess, canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import WorkshopOptions from './WorkshopOptions';
 import WorkshopParticipantsPanel from './WorkshopParticipantsPanel';
-import WorkshopAccessTag from './WorkshopAccessTag';
+import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
+import { workshopPrice, formatPrice } from '../../utils/price';
 import WorkshopExtraSpot from './WorkshopExtraSpot';
 import WorkshopKindTag, { WorkshopReviewTag, WorkshopFinishedTag } from './WorkshopKindTag';
 import { ContestDates, ContestAwards } from './ContestInfo';
@@ -87,11 +88,13 @@ function WorkshopDetail() {
   const { currentUser, isSuperAdmin, canCreateContent } = useAuth();
   const {
     selectedWorkshop, fetchWorkshopById, reserveWorkshop, cancelWorkshopReservation, loading,
-    respondToWorkshopInvitation, detailFocus, setDetailFocus
+    respondToWorkshopInvitation, detailFocus, setDetailFocus, startWorkshopCheckout
   } = useWorkshop();
   // Opened from the spotlight's «Enviar mi propuesta»: the «Participar» box,
   // scrolled into view and ringed for a moment.
   const [boxFocus, setBoxFocus] = useState(false);
+  // Going to Stripe to pay a place (not a socio/a).
+  const [paying, setPaying] = useState(false);
 
   const id = selectedWorkshop?.id_workshop;
 
@@ -197,6 +200,18 @@ function WorkshopDetail() {
     }
   };
 
+  // Not a socio/a: pay the place on Stripe (it's held while they pay).
+  const handlePay = async () => {
+    setPaying(true);
+    const res = await startWorkshopCheckout(id);
+    if (!res.redirecting) setPaying(false);
+    if (res.code === 'login_required') guard('login');
+    else if (res.code) fetchWorkshopById(id);
+  };
+  const price = workshopPrice(w);
+  // An extra place opened for them, waiting for their payment.
+  const openedForMe = w.my_spot_request?.status === 'accepted' && w.my_spot_request.awaiting_payment && !isReserved;
+
   const handleCancel = async () => {
     const res = await cancelWorkshopReservation(id);
     if (res.success) fetchWorkshopById(id);
@@ -238,6 +253,7 @@ function WorkshopDetail() {
           <WorkshopKindTag workshop={w} />
           <WorkshopFinishedTag workshop={w} />
           {!contest && <WorkshopAccessTag workshop={w} />}
+          {!contest && <WorkshopPriceTag workshop={w} />}
           <WorkshopReviewTag workshop={w} />
           {contest ? (
             <>
@@ -378,6 +394,14 @@ function WorkshopDetail() {
                 </button>
               </div>
             </>
+          ) : isReserved && w.paid_by_me ? (
+            // Paid (not a socio/a): no cancelling from here — the money.
+            <>
+              <p className="workshop-reserved-note">
+                {t('workshops.pay.paidNote', { price: formatPrice((w.paid_by_me.amount_cents || 0) / 100), defaultValue: 'Has pagado {{price}}: tu plaza está reservada.' })}
+              </p>
+              <p className="workshop-booking-note">{t('workshops.pay.cancelNote', 'Si no puedes venir, escribe a la revista para cancelar tu plaza.')}</p>
+            </>
           ) : isReserved ? (
             <>
               <p className="workshop-reserved-note">{t('workshops.reservedNote')}</p>
@@ -387,8 +411,31 @@ function WorkshopDetail() {
             </>
           ) : bookingCode === 'blocked' ? (
             <p className="workshop-full-note">{t('workshops.bookingNote.blocked', 'No puedes reservar plaza en este taller.')}</p>
+          ) : openedForMe ? (
+            // The super admins opened an extra place for them: theirs once paid.
+            <div className="workshop-extra">
+              <p className="workshop-extra__status workshop-extra__status--ok">
+                <CheckCircle2 size={16} aria-hidden="true" />
+                {t('workshops.pay.openedForYou', { price: formatPrice(price), defaultValue: 'Se ha abierto una plaza para ti. Págala ({{price}}) para confirmarla: está guardada a tu nombre.' })}
+              </p>
+              <div>
+                <button className="workshop-btn workshop-btn--reserve" onClick={handlePay} disabled={paying}>
+                  <CreditCard size={16} aria-hidden="true" /> {t('workshops.pay.payOpened', { price: formatPrice(price), defaultValue: 'Pagar {{price}} y reservar' })}
+                </button>
+              </div>
+            </div>
           ) : w.is_full ? (
             <WorkshopExtraSpot workshop={w} />
+          ) : w.can_pay && price > 0 ? (
+            // Not a socio/a: they pay the place online.
+            <>
+              <button className="workshop-btn workshop-btn--reserve" onClick={handlePay} disabled={paying}>
+                <CreditCard size={16} aria-hidden="true" /> {t('workshops.pay.reserve', { price: formatPrice(price), defaultValue: 'Reservar plaza · {{price}}' })}
+              </button>
+              <p className="workshop-booking-note">
+                {t('workshops.pay.note', 'Pagas con tarjeta en la página segura de Stripe. Los socios/as de La Rabia reservan sin pagar.')}
+              </p>
+            </>
           ) : (
             <>
               <button className="workshop-btn workshop-btn--reserve" onClick={handleReserve} disabled={loading}>

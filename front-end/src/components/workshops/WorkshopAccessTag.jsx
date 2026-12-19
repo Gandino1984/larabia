@@ -4,7 +4,9 @@
 // (`free_workshop`, set in the workshop editor). On the cards, the workshop
 // page, «Mis talleres» and Admin › Talleres.
 import { useTranslation } from 'react-i18next';
-import { Gift, Lock } from 'lucide-react';
+import { Gift, Lock, Ticket } from 'lucide-react';
+import { workshopPrice, formatPrice } from '../../utils/price';
+import { useSubscription } from '../../app_context/SubscriptionContext';
 import './WorkshopAccessTag.css';
 
 export const isFreeWorkshop = (w) => w?.free_workshop === true || w?.free_workshop === 1;
@@ -21,3 +23,19 @@ function WorkshopAccessTag({ workshop }) {
 }
 
 export default WorkshopAccessTag;
+
+/** A workshop for socios/as: what someone who isn't one pays («15 € sin ser
+ *  socio/a»). Nothing when it has no price (or is free) — nor while online
+ *  payments aren't open to this reader (a price they couldn't pay). */
+export function WorkshopPriceTag({ workshop }) {
+  const { t } = useTranslation();
+  const subscription = useSubscription();
+  const price = workshopPrice(workshop);
+  if (!price || !(subscription?.enabled && subscription?.canJoin)) return null;
+  return (
+    <span className="workshop-access workshop-access--price">
+      <Ticket size={13} aria-hidden="true" />
+      {t('workshops.price.tag', { price: formatPrice(price), defaultValue: '{{price}} sin ser socio/a' })}
+    </span>
+  );
+}

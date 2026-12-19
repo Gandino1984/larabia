@@ -43,7 +43,9 @@ const api = String(arg('api', process.env.API_URL || site.replace('://', '://api
 const stripe = new Stripe(key);
 const TAG = { app: 'larabia', kind: 'membership' };
 const LOOKUP = 'larabia_socia_mensual';
-const EVENTS = ['checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
+// checkout.session.expired: a workshop place someone didn't pay in time goes
+// back at once (it also does when its 30 minutes pass, without the event).
+const EVENTS = ['checkout.session.completed', 'checkout.session.expired', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
 const isOurs = (o) => o?.metadata?.app === TAG.app && o?.metadata?.kind === TAG.kind;
 
 async function listAll(lister, params = {}) {

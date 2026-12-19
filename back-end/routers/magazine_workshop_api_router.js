@@ -4,6 +4,7 @@ import magazineWorkshopApiController from "../controllers/magazine_workshop/maga
 import { handleWorkshopImageUpload } from "../middleware/MagazineUploadMiddleware.js";
 import contestEntryApiController from "../controllers/magazine_workshop/contest_entry_api_controller.js";
 import callVoteApiController from "../controllers/magazine_workshop/call_vote_api_controller.js";
+import workshopPaymentApiController from "../controllers/magazine_workshop/workshop_payment_api_controller.js";
 
 const router = Router();
 
@@ -13,6 +14,11 @@ router.get("/by-id/:id_workshop", magazineWorkshopApiController.getById);       
 router.get("/manage/:id_workshop/users", magazineWorkshopApiController.searchUsers); // managers: find people (?q=)
 router.get("/invitations/feed", magazineWorkshopApiController.invitationFeed);       // signed-in: invitations + answers (+ their contests' review)
 router.get("/review/pending", magazineWorkshopApiController.pendingContests);       // super admins: contests waiting for approval
+
+// A place in a workshop for socios/as paid by someone who isn't one (Stripe
+// Checkout): start paying, and confirm it on the way back from Stripe.
+router.post("/checkout/:id_workshop", workshopPaymentApiController.createCheckout);
+router.get("/checkout/:id_workshop/confirm", workshopPaymentApiController.confirmCheckout);
 
 // Contests' entries: a contestant sends / changes / withdraws their work
 // while sign-ups are open (sending it signs them up); its managers list and

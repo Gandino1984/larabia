@@ -11,13 +11,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../utils/locale';
-import { Calendar, MapPin, Users, Lock, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Plus, Hourglass, HandHelping } from 'lucide-react';
+import { Calendar, MapPin, Users, Lock, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Plus, Hourglass, HandHelping, CreditCard } from 'lucide-react';
 import { useUI } from '../../app_context/UIContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useWorkshopAccess, canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import WorkshopOptions from './WorkshopOptions';
-import WorkshopAccessTag from './WorkshopAccessTag';
+import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
+import { workshopPrice, formatPrice } from '../../utils/price';
 import WorkshopKindTag, { WorkshopReviewTag } from './WorkshopKindTag';
 import { ContestDates, ContestAwards } from './ContestInfo';
 import { isContest, contestPhase } from '../../utils/contests';
@@ -25,7 +26,7 @@ import WorkshopSpotDialog from './WorkshopSpotDialog';
 import WorkshopFilters from './WorkshopFilters';
 import WorkshopCalendar from './WorkshopCalendar';
 import WorkshopSpotlight from './WorkshopSpotlight';
-import { isFreeWorkshop } from './WorkshopAccessTag';
+import WorkshopsIntro from './WorkshopsIntro';
 import { spotlightItems } from '../../utils/workshopSpotlight';
 import { Person } from './WorkshopParticipantsPanel';
 import { EMPTY_WORKSHOP_FILTERS, applyWorkshopFilters, countActiveWorkshopFilters, isPastWorkshop } from '../../utils/workshopFilters';
@@ -74,7 +75,7 @@ function WorkshopsList() {
   const { navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyWorkshops, showInfo } = useUI();
   const {
     workshops, loading, fetchWorkshops, setSelectedWorkshop, focusWorkshopId, setFocusWorkshopId,
-    reserveWorkshop, setDetailFocus
+    reserveWorkshop, setDetailFocus, startWorkshopCheckout
   } = useWorkshop();
   const [tab, setTab] = useState('workshops');
   // Every filter (WorkshopFilters): search, calendar days / month,
@@ -155,9 +156,19 @@ function WorkshopsList() {
   // first; a workshop for socios/as: the membership window), as on the
   // workshop page; the cards then refresh in place.
   const [bookingId, setBookingId] = useState(null);
+  // Not a socio/a (a workshop for socios/as with a price): pay the place on
+  // Stripe — the place is held while they pay.
+  const payPlace = async (w) => {
+    setBookingId(w.id_workshop);
+    const res = await startWorkshopCheckout(w.id_workshop);
+    if (!res.redirecting) setBookingId(null);
+    if (res.code === 'login_required') guard('login');
+    else if (res.code) fetchWorkshops({ quiet: true });
+  };
   const bookFromSpotlight = async (w) => {
     if (accessStatus !== 'allowed') { guard('login'); return; }
-    if (!isFreeWorkshop(w) && bookingStatus === 'subscribe') { guard('subscribe'); return; }
+    if (w.can_pay && workshopPrice(w) > 0) { payPlace(w); return; }
+    if (!(w.free_workshop === true || w.free_workshop === 1) && bookingStatus === 'subscribe') { guard('subscribe'); return; }
     setBookingId(w.id_workshop);
     const res = await reserveWorkshop(w.id_workshop);
     setBookingId(null);
@@ -262,6 +273,7 @@ function WorkshopsList() {
           <div className="workshop-card-tags">
             <WorkshopKindTag workshop={w} />
             {!contest && <WorkshopAccessTag workshop={w} />}
+            {!contest && <WorkshopPriceTag workshop={w} />}
             <WorkshopReviewTag workshop={w} />
           </div>
           <h3 className="workshop-card-title">{w.title_workshop}</h3>
@@ -321,7 +333,16 @@ function WorkshopsList() {
           <WorkshopOptions workshop={w} />
           {/* Full and not finished: ask for an extra place (socios/as;
               anyone signed in if it's free). */}
-          {past ? null : w.my_spot_request?.status === 'pending' ? (
+          {past ? null : w.my_spot_request?.status === 'accepted' && w.my_spot_request.awaiting_payment && !w.reserved_by_me ? (
+            // An extra place opened for them: theirs once paid.
+            <button
+              type="button"
+              className="workshop-card-request workshop-card-request--pay"
+              onClick={(e) => { e.stopPropagation(); payPlace(w); }}
+            >
+              <CreditCard size={16} /> {t('workshops.pay.payOpened', { price: formatPrice(workshopPrice(w)), defaultValue: 'Pagar {{price}} y reservar' })}
+            </button>
+          ) : w.my_spot_request?.status === 'pending' ? (
             <span className="workshop-card-request workshop-card-request--sent">
               <Hourglass size={15} /> {t('workshops.extra.cardPending', 'Plaza solicitada')}
             </span>
@@ -363,6 +384,9 @@ function WorkshopsList() {
           )}
         </header>
 
+        {/* How they work and how to get in. */}
+        <WorkshopsIntro />
+
         <>
             {spotFor && <WorkshopSpotDialog workshop={spotFor} onClose={() => setSpotFor(null)} />}
 
@@ -372,6 +396,7 @@ function WorkshopsList() {
                 <WorkshopSpotlight
                   items={spotItems}
                   onBook={bookFromSpotlight}
+                  onPay={payPlace}
                   onAskSpot={setSpotFor}
                   onOpen={openWorkshop}
                   onParticipate={participate}

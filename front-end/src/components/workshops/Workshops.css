@@ -1166,3 +1166,18 @@
   border-color: #c99a16;
   box-shadow: 0 0 0 4px rgba(243, 194, 79, 0.45);
 }
+
+/* An extra place opened for someone who has to pay it (WorkshopDetail). */
+.workshop-extra__status--ok {
+  border-left-color: #2fae58;
+  background: #e8f5ec;
+  color: #145a24;
+}
+.workshop-btn svg {
+  vertical-align: -3px;
+  margin-right: 0.25rem;
+}
+/* «Pagar y reservar» on a card: an extra place opened for them. */
+.workshop-card-request--pay { background: #2fae58; color: #07130b; }
+.workshop-card-request--pay:hover,
+.workshop-card-request--pay:focus-visible { background: #3fd174; }

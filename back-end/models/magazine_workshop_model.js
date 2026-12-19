@@ -67,6 +67,13 @@ const magazine_workshop_model = sequelize.define(
             allowNull: false,
             defaultValue: false
         },
+        // A workshop for socios/as: what someone who isn't one pays for a
+        // place (euros; set when it's created — migration 044). Socios/as
+        // book without paying. NULL: only socios/as can book.
+        price_workshop: {
+            type: DataTypes.DECIMAL(8, 2),
+            allowNull: true
+        },
         active_workshop: {
             type: DataTypes.BOOLEAN,
             allowNull: false,

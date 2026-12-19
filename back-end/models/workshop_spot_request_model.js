@@ -1,15 +1,19 @@
 // back-end/models/workshop_spot_request_model.js
 //
-// A socio/a asks for an extra place in a FULL workshop (a members' perk).
-// Its managers answer: accepting opens one more place (capacity + 1) and
-// books it for them; declining doesn't. One request per person and workshop;
-// the requester is told the answer until they've seen it (`requester_seen`).
+// Someone asks for an extra place in a FULL workshop: socios/as in any,
+// anyone signed in in a free one, and — in a workshop for socios/as with a
+// price — someone who isn't one but will pay it. The super admins answer:
+// accepting opens one more place (capacity + 1) and books it for them — or,
+// if they have to pay, holds it until they do (`awaiting_payment`);
+// declining doesn't. ONE request per person and workshop, ever (user,
+// 2026-12-19): withdrawing it keeps the row ('withdrawn'). The requester is
+// told the answer until they've seen it (`requester_seen`).
 import { DataTypes } from "sequelize";
 import sequelize from "../config/sequelize.js";
 import magazine_workshop_model from "./magazine_workshop_model.js";
 import user_model from "./user_model.js";
 
-export const SPOT_REQUEST_STATUSES = ['pending', 'accepted', 'declined'];
+export const SPOT_REQUEST_STATUSES = ['pending', 'accepted', 'declined', 'withdrawn'];
 
 const workshop_spot_request_model = sequelize.define(
     "workshop_spot_request",
@@ -36,6 +40,13 @@ const workshop_spot_request_model = sequelize.define(
             type: DataTypes.STRING(20),
             allowNull: false,
             defaultValue: 'pending'
+        },
+        // Accepted, but they have to pay the place (not a socio/a): it's held
+        // for them until they do (migration 044).
+        awaiting_payment: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            defaultValue: false
         },
         responded_by: {
             type: DataTypes.INTEGER.UNSIGNED,

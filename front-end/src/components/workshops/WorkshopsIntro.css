@@ -1,0 +1,59 @@
+/* How workshops and open calls work (WorkshopsIntro.jsx), under the page
+   title. Mobile first: one column; from 760px, two side by side. */
+.ws-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin: -0.75rem 0 2rem;
+}
+.ws-intro__col {
+  min-width: 0;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid #e2e2e2;
+  border-radius: 12px;
+  background: #fafafa;
+  color: #1f1f1f;
+}
+.ws-intro__title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.6rem;
+  color: #111111;
+  font-family: 'Alfa Slab One', serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+.ws-intro__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-intro__list li {
+  position: relative;
+  padding-left: 1.1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.ws-intro__list li::before {
+  content: '';
+  position: absolute;
+  top: 0.62em;
+  left: 0.1rem;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1a1a1a;
+}
+.ws-intro__list strong {
+  font-weight: 700;
+}
+@media (min-width: 760px) {
+  .ws-intro {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}

@@ -711,8 +711,13 @@ export const NotificationProvider = ({ children }) => {
           keep: true,
           target: { kind: 'workshop', id: a.workshop?.id_workshop },
           ts: a.responded_at ? tsOf(a.responded_at) : Date.now(),
-          title: accepted ? tx('notifications.spotAccepted.title') : tx('notifications.spotDeclined.title'),
-          message: accepted ? tx('notifications.spotAccepted.message', vars) : tx('notifications.spotDeclined.message', vars),
+          title: accepted
+            ? (a.awaiting_payment ? tx('notifications.spotAcceptedPay.title') : tx('notifications.spotAccepted.title'))
+            : tx('notifications.spotDeclined.title'),
+          // Accepted for someone who has to pay it: the place waits for the payment.
+          message: accepted
+            ? (a.awaiting_payment ? tx('notifications.spotAcceptedPay.message', vars) : tx('notifications.spotAccepted.message', vars))
+            : tx('notifications.spotDeclined.message', vars),
           onClick: () => openWorkshop(a.workshop)
         });
       }

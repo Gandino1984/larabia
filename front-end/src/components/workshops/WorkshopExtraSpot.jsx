@@ -1,15 +1,18 @@
 // magazine-front/src/components/workshops/WorkshopExtraSpot.jsx
 //
 // A FULL workshop's booking box: whoever may (`can_request_spot`, the
-// server's rule: socios/as, or anyone signed in if the workshop is free) can
-// ask its managers to open one more place. Shows the request while it's
-// pending (it can be withdrawn) and says when it couldn't be opened. Anyone
-// else just reads that it's full. Server: /magazine-workshop/spot-requests.
+// server's rule: socios/as, anyone signed in if the workshop is free, and
+// someone who isn't a socio/a but will pay its price) can ask the super
+// admins to open one more place — ONCE per workshop. Shows the request while
+// it's pending (withdrawing it uses it up) and says when it couldn't be
+// opened. Anyone else just reads that it's full. Server:
+// /magazine-workshop/spot-requests.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Send, Hourglass } from 'lucide-react';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import { useSubscription } from '../../app_context/SubscriptionContext';
+import { workshopPrice, formatPrice } from '../../utils/price';
 
 const MESSAGE_MAX = 300;
 
@@ -28,13 +31,16 @@ function WorkshopExtraSpot({ workshop: w }) {
       <div className="workshop-extra">
         <p className="workshop-extra__status">
           <Hourglass size={16} aria-hidden="true" />
-          {t('workshops.extra.pending', 'Has pedido una plaza extra. Te avisaremos cuando quien gestiona el taller responda.')}
+          {t('workshops.extra.pendingTeam', 'Has pedido una plaza extra. Te avisaremos cuando el equipo de La Rabia responda.')}
         </p>
         <button
           type="button"
           className="workshop-btn workshop-btn--decline"
           disabled={busy}
-          onClick={async () => { setBusy(true); await withdrawExtraSpot(w.id_workshop); setBusy(false); }}
+          onClick={async () => {
+            if (!window.confirm(t('workshops.extra.confirmWithdraw', '¿Retirar la solicitud? Solo se puede pedir una vez: no podrás volver a pedir una plaza extra en este taller.'))) return;
+            setBusy(true); await withdrawExtraSpot(w.id_workshop); setBusy(false);
+          }}
         >
           {t('workshops.extra.withdraw', 'Retirar la solicitud')}
         </button>
@@ -46,6 +52,15 @@ function WorkshopExtraSpot({ workshop: w }) {
       <>
         {full}
         <p className="workshop-booking-note">{t('workshops.extra.declined', 'Tu solicitud de una plaza extra no se pudo aceptar.')}</p>
+      </>
+    );
+  }
+  if (request) {
+    // Asked already (and withdrew it): once per workshop.
+    return (
+      <>
+        {full}
+        <p className="workshop-booking-note">{t('workshops.extra.used', 'Ya pediste una plaza extra en este taller: solo se puede pedir una vez.')}</p>
       </>
     );
   }
@@ -72,11 +87,14 @@ function WorkshopExtraSpot({ workshop: w }) {
     <div className="workshop-extra">
       {full}
       <p className="workshop-booking-note">
-        {t('workshops.extra.hintAny', 'Puedes pedir que se abra una plaza más. Quien gestiona el taller lo decidirá.')}
+        {t('workshops.extra.hintOnce', 'Puedes pedir que se abra una plaza más (una sola vez). El equipo de La Rabia lo decidirá.')}
+        {w.can_pay && workshopPrice(w) > 0 && (
+          <> {t('workshops.extra.hintPay', { price: formatPrice(workshopPrice(w)), defaultValue: 'Si se abre, tendrás que pagarla ({{price}}) para confirmarla.' })}</>
+        )}
       </p>
       {asking ? (
         <form className="workshop-extra__form" onSubmit={send}>
-          <label htmlFor="ws-extra-message">{t('workshops.extra.messageLabel', 'Un mensaje para quien gestiona el taller (opcional)')}</label>
+          <label htmlFor="ws-extra-message">{t('workshops.extra.messageLabelTeam', 'Un mensaje para el equipo de La Rabia (opcional)')}</label>
           <textarea
             id="ws-extra-message"
             rows={3}

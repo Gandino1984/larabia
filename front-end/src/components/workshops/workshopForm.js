@@ -60,6 +60,8 @@ export const toForm = (w, kind = 'workshop') => ({
   audience_workshop: w?.audience_workshop === 'infantil' ? 'infantil' : 'general',
   // Who books: false = socios/as and the team (the default), true = anyone signed in.
   free_workshop: w?.free_workshop === true || w?.free_workshop === 1,
+  // For socios/as: what someone who isn't one pays (euros; required).
+  price_workshop: w?.price_workshop != null && w.price_workshop !== '' ? String(Number(w.price_workshop)) : '',
   lat_workshop: w?.lat_workshop ?? DEFAULT_CENTER[0],
   lng_workshop: w?.lng_workshop ?? DEFAULT_CENTER[1]
 });
@@ -94,7 +96,20 @@ export const toPayload = (form, authors) => (form.kind_workshop === 'contest' ? 
   capacity_workshop: form.capacity_workshop === '' ? null : Number(form.capacity_workshop),
   audience_workshop: form.audience_workshop,
   free_workshop: !!form.free_workshop,
+  price_workshop: form.free_workshop || String(form.price_workshop).trim() === ''
+    ? null
+    : Number(String(form.price_workshop).replace(',', '.')),
   lat_workshop: form.lat_workshop,
   lng_workshop: form.lng_workshop,
   authors: authors.map((a, i) => ({ user_id: a.id_user, author_order: i }))
 });
+
+// A workshop's price for non-members: between 0,50 € (Stripe's minimum) and 999 €.
+export const PRICE_MIN = 0.5;
+export const PRICE_MAX = 999;
+export const priceProblem = (raw) => {
+  const text = String(raw ?? '').trim();
+  if (!text) return 'missing';
+  const n = Number(text.replace(',', '.'));
+  return Number.isFinite(n) && n >= PRICE_MIN && n <= PRICE_MAX ? null : 'invalid';
+};

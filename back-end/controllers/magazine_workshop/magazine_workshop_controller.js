@@ -5,6 +5,7 @@ import workshop_reservation_model from "../../models/workshop_reservation_model.
 import workshop_block_model from "../../models/workshop_block_model.js";
 import workshop_invitation_model from "../../models/workshop_invitation_model.js";
 import workshop_spot_request_model from "../../models/workshop_spot_request_model.js";
+import workshop_payment_model from "../../models/workshop_payment_model.js";
 import sequelize from "../../config/sequelize.js";
 import reader_subscription_model, { liveSubscriptionWhere } from "../../models/reader_subscription_model.js";
 import user_model from "../../models/user_model.js";
@@ -158,8 +159,39 @@ async function countPendingInvitations(workshopId, exceptUserId = null) {
     return workshop_invitation_model.count({ where });
 }
 
-// Places taken (bookings + places held by pending invitations) / left, as
-// the workshop page shows them.
+// The people a place is held for while they pay it (not socios/as, in a
+// workshop for socios/as): an open Stripe Checkout (until it expires), or an
+// extra place opened for them and not paid yet. Ids.
+async function payingHolders(workshopId) {
+    const [payments, opened] = await Promise.all([
+        workshop_payment_model.findAll({
+            where: { workshop_id: workshopId, status: 'pending', expires_at: { [Op.gt]: new Date() } },
+            attributes: ['user_id']
+        }),
+        workshop_spot_request_model.findAll({
+            where: { workshop_id: workshopId, status: 'accepted', awaiting_payment: true },
+            attributes: ['user_id']
+        })
+    ]);
+    return new Set([...payments, ...opened].map((r) => Number(r.user_id)));
+}
+
+// Places held for someone (not booked yet): pending invitations + places
+// being paid. `exceptUserId`: not theirs (their own hold is their place).
+async function countHeldPlaces(workshopId, exceptUserId = null) {
+    const invitations = await countPendingInvitations(workshopId, exceptUserId);
+    const paying = await payingHolders(workshopId);
+    if (exceptUserId) paying.delete(Number(exceptUserId));
+    return invitations + paying.size;
+}
+
+// A place is held for this person while they pay it.
+async function holdsPayingPlace(workshopId, userId) {
+    return (await payingHolders(workshopId)).has(Number(userId));
+}
+
+// Places taken (bookings + places held: pending invitations, places being
+// paid) / left, as the workshop page shows them.
 function spotsSummary(workshop, count, pending = 0) {
     const capacity = workshop?.capacity_workshop;
     const taken = count + pending;
@@ -248,6 +280,21 @@ function validate(data) {
     return { isValid: errors.length === 0, errors };
 }
 
+// A workshop for socios/as: its price for someone who isn't one, in euros
+// (set when it's created — user, 2026-12-19). Stripe's minimum in euros is
+// 0,50. Returns { value } (null when empty) or { error }.
+const PRICE_MIN = 0.5;
+const PRICE_MAX = 999;
+const NO_PRICE = "Pon el precio para quien no es socio/a";
+function cleanPrice(raw) {
+    if (raw === undefined || raw === null || String(raw).trim() === '') return { value: null };
+    const n = Number(String(raw).trim().replace(',', '.'));
+    if (!Number.isFinite(n) || n < PRICE_MIN || n > PRICE_MAX) {
+        return { error: "El precio para quien no es socio/a no es válido: entre 0,50 € y 999 €" };
+    }
+    return { value: Math.round(n * 100) / 100 };
+}
+
 // A convocatoria's section: where the works it accepts are published (a
 // nav section key, as in sections_article). Required.
 const SECTION_MAX = 100;
@@ -267,13 +314,13 @@ function contestDaysProblem(start, end, jury) {
 // signed in signs up: those fields are fixed.
 const CONTEST_FIXED = {
     date_workshop: null, location_workshop: null, lat_workshop: null, lng_workshop: null,
-    capacity_workshop: null, audience_workshop: 'general', free_workshop: true
+    capacity_workshop: null, audience_workshop: 'general', free_workshop: true, price_workshop: null
 };
 
 async function decorate(workshop) {
     const authors = await loadWorkshopAuthors(workshop.id_workshop);
     const reservation_count = await workshop_reservation_model.count({ where: { workshop_id: workshop.id_workshop } });
-    const pending = await countPendingInvitations(workshop.id_workshop);
+    const pending = await countHeldPlaces(workshop.id_workshop);
     // Requests for an extra place waiting for an answer (shown on the card).
     const spot_request_count = await workshop_spot_request_model.count({ where: { workshop_id: workshop.id_workshop, status: 'pending' } });
     const json = workshop.toJSON();
@@ -286,42 +333,51 @@ async function decorate(workshop) {
     };
 }
 
+// A workshop for socios/as that someone who isn't one can pay (in euros), or 0.
+export const priceOf = (w) => (w && !w.free_workshop && !isContest(w) ? Number(w.price_workshop) || 0 : 0);
+
 // Who can ask for an extra place: the workshop is full (with a capacity)
-// and not finished, they aren't in it, blocked or already waiting / turned
-// down — and they're a socio/a, or the workshop is free (then anyone signed
-// in).
-function canRequestSpot(w, { reserved, blocked, request, isMember }) {
-    const open = !request || request === 'accepted';
-    return w.capacity_workshop != null && !!w.is_full && !isPastWorkshop(w) && !reserved && !blocked && open
-        && (isMember || !!w.free_workshop);
+// and not finished, they aren't in it or blocked, and they've never asked
+// in it (once per person, user 2026-12-19) — and they're a socio/a, or the
+// workshop is free (then anyone signed in), or it has a price and they can
+// pay it (`canPay`: payments are open to them).
+function canRequestSpot(w, { reserved, blocked, request, isMember, canPay = false }) {
+    return w.capacity_workshop != null && !!w.is_full && !isPastWorkshop(w) && !reserved && !blocked && !request
+        && (isMember || !!w.free_workshop || (canPay && priceOf(w) > 0));
 }
 
 // The signed-in reader's standing on each workshop of a list (cards):
 // reserved_by_me, my_spot_request ({ status }, as on the workshop page) and
 // can_request_spot.
-async function personalize(list, userId, isMember) {
+async function personalize(list, userId, isMember, { paymentsOpen = false } = {}) {
     if (!userId || list.length === 0) return list;
     const ids = list.map((w) => w.id_workshop);
     const [reservations, blocks, requests] = await Promise.all([
         workshop_reservation_model.findAll({ where: { user_id: userId, workshop_id: ids }, attributes: ['workshop_id'] }),
         workshop_block_model.findAll({ where: { user_id: userId, workshop_id: ids }, attributes: ['workshop_id'] }),
-        workshop_spot_request_model.findAll({ where: { user_id: userId, workshop_id: ids }, attributes: ['workshop_id', 'status'] })
+        workshop_spot_request_model.findAll({ where: { user_id: userId, workshop_id: ids }, attributes: ['workshop_id', 'status', 'awaiting_payment'] })
     ]);
     const reserved = new Set(reservations.map((r) => r.workshop_id));
     const blocked = new Set(blocks.map((b) => b.workshop_id));
-    const requestOf = new Map(requests.map((r) => [r.workshop_id, r.status]));
+    const requestOf = new Map(requests.map((r) => [r.workshop_id, r]));
     return list.map((w) => {
+        const request = requestOf.get(w.id_workshop) || null;
+        // Not a socio/a, a workshop for socios/as with a price, payments open:
+        // they can pay for a place.
+        const canPay = !isMember && paymentsOpen && priceOf(w) > 0;
         const mine = {
             reserved: reserved.has(w.id_workshop),
             blocked: blocked.has(w.id_workshop),
-            request: requestOf.get(w.id_workshop) || null,
-            isMember
+            request: request?.status || null,
+            isMember,
+            canPay
         };
         return {
             ...w,
             reserved_by_me: mine.reserved,
-            my_spot_request: mine.request ? { status: mine.request } : null,
-            can_request_spot: canRequestSpot(w, mine)
+            my_spot_request: request ? { status: request.status, awaiting_payment: !!request.awaiting_payment } : null,
+            can_request_spot: canRequestSpot(w, mine),
+            can_pay: canPay && !mine.reserved && !mine.blocked && !isPastWorkshop(w)
         };
     });
 }
@@ -364,6 +420,14 @@ async function create(data) {
             if (problem) return { error: problem };
             if (!cleanSection(data.section_workshop)) return { error: NO_SECTION };
         }
+        // A workshop for socios/as has a price for anyone else, from the start.
+        let price = null;
+        if (!contest && data.free_workshop !== true) {
+            const cleaned = cleanPrice(data.price_workshop);
+            if (cleaned.error) return { error: cleaned.error };
+            if (cleaned.value == null) return { error: NO_PRICE };
+            price = cleaned.value;
+        }
 
         const workshop = await magazine_workshop_model.create({
             title_workshop: data.title_workshop,
@@ -376,6 +440,7 @@ async function create(data) {
             author_name: data.author_name || null,
             audience_workshop: AUDIENCES.includes(data.audience_workshop) ? data.audience_workshop : 'general',
             free_workshop: data.free_workshop === true,
+            price_workshop: price,
             lat_workshop: coord(data.lat_workshop, 90),
             lng_workshop: coord(data.lng_workshop, 180),
             active_workshop: true,
@@ -424,6 +489,19 @@ async function update(id_workshop, data) {
             fields.audience_workshop = AUDIENCES.includes(data.audience_workshop) ? data.audience_workshop : 'general';
         }
         if (data.free_workshop !== undefined) fields.free_workshop = data.free_workshop === true;
+        // The price: none on a free workshop; one on a workshop for socios/as
+        // (required when the editor sends it, or when it stops being free).
+        if (!contest) {
+            const free = 'free_workshop' in fields ? fields.free_workshop : !!workshop.free_workshop;
+            if (free) {
+                fields.price_workshop = null;
+            } else if (data.price_workshop !== undefined || workshop.free_workshop) {
+                const cleaned = cleanPrice(data.price_workshop);
+                if (cleaned.error) return { error: cleaned.error };
+                if (cleaned.value == null) return { error: NO_PRICE };
+                fields.price_workshop = cleaned.value;
+            }
+        }
         if (data.capacity_workshop !== undefined) {
             fields.capacity_workshop = (data.capacity_workshop === '' || data.capacity_workshop === null) ? null : data.capacity_workshop;
         }
@@ -526,14 +604,17 @@ async function reserve(id_workshop, userId) {
         // Places held for other people's invitations count as taken; the
         // reader's own invitation (if any) holds this place for them.
         const count = await workshop_reservation_model.count({ where: { workshop_id: id_workshop } });
-        const pendingOthers = await countPendingInvitations(id_workshop, userId);
+        const pendingOthers = await countHeldPlaces(id_workshop, userId);
         if (workshop.capacity_workshop != null && count + pendingOthers >= workshop.capacity_workshop) {
             return { error: "El taller está completo" };
         }
 
         await workshop_reservation_model.create({ workshop_id: id_workshop, user_id: userId });
-        // A place freed up: their pending request for an extra one is moot.
-        await workshop_spot_request_model.destroy({ where: { workshop_id: id_workshop, user_id: userId, status: 'pending' } });
+        // A place freed up: their pending request for an extra one is moot
+        // (it stays as used: one request per person).
+        await workshop_spot_request_model.update({ status: 'withdrawn' }, { where: { workshop_id: id_workshop, user_id: userId, status: 'pending' } });
+        // An extra place opened for them to pay: booked now (they became a socio/a).
+        await workshop_spot_request_model.update({ awaiting_payment: false }, { where: { workshop_id: id_workshop, user_id: userId, status: 'accepted' } });
         // Booking with a pending invitation answers it (the inviter is told).
         await workshop_invitation_model.update(
             { status: 'accepted', responded_at: new Date(), inviter_seen: false },
@@ -558,7 +639,7 @@ async function cancelReservation(id_workshop, userId) {
         if (!deleted) return { error: contest ? "No estabas inscrito/a en esta convocatoria" : "No tenías una reserva en este taller" };
         if (contest) await removeEntries({ workshop_id: id_workshop, user_id: userId });
         const count = await workshop_reservation_model.count({ where: { workshop_id: id_workshop } });
-        const pending = await countPendingInvitations(id_workshop);
+        const pending = await countHeldPlaces(id_workshop);
         return {
             success: contest ? "Inscripción cancelada" : "Reserva cancelada",
             data: spotsSummary(workshop, count, pending)
@@ -575,7 +656,7 @@ async function cancelReservation(id_workshop, userId) {
 async function managementState(id_workshop) {
     const workshop = await magazine_workshop_model.findByPk(id_workshop);
     const count = await workshop_reservation_model.count({ where: { workshop_id: id_workshop } });
-    const pending = await countPendingInvitations(id_workshop);
+    const pending = await countHeldPlaces(id_workshop);
     return {
         ...spotsSummary(workshop, count, pending),
         participants: await loadWorkshopParticipants(id_workshop),
@@ -606,7 +687,7 @@ async function inviteUser(id_workshop, inviteeId, inviterId) {
             return { error: "Solo se puede invitar a socios/as de la revista", code: 'not_subscriber' };
         }
         const count = await workshop_reservation_model.count({ where: { workshop_id: id_workshop } });
-        const pending = await countPendingInvitations(id_workshop);
+        const pending = await countHeldPlaces(id_workshop);
         if (workshop.capacity_workshop != null && count + pending >= workshop.capacity_workshop) {
             return { error: "El taller está completo. Amplía el aforo para invitar a más personas" };
         }
@@ -816,7 +897,7 @@ const SPOT_MESSAGE_MAX = 300;
 async function workshopIsFull(workshop) {
     if (workshop.capacity_workshop == null) return false;
     const count = await workshop_reservation_model.count({ where: { workshop_id: workshop.id_workshop } });
-    const pending = await countPendingInvitations(workshop.id_workshop);
+    const pending = await countHeldPlaces(workshop.id_workshop);
     return count + pending >= workshop.capacity_workshop;
 }
 
@@ -824,7 +905,7 @@ async function workshopIsFull(workshop) {
 async function mySpotRequest(workshopId, userId) {
     if (!userId) return null;
     const r = await workshop_spot_request_model.findOne({ where: { workshop_id: workshopId, user_id: userId } });
-    return r ? { status: r.status, message: r.message, created_at: r.created_at, responded_at: r.responded_at } : null;
+    return r ? { status: r.status, awaiting_payment: !!r.awaiting_payment, message: r.message, created_at: r.created_at, responded_at: r.responded_at } : null;
 }
 
 // Pending requests on a workshop, for its managers.
@@ -844,7 +925,8 @@ async function loadWorkshopSpotRequests(workshopId) {
     }));
 }
 
-// A socio/a asks for an extra place (membership is checked by the caller).
+// Someone asks for an extra place (who may is checked by the caller). Once
+// per person and workshop.
 async function requestSpot(id_workshop, userId, rawMessage) {
     try {
         const workshop = await magazine_workshop_model.findByPk(id_workshop);
@@ -861,9 +943,9 @@ async function requestSpot(id_workshop, userId, rawMessage) {
         const existing = await workshop_spot_request_model.findOne({ where: { workshop_id: id_workshop, user_id: userId } });
         if (existing?.status === 'pending') return { error: "Ya has pedido una plaza extra en este taller" };
         if (existing?.status === 'declined') return { error: "Ya pediste una plaza extra en este taller y no se pudo abrir", code: 'declined' };
-        if (existing) await existing.destroy(); // an old accepted one (they cancelled since)
+        if (existing) return { error: "Solo se puede pedir una plaza extra una vez por taller", code: 'already_asked' };
         await workshop_spot_request_model.create({ workshop_id: id_workshop, user_id: userId, message: message || null, status: 'pending' });
-        return { success: "Solicitud enviada: quien gestiona el taller decidirá si abre una plaza más", data: { status: 'pending' } };
+        return { success: "Solicitud enviada: el equipo de La Rabia decidirá si abre una plaza más", data: { status: 'pending' } };
     } catch (err) {
         console.error("-> workshop requestSpot() - Error =", err);
         return { error: "Error al enviar la solicitud" };
@@ -872,17 +954,23 @@ async function requestSpot(id_workshop, userId, rawMessage) {
 
 async function withdrawSpotRequest(id_workshop, userId) {
     try {
-        const deleted = await workshop_spot_request_model.destroy({ where: { workshop_id: id_workshop, user_id: userId, status: 'pending' } });
-        if (!deleted) return { error: "No tienes ninguna solicitud pendiente en este taller" };
-        return { success: "Solicitud retirada", data: { status: null } };
+        // It stays, withdrawn: it can't be asked again (once per person).
+        const [changed] = await workshop_spot_request_model.update(
+            { status: 'withdrawn' },
+            { where: { workshop_id: id_workshop, user_id: userId, status: 'pending' } }
+        );
+        if (!changed) return { error: "No tienes ninguna solicitud pendiente en este taller" };
+        return { success: "Solicitud retirada", data: { status: 'withdrawn' } };
     } catch (err) {
         console.error("-> workshop withdrawSpotRequest() - Error =", err);
         return { error: "Error al retirar la solicitud" };
     }
 }
 
-// A manager answers. Accepting opens one more place and books it for them.
-async function respondSpotRequest(id_workshop, requesterId, managerId, response) {
+// A super admin answers. Accepting opens one more place and books it for
+// them — or, when they have to pay it (`requesterPays`: not a socio/a, a
+// workshop for socios/as with a price), holds it until they do.
+async function respondSpotRequest(id_workshop, requesterId, managerId, response, { requesterPays = false } = {}) {
     if (!['accept', 'decline'].includes(response)) return { error: "Respuesta no válida" };
     try {
         return await sequelize.transaction(async (transaction) => {
@@ -899,12 +987,18 @@ async function respondSpotRequest(id_workshop, requesterId, managerId, response)
             const workshop = await magazine_workshop_model.findByPk(id_workshop, { transaction, lock: transaction.LOCK.UPDATE });
             if (!workshop || !workshop.active_workshop) return { error: "Taller no encontrado" };
             const already = await workshop_reservation_model.findOne({ where: { workshop_id: id_workshop, user_id: requesterId }, transaction });
+            const pays = !already && requesterPays && priceOf(workshop) > 0;
             if (!already) {
                 if (workshop.capacity_workshop != null) await workshop.update({ capacity_workshop: workshop.capacity_workshop + 1 }, { transaction });
-                await workshop_reservation_model.create({ workshop_id: id_workshop, user_id: requesterId }, { transaction });
+                if (!pays) await workshop_reservation_model.create({ workshop_id: id_workshop, user_id: requesterId }, { transaction });
             }
-            await request.update({ status: 'accepted', ...answered }, { transaction });
-            return { success: "Plaza abierta: ya tiene sitio en el taller", data: { status: 'accepted', capacity_workshop: workshop.capacity_workshop } };
+            await request.update({ status: 'accepted', awaiting_payment: pays, ...answered }, { transaction });
+            return {
+                success: pays
+                    ? "Plaza abierta: queda guardada hasta que la pague"
+                    : "Plaza abierta: ya tiene sitio en el taller",
+                data: { status: 'accepted', awaiting_payment: pays, capacity_workshop: workshop.capacity_workshop }
+            };
         });
     } catch (err) {
         console.error("-> workshop respondSpotRequest() - Error =", err);
@@ -945,6 +1039,7 @@ async function spotFeed(userId, managedIds) {
         spot_answers: answers.filter(a => a.workshop).map(a => ({
             id_spot_request: a.id_spot_request,
             status: a.status,
+            awaiting_payment: !!a.awaiting_payment,
             responded_at: a.responded_at,
             workshop: a.workshop.toJSON()
         }))
@@ -1103,6 +1198,8 @@ export default {
     createdWorkshopIds,
     spotRequestsByWorkshop,
     isPastWorkshop,
+    countHeldPlaces,
+    holdsPayingPlace,
     markSpotAnswersSeen,
     myEntry,
     countEntries,
