@@ -29,6 +29,9 @@ export const WorkshopProvider = ({ children }) => {
   const [selectedWorkshop, setSelectedWorkshop] = useState(null);
   // The workshop of a shared link opened signed out: WorkshopsList shows its card.
   const [focusWorkshopId, setFocusWorkshopId] = useState(null);
+  // Where the workshop page opens: 'participate' scrolls to a convocatoria's
+  // «Participar» box (the spotlight's «Enviar mi propuesta»); null, the top.
+  const [detailFocus, setDetailFocus] = useState(null);
   const [loading, setLoading] = useState(false);
   const [accessError, setAccessError] = useState(null);
   const [invitationFeed, setInvitationFeed] = useState(EMPTY_FEED);
@@ -38,8 +41,9 @@ export const WorkshopProvider = ({ children }) => {
     [currentUser]
   );
 
-  const fetchWorkshops = useCallback(async () => {
-    setLoading(true);
+  // `quiet`: refresh the list without the loading spinner (the cards stay).
+  const fetchWorkshops = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setLoading(true);
     try {
       const res = await axiosInstance.get('/magazine-workshop', authHeader());
       setAccessError(null);
@@ -52,7 +56,7 @@ export const WorkshopProvider = ({ children }) => {
       console.error('fetchWorkshops error:', err);
       return { error: i18n.t('messages.error.loadWorkshops', 'Error al cargar talleres') };
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [authHeader]);
 
@@ -231,7 +235,7 @@ export const WorkshopProvider = ({ children }) => {
       const res = await axiosInstance.post(`/magazine-workshop/spot-requests/${id}`, { message }, authHeader());
       showSuccess(res.data?.success || i18n.t('messages.success.done', 'Hecho'));
       if (id === selectedIdRef.current) await fetchWorkshopById(id);
-      fetchWorkshops(); // the cards: their request and the count
+      fetchWorkshops({ quiet: true }); // the cards: their request and the count
       return { success: true };
     } catch (err) {
       const msg = err.response?.data?.error || i18n.t('workshops.extra.requestError', 'No se pudo enviar la solicitud');
@@ -345,6 +349,7 @@ export const WorkshopProvider = ({ children }) => {
   const value = {
     workshops, selectedWorkshop, setSelectedWorkshop, loading, accessError,
     focusWorkshopId, setFocusWorkshopId,
+    detailFocus, setDetailFocus,
     fetchWorkshops, fetchWorkshopById,
     createWorkshop, updateWorkshop, deleteWorkshop, uploadWorkshopCover,
     reserveWorkshop, cancelWorkshopReservation,

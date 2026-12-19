@@ -87,8 +87,11 @@ function WorkshopDetail() {
   const { currentUser, isSuperAdmin, canCreateContent } = useAuth();
   const {
     selectedWorkshop, fetchWorkshopById, reserveWorkshop, cancelWorkshopReservation, loading,
-    respondToWorkshopInvitation
+    respondToWorkshopInvitation, detailFocus, setDetailFocus
   } = useWorkshop();
+  // Opened from the spotlight's «Enviar mi propuesta»: the «Participar» box,
+  // scrolled into view and ringed for a moment.
+  const [boxFocus, setBoxFocus] = useState(false);
 
   const id = selectedWorkshop?.id_workshop;
 
@@ -99,15 +102,26 @@ function WorkshopDetail() {
   useEffect(() => {
     window.scrollTo(0, 0);
     if (!id) return;
+    const focus = detailFocus;
+    setDetailFocus(null);
     fetchWorkshopById(id).then((res) => {
       // Not allowed to open it (signed out): back to the list, to sign in.
       if (res?.code) {
         navigateToTalleres();
         guard(res.code === 'subscription_required' ? 'subscribe' : 'login');
+        return;
       }
+      if (focus === 'participate') setBoxFocus(true);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  useEffect(() => {
+    if (!boxFocus) return undefined;
+    const box = document.querySelector('.workshop-reserve-box');
+    box?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const timer = setTimeout(() => setBoxFocus(false), 2600);
+    return () => clearTimeout(timer);
+  }, [boxFocus]);
 
   const w = selectedWorkshop;
   const isReserved = useMemo(
@@ -285,7 +299,7 @@ function WorkshopDetail() {
         {!contest && <WorkshopMap lat={w.lat_workshop} lng={w.lng_workshop} label={w.location_workshop || w.title_workshop} />}
 
         {/* Reservation action (a contest: its sign-up) */}
-        <div className="workshop-reserve-box">
+        <div className={`workshop-reserve-box ${boxFocus ? 'is-focused' : ''}`}>
           {contest ? (
             review !== 'approved' ? (
               <p className="workshop-contest-note">{t('contests.signup.unpublished', 'Las inscripciones se abrirán cuando se publique la convocatoria.')}</p>

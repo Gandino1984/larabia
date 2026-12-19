@@ -3,15 +3,20 @@
 // Filtering + sorting for the workshops page (WorkshopFilters): text search,
 // when (all — the finished ones too, after the upcoming: the default — or
 // only the upcoming: the page's «Ocultar talleres finalizados» button),
-// month, instructor, availability, access (free / for socios/as) and order.
-// Pure functions — the UI lives in components/workshops/WorkshopFilters.jsx.
+// the calendar's days or whole month (WorkshopCalendar; a convocatoria is on
+// the days its sign-ups are open and on its results day —
+// utils/workshopCalendar.js), instructor, availability, access (free / for
+// socios/as) and order. Pure functions — the UI lives in
+// components/workshops/WorkshopFilters.jsx.
 import { serverDate } from './locale';
 import { isContest, contestLastDay } from './contests';
+import { isOnDays, isInMonth } from './workshopCalendar';
 
 export const EMPTY_WORKSHOP_FILTERS = {
   q: '',
   when: 'all',        // 'all' | 'upcoming' | 'past'
-  month: '',          // 'YYYY-MM'
+  month: '',          // 'YYYY-MM' (the calendar's «Todo el mes»)
+  days: [],           // ['YYYY-MM-DD'] (the days picked in the calendar)
   author: '',         // instructor id_user
   availability: '',   // '' | 'free' (places left)
   access: '',         // '' | 'free' (free workshop) | 'members' (for socios/as)
@@ -28,8 +33,6 @@ export function workshopDate(w) {
   return serverDate(w.date_workshop);
 }
 
-const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-
 /** Upcoming = today or later, or no date yet. */
 const isUpcoming = (w, now) => {
   const d = workshopDate(w);
@@ -43,26 +46,21 @@ export const isPastWorkshop = (w, now = new Date()) => !isUpcoming(w, now);
 
 const hasFreeSpots = (w) => w.capacity_workshop == null || (w.spots_left ?? 1) > 0;
 
-/** Options present in the workshops (months, instructors). */
-export function buildWorkshopFilterOptions(workshops, filters = EMPTY_WORKSHOP_FILTERS) {
-  const months = new Set();
+/** Options present in the workshops (instructors). */
+export function buildWorkshopFilterOptions(workshops) {
   const authors = new Map();
   for (const w of workshops) {
-    const d = workshopDate(w);
-    if (d) months.add(monthKey(d));
     for (const a of w.authors || []) if (a?.id_user) authors.set(String(a.id_user), a.name_user);
   }
-  if (filters.month) months.add(filters.month);
   return {
-    months: [...months].sort(),
     authors: [...authors.entries()].sort((x, y) => x[1].localeCompare(y[1], 'es', { sensitivity: 'base' }))
   };
 }
 
 /** How many filters are set (not the sort, nor the finished ones: that's
- *  the page's own button). */
+ *  the page's own button). The calendar's days count as one. */
 export const countActiveWorkshopFilters = (f) =>
-  [f.q?.trim(), f.month, f.author, f.availability, f.access].filter(Boolean).length;
+  [f.q?.trim(), f.month, f.days?.length, f.author, f.availability, f.access].filter(Boolean).length;
 
 /** Filter + sort. */
 export function applyWorkshopFilters(workshops, f, now = new Date()) {
@@ -75,10 +73,8 @@ export function applyWorkshopFilters(workshops, f, now = new Date()) {
     }
     if (f.when === 'upcoming' && !isUpcoming(w, now)) return false;
     if (f.when === 'past' && isUpcoming(w, now)) return false;
-    if (f.month) {
-      const d = workshopDate(w);
-      if (!d || monthKey(d) !== f.month) return false;
-    }
+    if (f.month && !isInMonth(w, f.month)) return false;
+    if (f.days?.length && !isOnDays(w, f.days)) return false;
     if (f.author && !(w.authors || []).some((a) => String(a.id_user) === f.author)) return false;
     // Places and access are workshops' (anyone with an account signs up to
     // a contest).

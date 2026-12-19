@@ -1,14 +1,16 @@
 // magazine-front/src/components/workshops/WorkshopFilters.jsx
 //
-// Filter bar for the workshops page: Buscar · Cuándo · Mes · Tallerista ·
-// Plazas · Ordenar + "Limpiar filtros". In the contests tab (`contests`):
-// no Plazas or Acceso (anyone with an account signs up), and «Organiza». Same look as the article filters
-// (ArticleFilters.css); folds behind "Filtros" on small screens. Logic:
+// Filter bar for the workshops page: Buscar · Tallerista · Plazas · Acceso ·
+// Ordenar + "Limpiar filtros"; the days and the month are picked in the
+// calendar (WorkshopCalendar). In the contests tab (`contests`): no Plazas
+// or Acceso (anyone with an account signs up), and «Organiza». Same look as
+// the article filters (ArticleFilters.css); folds behind "Filtros" on small
+// screens, where the calendar (`calendar`, only passed there — wider, it sits
+// beside the spotlight) folds behind its own «Calendario» button. Logic:
 // utils/workshopFilters.js.
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SlidersHorizontal, X, Search } from 'lucide-react';
-import { localDate } from '../../utils/locale';
+import { SlidersHorizontal, X, Search, CalendarDays } from 'lucide-react';
 import {
   EMPTY_WORKSHOP_FILTERS,
   buildWorkshopFilterOptions,
@@ -17,26 +19,39 @@ import {
 import '../common/ArticleFilters.css';
 import './WorkshopFilters.css';
 
-function WorkshopFilters({ workshops, filters, onChange, contests = false }) {
-  const { t, i18n } = useTranslation();
+function WorkshopFilters({ workshops, filters, onChange, contests = false, calendar = null }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const options = useMemo(() => buildWorkshopFilterOptions(workshops, filters), [workshops, filters]);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const options = useMemo(() => buildWorkshopFilterOptions(workshops), [workshops]);
   const active = countActiveWorkshopFilters(filters);
+  // The calendar's own count (its days, or its whole month); «Filtros», the rest.
+  const calendarActive = filters.days?.length || (filters.month ? 1 : 0);
+  const barActive = active - (calendarActive ? 1 : 0);
   const set = (key, value) => onChange({ ...filters, [key]: value });
-
-  const monthLabel = (key) => {
-    const [y, m] = key.split('-').map(Number);
-    const name = localDate(new Date(y, m - 1, 1), { month: 'long', year: 'numeric' });
-    return name.charAt(0).toUpperCase() + name.slice(1);
-  };
 
   return (
     <div className={`article-filters article-filters--light workshop-filters ${open ? 'is-open' : ''}`}>
-      <button type="button" className="article-filters__toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
-        <SlidersHorizontal size={16} />
-        <span>{t('filters.toggle', 'Filtros')}</span>
-        {active > 0 && <span className="article-filters__badge">{active}</span>}
-      </button>
+      <div className="workshop-filters__toggles">
+        <button type="button" className="article-filters__toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+          <SlidersHorizontal size={16} />
+          <span>{t('filters.toggle', 'Filtros')}</span>
+          {barActive > 0 && <span className="article-filters__badge">{barActive}</span>}
+        </button>
+        {calendar && (
+          <button
+            type="button"
+            className={`article-filters__toggle workshop-filters__calendar-toggle ${calendarOpen ? 'is-on' : ''}`}
+            onClick={() => setCalendarOpen(o => !o)}
+            aria-expanded={calendarOpen}
+          >
+            <CalendarDays size={16} />
+            <span>{t('workshops.calendar.title', 'Calendario')}</span>
+            {calendarActive > 0 && <span className="article-filters__badge">{calendarActive}</span>}
+          </button>
+        )}
+      </div>
+      {calendar && calendarOpen && <div className="workshop-filters__calendar">{calendar}</div>}
 
       <div className="article-filters__bar">
         <label className="article-filters__field workshop-filters__search">
@@ -52,14 +67,6 @@ function WorkshopFilters({ workshops, filters, onChange, contests = false }) {
                 : t('workshops.filters.searchPlaceholder', 'Título, lugar, tallerista…')}
             />
           </span>
-        </label>
-
-        <label className="article-filters__field">
-          <span>{t('filters.month', 'Mes')}</span>
-          <select value={filters.month} onChange={(e) => set('month', e.target.value)}>
-            <option value="">{t('filters.allM', 'Todos')}</option>
-            {options.months.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
-          </select>
         </label>
 
         <label className="article-filters__field">

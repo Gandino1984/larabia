@@ -1,8 +1,12 @@
 // magazine-front/src/components/workshops/WorkshopsList.jsx
 //
 // The Talleres section: workshops and contests (utils/contests.js), in three
-// tabs — Talleres, Talleres infantiles, Concursos. Each card says which it is.
-import { useCallback, useEffect, useRef, useState } from 'react';
+// tabs — Talleres, Talleres infantiles, Convocatorias. Each card says which it
+// is. On top, the spotlight (the next workshop and the next convocatoria,
+// taking turns — WorkshopSpotlight) and the calendar of the filters
+// (WorkshopCalendar): beside each other from 900px; on phones the calendar
+// folds behind «Calendario», next to «Filtros».
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../utils/locale';
 import { Calendar, MapPin, Users, Lock, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Plus, CalendarDays, Hourglass, HandHelping, History } from 'lucide-react';
@@ -17,6 +21,11 @@ import { ContestDates, ContestAwards } from './ContestInfo';
 import { isContest, contestPhase } from '../../utils/contests';
 import WorkshopSpotDialog from './WorkshopSpotDialog';
 import WorkshopFilters from './WorkshopFilters';
+import WorkshopCalendar from './WorkshopCalendar';
+import WorkshopSpotlight from './WorkshopSpotlight';
+import { isFreeWorkshop } from './WorkshopAccessTag';
+import { spotlightItems } from '../../utils/workshopSpotlight';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { Person } from './WorkshopParticipantsPanel';
 import { EMPTY_WORKSHOP_FILTERS, applyWorkshopFilters, countActiveWorkshopFilters, isPastWorkshop } from '../../utils/workshopFilters';
 import { useDragScroll } from '../../hooks/useDragScroll';
@@ -61,7 +70,10 @@ const statusOf = (w) => {
 function WorkshopsList() {
   const { t } = useTranslation();
   const { navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyWorkshops, showInfo } = useUI();
-  const { workshops, loading, fetchWorkshops, setSelectedWorkshop, focusWorkshopId, setFocusWorkshopId } = useWorkshop();
+  const {
+    workshops, loading, fetchWorkshops, setSelectedWorkshop, focusWorkshopId, setFocusWorkshopId,
+    reserveWorkshop, setDetailFocus
+  } = useWorkshop();
   const [audience, setAudience] = useState('general');
   // Search / month / instructor / spots / order (WorkshopFilters); `when`
   // is the «Ocultar / Mostrar talleres finalizados» button ('all', the
@@ -131,13 +143,36 @@ function WorkshopsList() {
 
   // Anyone sees the list; opening a workshop needs a signed-in account
   // (booking it, a subscription — see WorkshopDetail).
-  const { guard, status: accessStatus } = useWorkshopAccess();
+  const { guard, status: accessStatus, bookingStatus } = useWorkshopAccess();
   const locked = accessStatus !== 'allowed';
   const openWorkshop = (w) => {
     if (!guard()) return;
     setSelectedWorkshop(w);
     navigateToWorkshopDetail();
   };
+
+  // The spotlight: «Reservar plaza» books right there (signed out: sign in
+  // first; a workshop for socios/as: the membership window), as on the
+  // workshop page; the cards then refresh in place.
+  const [bookingId, setBookingId] = useState(null);
+  const bookFromSpotlight = async (w) => {
+    if (accessStatus !== 'allowed') { guard('login'); return; }
+    if (!isFreeWorkshop(w) && bookingStatus === 'subscribe') { guard('subscribe'); return; }
+    setBookingId(w.id_workshop);
+    const res = await reserveWorkshop(w.id_workshop);
+    setBookingId(null);
+    if (res.success) fetchWorkshops({ quiet: true });
+    else if (res.code) guard(res.code === 'login_required' ? 'login' : 'subscribe');
+  };
+  // «Enviar mi propuesta»: the convocatoria's page, at its «Participar» box.
+  const participate = (w) => {
+    if (!guard()) return;
+    setDetailFocus('participate');
+    setSelectedWorkshop(w);
+    navigateToWorkshopDetail();
+  };
+  const spotItems = useMemo(() => spotlightItems(workshops), [workshops]);
+  const compact = useMediaQuery('(max-width: 700px)');
 
   // Filters first; the tabs then split by audience (their counts follow the
   // filters).
@@ -150,6 +185,15 @@ function WorkshopsList() {
   // how many there are.
   const pastCount = applyWorkshopFilters(workshops, { ...filters, when: 'all' })
     .filter(w => audienceOf(w) === audience && isPastWorkshop(w)).length;
+  // The calendar shows this tab's workshops that match the other filters.
+  const tabWorkshops = useMemo(() => workshops.filter(w => audienceOf(w) === audience), [workshops, audience]);
+  const calendarItems = useMemo(
+    () => applyWorkshopFilters(tabWorkshops, { ...filters, days: [], month: '' }),
+    [tabWorkshops, filters]
+  );
+  const calendar = (
+    <WorkshopCalendar key={audience} items={calendarItems} filters={filters} onChange={setFilters} contests={contestsTab} />
+  );
 
   const renderCard = (w) => {
     const cover = resolveImg(w.cover_image_workshop);
@@ -367,7 +411,29 @@ function WorkshopsList() {
             </div>
             )}
 
-            <WorkshopFilters workshops={workshops.filter(w => audienceOf(w) === audience)} filters={filters} onChange={setFilters} contests={contestsTab} />
+            {/* The spotlight and, wider than a phone, the calendar beside it. */}
+            {(spotItems.length > 0 || !compact) && (
+              <div className={`workshops-showcase ${spotItems.length ? '' : 'workshops-showcase--calendar-only'}`}>
+                <WorkshopSpotlight
+                  items={spotItems}
+                  onBook={bookFromSpotlight}
+                  onAskSpot={setSpotFor}
+                  onOpen={openWorkshop}
+                  onParticipate={participate}
+                  busyId={bookingId}
+                  hold={!!spotFor}
+                />
+                {!compact && calendar}
+              </div>
+            )}
+
+            <WorkshopFilters
+              workshops={tabWorkshops}
+              filters={filters}
+              onChange={setFilters}
+              contests={contestsTab}
+              calendar={compact ? calendar : null}
+            />
 
             {loading && <div className="workshops-loading"><div className="workshops-spinner" /></div>}
 

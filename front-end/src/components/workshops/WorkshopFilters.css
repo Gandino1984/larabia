@@ -45,3 +45,29 @@
     max-width: none;
   }
 }
+
+/* «Filtros» + «Calendario» (small screens only: wider, the calendar sits
+   beside the spotlight and the bar is always open). */
+.workshop-filters__toggles {
+  display: contents;
+}
+.workshop-filters__calendar-toggle.is-on {
+  background-color: var(--af-hover-bg);
+  color: var(--af-hover-ink);
+}
+.workshop-filters__calendar {
+  width: 100%;
+  max-width: 420px;
+  margin: 1rem auto 0;
+}
+@media (max-width: 700px) {
+  .workshop-filters__toggles {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+  }
+  .workshop-filters__toggles .article-filters__toggle {
+    margin: 0;
+  }
+}

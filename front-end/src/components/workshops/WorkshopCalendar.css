@@ -1,0 +1,248 @@
+/* The workshops page's calendar (WorkshopCalendar.jsx), part of its filters:
+   light, like the filter dropdowns (grey buttons, black when on). Mobile
+   first: full width inside the folded filters; from 701px beside the
+   spotlight (Workshops.css, .workshops-showcase). */
+.ws-cal {
+  --cal-open: #1e9e4a;
+  --cal-full: #e07b00;
+  --cal-past: #a3a3a3;
+  --cal-band: #dfe8ff;
+  --cal-deadline: #e07b00;
+  --cal-jury: #c99a16;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.9rem 0.75rem 1rem;
+  border: 1px solid #e2e2e2;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #1a1a1a;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+}
+
+.ws-cal__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ws-cal__title {
+  flex: 1;
+  margin: 0;
+  color: #1a1a1a;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+.ws-cal__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 8px;
+  background: #e4e4e4;
+  color: #1a1a1a;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.ws-cal__nav:hover,
+.ws-cal__nav:focus-visible {
+  background: #000000;
+  color: #ffffff;
+}
+
+/* Room for two lines, whatever it says, so the calendar keeps its height. */
+.ws-cal__status {
+  margin: 0;
+  min-height: 2.8em;
+  color: #555555;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.ws-cal__status.is-on {
+  color: #1a1a1a;
+  font-weight: 700;
+}
+
+.ws-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 2px;
+}
+.ws-cal__wd {
+  padding: 0.1rem 0 0.35rem;
+  color: #6b6b6b;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ws-cal__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+}
+/* A convocatoria's sign-up days: one band through them (rounded where it
+   starts and ends, and at the ends of each week). */
+.ws-cal__cell.has-band::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  background: var(--cal-band);
+}
+.ws-cal__cell.band-start::before {
+  left: 3px;
+  border-top-left-radius: 18px;
+  border-bottom-left-radius: 18px;
+}
+.ws-cal__cell.band-end::before {
+  right: 3px;
+  border-top-right-radius: 18px;
+  border-bottom-right-radius: 18px;
+}
+
+.ws-cal__day {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  /* 40px, or the column's width on the narrowest phones. */
+  width: min(40px, 100%);
+  aspect-ratio: 1;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #a8a8a8;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.ws-cal__cell.is-out .ws-cal__day {
+  color: #d6d6d6;
+}
+/* Days with something on: dark, bold, clickable. */
+button.ws-cal__day {
+  color: #111111;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+button.ws-cal__day:hover {
+  background: #e9e9e9;
+}
+button.ws-cal__day:active {
+  transform: scale(0.94);
+}
+button.ws-cal__day:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 1px;
+}
+.ws-cal__day.is-today {
+  box-shadow: inset 0 0 0 2px #1a1a1a;
+}
+.ws-cal__day.is-selected,
+button.ws-cal__day.is-selected:hover {
+  background: #000000;
+  color: #ffffff;
+}
+
+.ws-cal__dots {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+}
+.ws-cal__dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--cal-open);
+}
+.ws-cal__dot--full { background: var(--cal-full); }
+.ws-cal__dot--past { background: var(--cal-past); }
+.ws-cal__dot--deadline { background: var(--cal-deadline); }
+.ws-cal__dot--jury { background: var(--cal-jury); }
+/* On a picked (black) day the dots keep a light ring so they still show. */
+.ws-cal__day.is-selected .ws-cal__dot {
+  box-shadow: 0 0 0 1px #ffffff;
+}
+
+.ws-cal__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.9rem;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: #444444;
+  font-size: 0.75rem;
+}
+.ws-cal__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.ws-cal__legend .ws-cal__dot {
+  width: 8px;
+  height: 8px;
+}
+.ws-cal__swatch {
+  display: inline-block;
+  width: 18px;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--cal-band);
+  box-shadow: inset 0 0 0 1px #c3d3f7;
+}
+
+.ws-cal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.ws-cal__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 36px;
+  padding: 0.4rem 0.8rem;
+  border: none;
+  border-radius: 6px;
+  background: #e4e4e4;
+  color: #1a1a1a;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.ws-cal__btn:hover:not(:disabled),
+.ws-cal__btn:focus-visible,
+.ws-cal__btn.is-on {
+  background: #000000;
+  color: #ffffff;
+}
+.ws-cal__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.ws-cal__day:active { transform: none; }
+}

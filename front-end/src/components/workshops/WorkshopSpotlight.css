@@ -1,0 +1,527 @@
+/* The workshops page's spotlight (WorkshopSpotlight.jsx): the next workshop
+   and the next convocatoria, taking turns. A dark card tinted by each
+   poster. Mobile first, by the card's own width (container query): narrow,
+   the poster small beside the title; from 560px, the poster is a column on
+   the left. Labels keep their case; only the real buttons are in capitals. */
+.ws-spot {
+  container: ws-spot / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #101010;
+  color: #f0f0f0;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+}
+
+.ws-spot__stage {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---- One card. All of them share the stage's cell: the stage is as tall as
+   the tallest, so nothing below moves when they take turns. ---- */
+.ws-spot__slide {
+  --accent: #3fd174;
+  --accent-ink: #07130b;
+  grid-area: 1 / 1;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  /* The shorter card centred in the stage (as tall as the tallest). */
+  align-content: center;
+  column-gap: 0.85rem;
+  row-gap: 0.55rem;
+  min-width: 0;
+  padding: 1rem 1rem 1.1rem;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(36px);
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.8s cubic-bezier(0.22, 0.61, 0.36, 1),
+    visibility 0s linear 0.8s;
+}
+.ws-spot__slide--call {
+  --accent: #f3c24f;
+  --accent-ink: #1b1403;
+}
+/* The card going out leaves to the left; the next one comes from the right. */
+.ws-spot__slide.is-leaving {
+  transform: translateX(-36px);
+}
+.ws-spot__slide.is-active {
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) 0.12s,
+    transform 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) 0.12s,
+    visibility 0s;
+}
+/* Each poster tints its card: a blurred, dark copy behind everything. */
+.ws-spot__slide::before {
+  content: '';
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  background: var(--cover, none) center / cover no-repeat;
+  filter: blur(30px) brightness(0.32) saturate(1.3);
+}
+.ws-spot__slide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(160deg, rgba(16, 16, 16, 0.35) 0%, rgba(16, 16, 16, 0.85) 70%);
+}
+
+/* The poster: whole, over a blurred copy filling its frame. */
+.ws-spot__media {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  position: relative;
+  overflow: hidden;
+  width: 92px;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  background: #222222;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+.ws-spot__media::before {
+  content: '';
+  position: absolute;
+  inset: -20px;
+  background: var(--cover, none) center / cover no-repeat;
+  filter: blur(16px) brightness(0.55);
+}
+.ws-spot__media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1);
+  transition: transform 0s linear 0.9s;
+}
+/* A slow zoom while the card is on screen. */
+.ws-spot__slide.is-active .ws-spot__media img {
+  transform: scale(1.06);
+  transition: transform 11s linear;
+}
+.ws-spot__media-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  opacity: 0.8;
+}
+
+/* Narrow: the body's pieces sit in the card's grid (kicker and title beside
+   the poster, the rest under both). */
+.ws-spot__body {
+  display: contents;
+}
+.ws-spot__top {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+}
+.ws-spot__title {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+}
+.ws-spot__body > :not(.ws-spot__top):not(.ws-spot__title) {
+  grid-column: 1 / -1;
+}
+
+/* The pieces come in one after another. */
+.ws-spot__body > * {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.ws-spot__slide.is-active .ws-spot__body > * {
+  opacity: 1;
+  transform: none;
+}
+.ws-spot__slide.is-active .ws-spot__body > :nth-child(1) { transition-delay: 0.2s; }
+.ws-spot__slide.is-active .ws-spot__body > :nth-child(2) { transition-delay: 0.28s; }
+.ws-spot__slide.is-active .ws-spot__body > :nth-child(3) { transition-delay: 0.36s; }
+.ws-spot__slide.is-active .ws-spot__body > :nth-child(4) { transition-delay: 0.44s; }
+.ws-spot__slide.is-active .ws-spot__body > :nth-child(5) { transition-delay: 0.52s; }
+.ws-spot__slide.is-active .ws-spot__body > :nth-child(6) { transition-delay: 0.6s; }
+.ws-spot__slide.is-active .ws-spot__body > :nth-child(n + 7) { transition-delay: 0.68s; }
+
+.ws-spot__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+.ws-spot__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.ws-spot__when {
+  color: var(--accent);
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ws-spot__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  color: #ffffff;
+  font-family: 'Alfa Slab One', serif;
+  font-size: 1.2rem;
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* The description only where there's room (wide cards). */
+.ws-spot__desc {
+  display: none;
+  margin: 0;
+  color: #c9c9c9;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.ws-spot__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-spot__facts li,
+.ws-spot .workshop-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+  color: #e4e4e4;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.ws-spot__facts svg,
+.ws-spot .workshop-meta svg {
+  flex-shrink: 0;
+  margin-top: 0.1em;
+  color: var(--accent);
+}
+
+.ws-spot__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.9rem;
+  color: #f0f0f0;
+}
+.ws-spot__tags .author-chip {
+  font-size: 0.85rem;
+}
+.ws-spot__tags .author-chip__avatar {
+  width: 28px;
+  height: 28px;
+}
+.ws-spot__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #d6d6d6;
+  font-size: 0.82rem;
+}
+
+/* Places: what's left, and a bar of the places taken. */
+.ws-spot__spots {
+  --meter: #3fd174;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.ws-spot__spots--few { --meter: #f5b301; }
+.ws-spot__spots--full { --meter: #f08c00; }
+.ws-spot__spots-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.ws-spot__spots-text svg {
+  color: var(--meter);
+}
+.ws-spot__few {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(245, 179, 1, 0.18);
+  color: #ffd15c;
+  font-size: 0.75rem;
+}
+.ws-spot__meter {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.ws-spot__meter > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--meter);
+  transition: width 1s cubic-bezier(0.22, 0.61, 0.36, 1) 0.5s;
+}
+.ws-spot__slide.is-active .ws-spot__meter > span {
+  width: var(--taken);
+}
+
+.ws-spot__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+.ws-spot__cta,
+.ws-spot__ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border-radius: 8px;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, filter 0.2s ease;
+}
+.ws-spot__cta {
+  border: none;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.ws-spot__cta:hover:not(:disabled),
+.ws-spot__cta:focus-visible {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+.ws-spot__cta:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+/* Full: ask for an extra place, in the orange of full cards. */
+.ws-spot__cta--full {
+  background: #f08c00;
+  color: #111111;
+}
+.ws-spot__ghost {
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: transparent;
+  color: #ffffff;
+}
+.ws-spot__ghost:hover,
+.ws-spot__ghost:focus-visible {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #111111;
+}
+.ws-spot__cta:focus-visible,
+.ws-spot__ghost:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+/* A state, not a button: keeps its case. */
+.ws-spot__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  background: rgba(253, 246, 220, 0.14);
+  color: #ffe08a;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: none;
+}
+.ws-spot__chip--ok {
+  background: rgba(63, 209, 116, 0.16);
+  color: #7ef0a6;
+}
+
+/* ---- Underneath: one tab per card (its 10 s on a bar) + pause ---- */
+.ws-spot__nav {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 1rem 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.35);
+}
+.ws-spot__tab {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0.3rem 0;
+  border: none;
+  background: none;
+  color: #8f8f8f;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.ws-spot__tab:hover,
+.ws-spot__tab.is-active {
+  color: #ffffff;
+}
+.ws-spot__tab:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.ws-spot__tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-spot__bar {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.ws-spot__fill {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.ws-spot.is-paused .ws-spot__tab.is-active .ws-spot__fill {
+  opacity: 0.5;
+}
+.ws-spot__pause {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.ws-spot__pause:hover,
+.ws-spot__pause:focus-visible,
+.ws-spot__pause[aria-pressed='true'] {
+  background: #ffffff;
+  color: #111111;
+}
+
+/* ---- Wide card: the poster is a column on the left ---- */
+@container ws-spot (min-width: 560px) {
+  /* One row, as tall as the card: the poster fills it top to bottom. */
+  .ws-spot__slide {
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+    column-gap: 0;
+    padding: 0;
+  }
+  .ws-spot__media {
+    grid-row: 1;
+    width: auto;
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  /* Centred in the card's height (the calendar beside it may be taller). */
+  .ws-spot__body {
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding: 1.35rem 1.5rem 1.3rem;
+  }
+  .ws-spot__top,
+  .ws-spot__title,
+  .ws-spot__body > :not(.ws-spot__top):not(.ws-spot__title) {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .ws-spot__title {
+    font-size: 1.55rem;
+  }
+  .ws-spot__desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .ws-spot__actions {
+    padding-top: 0.35rem;
+  }
+  .ws-spot__nav {
+    padding: 0.35rem 1.5rem 0.55rem;
+  }
+}
+
+/* Less motion: a plain cross-fade, no slide, no zoom. */
+@media (prefers-reduced-motion: reduce) {
+  .ws-spot__slide,
+  .ws-spot__slide.is-leaving,
+  .ws-spot__body > * {
+    transform: none;
+  }
+  .ws-spot__slide.is-active .ws-spot__media img {
+    transform: none;
+  }
+}
