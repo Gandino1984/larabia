@@ -2299,5 +2299,6 @@
   "workshops.spotlight.labelWorkshop": "Next workshop",
   "workshops.spotlight.labelKids": "Next kids’ workshop",
   "workshops.spotlight.labelCall": "Next open call",
-  "workshops.intro.more": "More info"
+  "workshops.intro.more": "More info",
+  "workshops.spotlight.labelCallOpen": "Open call"
 }

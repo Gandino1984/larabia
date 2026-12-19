@@ -416,29 +416,66 @@
   }
 }
 
-/* ---- What the card is: «Próximo taller» / «Próxima convocatoria» (page
-   text, on the image of wide cards; in the top row of narrow ones). ---- */
-.ws-spot__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.3rem 0.7rem;
-  border-left: var(--border-w) solid var(--accent);
-  border-radius: 6px;
-  background: rgba(10, 10, 10, 0.72);
-  color: #ffffff;
-  font-family: 'Source Code Pro', monospace;
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
+/* ---- What the card is, outside it on its left, written upwards («Próximo
+   taller», «Convocatoria abierta»): it fades in half a second after the
+   card (WorkshopSpotlight re-keys it at every turn). ---- */
+.ws-spot-wrap {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.45rem;
 }
-.ws-spot__label--media {
+.ws-spot__side {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 1.5rem;
+  overflow: hidden;
+}
+.ws-spot__side-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  color: #111111;
+  font-family: 'Alfa Slab One', serif;
+  font-size: 1.05rem;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  animation: ws-side-in 0.7s ease 0.5s forwards;
+}
+@keyframes ws-side-in {
+  to { opacity: 1; }
+}
+@media (min-width: 768px) {
+  .ws-spot-wrap { gap: 0.75rem; }
+  .ws-spot__side { width: 2rem; }
+  .ws-spot__side-text { font-size: 1.45rem; }
+}
+
+/* ---- A workshop's «Gratuito» / «Para socios/as»: on its image's top left
+   (wide cards), in the top row (narrow ones). ---- */
+.ws-spot__media-badge {
   display: none;
 }
-.ws-spot__label--top {
-  padding: 0.2rem 0.55rem;
-  font-size: 0.75rem;
+.ws-spot__access--top {
+  display: inline-flex;
+}
+.ws-spot__access--top .workshop-access,
+.ws-spot__media-badge .workshop-access {
+  align-self: center;
+}
+/* Nothing to show there (no price for this reader): no empty row. */
+.ws-spot__tags:empty {
+  display: none;
+}
+
+/* Room above the dates (the workshop's day, the sign-up days) and above the
+   line of people signed up (user, 2026-12-19). */
+.ws-spot__facts {
+  margin-top: 0.55rem;
+}
+.ws-spot__tags--count {
+  margin-top: 0.45rem;
 }
 
 /* ---- «Ver taller», «Enviar mi propuesta»: the site's grey buttons, with
@@ -535,14 +572,14 @@
 }
 
 @container ws-spot (min-width: 560px) {
-  .ws-spot__label--media {
+  .ws-spot__media-badge {
     position: absolute;
     z-index: 2;
     top: 1rem;
     left: 1rem;
     display: inline-flex;
   }
-  .ws-spot__label--top {
+  .ws-spot__access--top {
     display: none;
   }
   .ws-spot__slide {

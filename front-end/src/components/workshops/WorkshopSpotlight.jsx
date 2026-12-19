@@ -2,9 +2,10 @@
 //
 // The workshops page's spotlight: the next workshop on the calendar and the
 // next convocatoria (utils/workshopSpotlight.js), each on its own card, taking
-// turns every 13 seconds with a cross-fade. Each card says on its image what
-// it is («Próximo taller», «Próxima convocatoria» — text of the page, not of
-// the poster). The workshop card says whether places are left and books one
+// turns every 13 seconds with a cross-fade. What each card is («Próximo
+// taller», «Convocatoria abierta») is written upwards on its left, fading in
+// half a second after the card. The workshop card shows «Gratuito» / «Para
+// socios/as» on its image, says whether places are left and books one
 // («Reservar plaza»; full: «Solicitar plaza» when the reader may ask for an
 // extra one). The convocatoria card gives its days and takes the reader to
 // where the works are sent — its page, at «Participar». The time left of a
@@ -23,7 +24,6 @@ import { daysUntil } from '../../utils/workshopSpotlight';
 import { workshopDay, dayKey } from '../../utils/workshopCalendar';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sectionLabel } from '../../utils/sections';
-import AuthorChip from '../common/AuthorChip';
 import RollText from '../common/RollText';
 import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
 import { workshopPrice, formatPrice } from '../../utils/price';
@@ -38,25 +38,30 @@ const resolveImg = (img) => {
   return `${apiUrl}/${img.startsWith('/') ? img.slice(1) : img}`;
 };
 
-/** What the card is: «Próximo taller (infantil)» / «Próxima convocatoria». */
-function useSlideLabel(item) {
-  const { t } = useTranslation();
-  if (isContest(item)) return t('workshops.spotlight.labelCall', 'Próxima convocatoria');
+/** What the card is: «Próximo taller (infantil)», «Convocatoria abierta» (its
+ *  sign-ups are open) or «Próxima convocatoria» (they open soon). */
+const slideLabel = (item, t) => {
+  if (isContest(item)) {
+    return contestPhase(item) === 'open'
+      ? t('workshops.spotlight.labelCallOpen', 'Convocatoria abierta')
+      : t('workshops.spotlight.labelCall', 'Próxima convocatoria');
+  }
   return item.audience_workshop === 'infantil'
     ? t('workshops.spotlight.labelKids', 'Próximo taller infantil')
     : t('workshops.spotlight.labelWorkshop', 'Próximo taller');
-}
+};
 
 /** The cover: the poster whole, over a blurred copy filling the frame (the
- *  slide's --cover, which also tints the whole card); on wide cards, what the
- *  card is, on its top left. */
+ *  slide's --cover, which also tints the whole card); on wide cards, a
+ *  workshop's «Gratuito» / «Para socios/as» on its top left. */
 function SlideMedia({ item, cover }) {
   const [broken, setBroken] = useState(false);
-  const label = useSlideLabel(item);
   const Icon = isContest(item) ? Megaphone : Users;
   return (
     <div className="ws-spot__media">
-      <span className="ws-spot__label ws-spot__label--media">{label}</span>
+      {!isContest(item) && (
+        <span className="ws-spot__media-badge"><WorkshopAccessTag workshop={item} /></span>
+      )}
       {cover && !broken
         ? <img src={cover} alt="" onError={() => setBroken(true)} />
         : <span className="ws-spot__media-empty" aria-hidden="true"><Icon size={44} /></span>}
@@ -120,13 +125,11 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
   const pays = !!w.can_pay && price > 0;
   const openedForMe = w.my_spot_request?.status === 'accepted' && w.my_spot_request.awaiting_payment && !w.reserved_by_me;
 
-  const label = useSlideLabel(w);
-
   return (
     <>
-      {/* What it is (narrow cards; wide ones say it on the image) and how soon. */}
+      {/* Who books (narrow cards; wide ones show it on the image) and how soon. */}
       <div className="ws-spot__top">
-        <span className="ws-spot__label ws-spot__label--top" aria-hidden="true">{label}</span>
+        <span className="ws-spot__access--top"><WorkshopAccessTag workshop={w} /></span>
         {when && <span className="ws-spot__when">{when}</span>}
       </div>
       <h3 className="ws-spot__title">{w.title_workshop}</h3>
@@ -135,12 +138,10 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
         {date && <li><Calendar size={16} aria-hidden="true" /><span>{date}</span></li>}
         <li><MapPin size={16} aria-hidden="true" /><span>{w.location_workshop || t('workshops.map.defaultPlace', 'Matiko, Uribarri')}</span></li>
       </ul>
+      {/* Its price for non-members (when they can pay it). Who teaches it is
+          on the workshop's own card. */}
       <div className="ws-spot__tags">
-        <WorkshopAccessTag workshop={w} />
         <WorkshopPriceTag workshop={w} />
-        {w.authors?.slice(0, 2).map((a) => (
-          <AuthorChip key={a.id_user || a.name_user} author={a.id_user ? a : null} name={a.name_user} tone="dark" />
-        ))}
       </div>
       <Spots workshop={w} />
       <div className="ws-spot__actions">
@@ -185,14 +186,14 @@ function CallSlide({ call: w, onParticipate }) {
     : (left === 1 ? t('workshops.spotlight.opensTomorrow', 'Se abre mañana')
       : left > 1 ? t('workshops.spotlight.opensIn', { count: left, defaultValue: 'Se abre dentro de {{count}} días' }) : null);
   const prize = w.with_prizes_workshop ? awardList(w).find((a) => a.prize) : null;
-  const label = useSlideLabel(w);
 
   return (
     <>
-      <div className="ws-spot__top">
-        <span className="ws-spot__label ws-spot__label--top" aria-hidden="true">{label}</span>
-        {when && <span className="ws-spot__when">{when}</span>}
-      </div>
+      {when && (
+        <div className="ws-spot__top">
+          <span className="ws-spot__when">{when}</span>
+        </div>
+      )}
       <h3 className="ws-spot__title">{w.title_workshop}</h3>
       {w.description_workshop && <p className="ws-spot__desc">{w.description_workshop}</p>}
       <div className="ws-spot__facts ws-spot__facts--call">
@@ -210,7 +211,7 @@ function CallSlide({ call: w, onParticipate }) {
           </p>
         )}
       </div>
-      <div className="ws-spot__tags">
+      <div className="ws-spot__tags ws-spot__tags--count">
         <span className="ws-spot__count"><Users size={14} aria-hidden="true" /> {t('contests.signedUp', { count: w.reservation_count || 0 })}</span>
       </div>
       <div className="ws-spot__actions">
@@ -294,15 +295,21 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
 
   if (count === 0) return null;
 
-  const labelOf = (item) => (isContest(item)
-    ? t('workshops.spotlight.labelCall', 'Próxima convocatoria')
-    : t('workshops.spotlight.labelWorkshop', 'Próximo taller'));
+  const labelOf = (item) => slideLabel(item, t);
   const kind = isContest(items[active]) ? 'call' : 'workshop';
   // The outline sits on the card's edge (rounded like it), 1px wide — the
   // site's border width (--border-w).
   const inset = 0.5;
 
   return (
+    <div className="ws-spot-wrap">
+    {/* What the card is, written upwards on its left: it fades in half a
+        second after the card (re-keyed, so it does again at every turn). */}
+    <div className="ws-spot__side" aria-hidden="true">
+      <span key={`${active}-${labelOf(items[active])}`} className={`ws-spot__side-text ws-spot__side-text--${kind}`}>
+        {labelOf(items[active])}
+      </span>
+    </div>
     <section
       ref={box}
       className={`ws-spot ws-spot--${kind} ${paused ? 'is-paused' : ''}`}
@@ -374,6 +381,7 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
         </>
       )}
     </section>
+    </div>
   );
 }
 

@@ -2299,5 +2299,6 @@
   "workshops.spotlight.labelWorkshop": "Próximo taller",
   "workshops.spotlight.labelKids": "Próximo taller infantil",
   "workshops.spotlight.labelCall": "Próxima convocatoria",
-  "workshops.intro.more": "Más info"
+  "workshops.intro.more": "Más info",
+  "workshops.spotlight.labelCallOpen": "Convocatoria abierta"
 }
