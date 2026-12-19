@@ -48,7 +48,11 @@ export const gallery_exhibition_model = sequelize.define("gallery_exhibition", {
     // featured_order shares its numbering with magazine_articles.featured_order:
     // one list, stories and exhibitions mixed. Shown only while it's public.
     featured_exhibition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
-    featured_order: { type: DataTypes.INTEGER, allowNull: true }
+    featured_order: { type: DataTypes.INTEGER, allowNull: true },
+    // 045: when it first became public (published, and at least one
+    // illustration approved) — its «publication date», shown in the home
+    // hero like a story's. Set once; hiding it and showing it again keeps it.
+    published_at_exhibition: { type: DataTypes.DATE, allowNull: true }
 }, { tableName: "gallery_exhibitions", ...timestamps });
 
 const truthy = (v) => v === true || v === 1;
@@ -176,6 +180,11 @@ export async function syncGalleryTables() {
         await qi.addColumn('gallery_exhibitions', 'offered_at', { type: DataTypes.DATE, allowNull: true });
         console.log('>>> Added gallery_exhibitions.offered_at');
     }
+    // 045: its publication date (below: filled for the public ones without it).
+    if (!exhibitionCols.published_at_exhibition) {
+        await qi.addColumn('gallery_exhibitions', 'published_at_exhibition', { type: DataTypes.DATE, allowNull: true });
+        console.log('>>> Added gallery_exhibitions.published_at_exhibition');
+    }
     // 043: exhibitions in the home hero, ordered with the featured stories.
     if (!exhibitionCols.featured_exhibition) {
         await qi.addColumn('gallery_exhibitions', 'featured_exhibition', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false });
@@ -221,5 +230,45 @@ export async function syncGalleryTables() {
             await qi.addColumn(table, 'artist_seen', artistSeen());
             console.log(`>>> Added ${table}.artist_seen`);
         }
+    }
+    // 045: the public exhibitions that have no publication date yet (all of
+    // them, the first time) get one: no day was saved, so the day their first
+    // illustration was approved — or, without it, the day it was created.
+    const [result, meta] = await sequelize.query(PUBLISHED_BACKFILL);
+    const count = result?.affectedRows ?? meta?.affectedRows ?? 0;
+    if (count) console.log(`>>> Gallery: publication date set on ${count} exhibition(s)`);
+}
+
+// Public (published, its artist's or prepared by the magazine, at least one
+// approved illustration) and still without a publication date.
+const PUBLISHED_BACKFILL = `
+    UPDATE gallery_exhibitions e
+    JOIN user u ON u.id_user = e.user_id
+    SET e.published_at_exhibition = COALESCE(
+        (SELECT MIN(w.reviewed_at) FROM gallery_works w WHERE w.exhibition_id = e.id_exhibition AND w.status_work = 'approved'),
+        e.created_at)
+    WHERE e.published_at_exhibition IS NULL
+      AND e.published_exhibition = 1
+      AND (u.is_artist = 1 OR e.prepared_by IS NOT NULL)
+      AND EXISTS (SELECT 1 FROM gallery_works w2 WHERE w2.exhibition_id = e.id_exhibition AND w2.status_work = 'approved')`;
+
+/**
+ * An exhibition that may just have become public (an illustration approved,
+ * the gallery published, its artist accepting it): today is its publication
+ * date — if it is public now and has none yet. Never fails the request.
+ */
+export async function stampPublished(exhibitionId) {
+    try {
+        if (!exhibitionId) return;
+        const ex = await gallery_exhibition_model.findByPk(exhibitionId, {
+            include: [{ model: user_model, as: 'artist', attributes: ['id_user', 'is_artist'] }]
+        });
+        if (!ex || ex.published_at_exhibition || !isPublicExhibition(ex)) return;
+        const approved = await gallery_work_model.count({ where: { exhibition_id: ex.id_exhibition, status_work: 'approved' } });
+        if (!approved) return;
+        // silent: its updated_at (the hero's order among equals) stays.
+        await ex.update({ published_at_exhibition: new Date() }, { silent: true });
+    } catch (err) {
+        console.warn('[gallery] publication date:', err.message);
     }
 }

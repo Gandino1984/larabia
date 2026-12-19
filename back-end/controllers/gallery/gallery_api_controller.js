@@ -30,7 +30,7 @@ import { Op } from "sequelize";
 import user_model from "../../models/user_model.js";
 import {
     gallery_exhibition_model, gallery_piece_model, gallery_work_model,
-    PIECES_MAX, PIECE_WORKS_MAX, WORK_DESCRIPTION_MAX, isPublicExhibition
+    PIECES_MAX, PIECE_WORKS_MAX, WORK_DESCRIPTION_MAX, isPublicExhibition, stampPublished
 } from "../../models/gallery_models.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin } from "../../utils/authHelper.js";
 import { sanitizeUserData } from "../user/google_oauth_controller.js";
@@ -253,6 +253,8 @@ export async function exhibitionCards({ where = {}, publicOnly = true } = {}) {
                 public: isPublic,
                 featured: !!ex.featured_exhibition,
                 featured_order: ex.featured_order ?? null,
+                // When it became public (the hero shows it, like a story's date).
+                published_at: ex.published_at_exhibition || null,
                 updated_at: ex.updated_at
             };
         });
@@ -556,6 +558,8 @@ async function addWork(req, res) {
             position_work: Number.isFinite(last) ? last + 1 : 0,
             ...reviewOnSave(req)
         });
+        // Hung by a super admin: approved — the exhibition may be public now.
+        if (req.galleryAdmin) await stampPublished(piece.exhibition_id);
         await reply(req, res, req.galleryAdmin ? 'Ilustración subida' : 'Ilustración subida: se verá cuando la revise el equipo');
     } catch (err) {
         console.error('gallery - addWork:', err);
@@ -611,6 +615,7 @@ async function updateWork(req, res) {
         const reviewed = Object.keys(changes).length > 0;
         if (reviewed || move) {
             await work.update({ ...changes, ...(move || {}), ...(reviewed ? reviewOnSave(req) : {}) });
+            if (reviewed && req.galleryAdmin) await stampPublished(work.exhibition_id);
             if (oldFile) removeWorkImage(oldFile);
         }
         await reply(req, res, reviewed && !req.galleryAdmin
@@ -707,6 +712,7 @@ async function review(req, res) {
             reviewed_at: new Date(),
             review_seen: false
         });
+        if (decision === 'approve') await stampPublished(work.exhibition_id);
         res.json({
             error: null,
             data: workOf(work, { withReview: true }),
@@ -1024,6 +1030,7 @@ async function publishPrepared(req, res) {
     try {
         const published = req.body?.published === true;
         await req.galleryExhibition.update({ published_exhibition: published });
+        if (published) await stampPublished(req.galleryExhibition.id_exhibition);
         await reply(req, res, published ? 'Galería publicada: la ve todo el mundo' : 'Galería oculta: solo la veis las super admins');
     } catch (err) {
         console.error('gallery - publishPrepared:', err);
@@ -1040,6 +1047,7 @@ async function publish(req, res) {
         if (!ex) return res.status(404).json({ error: 'Esta exposición no existe' });
         const published = req.body?.published === true;
         await ex.update({ published_exhibition: published });
+        if (published) await stampPublished(ex.id_exhibition);
         const user = await user_model.findByPk(ex.user_id);
         res.json({
             error: null,
@@ -1142,6 +1150,7 @@ async function respond(req, res) {
             // magazine's until it's sent.
             if (offered) await ex.update({ prepared_by: null });
             else if (!ex) await exhibitionOfArtist(user.id_user, { create: true });
+            if (ex) await stampPublished(ex.id_exhibition);
             return res.json({
                 error: null,
                 data: sanitizeUserData(user),

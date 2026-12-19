@@ -335,10 +335,11 @@ function HomePage({ ready = true }) {
     navigateToArticle();
   };
 
+  // API dates are UTC without a zone («2026-12-18 23:15:25»): localDate reads
+  // them as such (new Date() took them as local time — a day off near midnight).
   const formatDate = (dateString) => {
     if (!dateString) return '';
-    const date = new Date(dateString);
-    return localDate(date, {
+    return localDate(dateString, {
       year: 'numeric',
       month: 'long',
       day: 'numeric'
@@ -429,10 +430,20 @@ function HomePage({ ready = true }) {
                     <p className="hero-subtitle">{articleSubtitle(currentArticle, lang)}</p>
                   )}
                 </div>
+                {/* An exhibition: when it was published (like a story's date)
+                    and how many obras it has. */}
                 {isExhibition && (
                   <span className="hero-date">
-                    <ImageIcon size={18} />
-                    {t('gallery.worksCount', { count: currentArticle.pieces_count })}
+                    {currentArticle.published_at && (
+                      <>
+                        <Calendar size={18} />
+                        {formatDate(currentArticle.published_at)}
+                      </>
+                    )}
+                    <span className="hero-format hero-format--count">
+                      <ImageIcon size={19} />
+                      {t('gallery.worksCount', { count: currentArticle.pieces_count })}
+                    </span>
                   </span>
                 )}
                 {!isExhibition && currentArticle.date_published && (
