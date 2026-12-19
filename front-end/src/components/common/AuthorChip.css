@@ -21,7 +21,7 @@
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
-  border: 2.5px solid transparent;
+  border: var(--border-w) solid transparent;
   transition: transform 0.25s ease;
 }
 .author-chip--clickable:hover .author-chip__avatar {

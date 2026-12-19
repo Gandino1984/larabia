@@ -15,7 +15,7 @@
   gap: 0.5rem;
   min-height: 44px;
   padding: 0.6rem 1rem;
-  border: 2px solid #1a1a1a;
+  border: var(--border-w) solid #1a1a1a;
   border-radius: 8px;
   background: #ffffff;
   color: #1a1a1a;

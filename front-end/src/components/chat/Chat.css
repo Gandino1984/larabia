@@ -17,7 +17,7 @@
   gap: 0.45rem;
   min-height: 44px;
   padding: 0.55rem 1rem;
-  border: 2px solid #1a1a1a;
+  border: var(--border-w) solid #1a1a1a;
   border-radius: 8px;
   background: #1a1a1a;
   color: #ffffff;
@@ -194,7 +194,7 @@
   gap: 0.4rem;
   min-height: 44px;
   padding: 0.5rem 1rem;
-  border: 2px solid #1a1a1a;
+  border: var(--border-w) solid #1a1a1a;
   border-radius: 8px;
   background: #ffffff;
   color: #1a1a1a;
@@ -217,7 +217,7 @@
   min-height: 44px;
   max-height: 140px;
   padding: 0.6rem 0.75rem;
-  border: 2px solid #d6d6d6;
+  border: var(--border-w) solid #d6d6d6;
   border-radius: 10px;
   background: #ffffff;
   color: #1a1a1a;

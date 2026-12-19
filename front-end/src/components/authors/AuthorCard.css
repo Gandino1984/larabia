@@ -3,7 +3,7 @@
 .author-card {
   position: relative;
   background: white;
-  border: 2px solid transparent;
+  border: var(--border-w) solid transparent;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
@@ -214,7 +214,7 @@
   width: 100%;
   margin-top: 0.5rem;
   padding: 0.65rem 1.25rem;
-  border: 2px solid #000000;
+  border: var(--border-w) solid #000000;
   border-radius: 8px;
   background: #ffffff;
   color: #000000;

@@ -423,7 +423,7 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.3rem 0.7rem;
-  border-left: 3px solid var(--accent);
+  border-left: var(--border-w) solid var(--accent);
   border-radius: 6px;
   background: rgba(10, 10, 10, 0.72);
   color: #ffffff;
@@ -444,7 +444,7 @@
 /* ---- «Ver taller», «Enviar mi propuesta»: the site's grey buttons, with
    the header bar's rolling text on hover. ---- */
 .ws-spot__gray {
-  border: 2px solid lightgray;
+  border: var(--border-w) solid lightgray;
   background: lightgray;
   color: #1a1a1a;
 }
@@ -464,7 +464,8 @@
 }
 
 /* ---- The time left of a card: its outline, drawn little by little
-   (stroke-dashoffset 100 → 0 over a pathLength of 100), in its colour. ---- */
+   (stroke-dashoffset 100 → 0 over a pathLength of 100), in its colour, as
+   thick as every border of the site. ---- */
 .ws-spot--workshop { --spot-accent: #3fd174; }
 .ws-spot--call { --spot-accent: #f3c24f; }
 .ws-spot__outline {
@@ -476,7 +477,7 @@
 .ws-spot__outline rect {
   fill: none;
   stroke: var(--spot-accent, #ffffff);
-  stroke-width: 3;
+  stroke-width: var(--border-w);
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   transition: stroke 0.6s ease;

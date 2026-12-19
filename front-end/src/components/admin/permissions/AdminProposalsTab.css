@@ -98,7 +98,7 @@
 }
 
 .admin-proposal.is-new {
-  border-left: 4px solid #e53935;
+  border-left: var(--border-w) solid #e53935;
 }
 
 /* A clickable row holding text: keeps its case. */

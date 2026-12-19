@@ -9,6 +9,12 @@
  * var(--token, <original-literal>) so a missing token degrades to today's color.
  */
 :root {
+  /* The one border width of the whole site: the header bar's (user,
+     2026-12-19). Every border uses it — not the loading spinners' rings, a
+     CSS arrow, or the comic / paisaje play buttons (they copy the paisaje
+     engine's own, which isn't touched). */
+  --border-w: 1px;
+
   --color-bg: #303030;          /* app / body background */
   --color-surface: #2a2a2a;     /* cards, panels */
   --color-surface-alt: #1a1a1a; /* darker surfaces */

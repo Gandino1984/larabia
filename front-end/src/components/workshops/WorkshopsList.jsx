@@ -380,6 +380,7 @@ function WorkshopsList() {
                 title={t('workshops.intro.label', 'Cómo funcionan')}
               >
                 <Info size={20} aria-hidden="true" />
+                <span className="ws-intro-toggle__text" aria-hidden="true">{t('workshops.intro.more', 'Más info')}</span>
               </button>
             </div>
             <p className="workshops-subtitle">{t('workshops.subtitle')}</p>

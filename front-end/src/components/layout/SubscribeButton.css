@@ -223,7 +223,7 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  border: 2px solid #cfcfcf;
+  border: var(--border-w) solid #cfcfcf;
   border-radius: 4px;
   background: #ffffff;
   color: #ffffff;

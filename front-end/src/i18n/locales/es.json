@@ -2298,5 +2298,6 @@
   "workshops.intro.toggle": "Cómo funcionan los talleres y las convocatorias",
   "workshops.spotlight.labelWorkshop": "Próximo taller",
   "workshops.spotlight.labelKids": "Próximo taller infantil",
-  "workshops.spotlight.labelCall": "Próxima convocatoria"
+  "workshops.spotlight.labelCall": "Próxima convocatoria",
+  "workshops.intro.more": "Más info"
 }

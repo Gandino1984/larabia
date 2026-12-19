@@ -15,7 +15,7 @@
 }
 .activity-header {
   padding-bottom: 1.25rem;
-  border-bottom: 2px solid var(--on-light, #000000);
+  border-bottom: var(--border-w) solid var(--on-light, #000000);
 }
 .activity-header h1 {
   display: flex;
@@ -62,7 +62,7 @@
   line-height: 1.5;
 }
 
-.activity-signin { border: 2px solid var(--on-light, #1a1a1a); background: #ffffff; }
+.activity-signin { border: var(--border-w) solid var(--on-light, #1a1a1a); background: #ffffff; }
 .activity-signin p { margin: 0 0 0.75rem; line-height: 1.5; }
 .activity-signin__button { display: flex; justify-content: flex-start; margin: 0.5rem 0 0.75rem; }
 .activity-note { color: #555555; font-size: 0.85rem; }
@@ -109,7 +109,7 @@
   row-gap: 0.15rem;
   align-items: center;
   padding: 0.75rem 0.85rem;
-  border: 2px solid #e2e2e2;
+  border: var(--border-w) solid #e2e2e2;
   border-radius: 10px;
   background: #ffffff;
   color: #1a1a1a;
@@ -135,7 +135,7 @@
   gap: 0.4rem;
   min-height: 40px;
   padding: 0.5rem 1rem;
-  border: 2px solid #1a1a1a;
+  border: var(--border-w) solid #1a1a1a;
   border-radius: 8px;
   background: #ffffff;
   color: #1a1a1a;
@@ -220,7 +220,7 @@
 .activity-mine__withdraw:focus-visible { background: #c62828; color: #ffffff; }
 
 /* Received (admins) */
-.activity-review { background: #ffffff; border: 2px solid #1a1a1a; }
+.activity-review { background: #ffffff; border: var(--border-w) solid #1a1a1a; }
 .activity-review__header p { margin: 0 0 0.75rem; color: #555555; font-size: 0.9rem; line-height: 1.45; }
 .activity-review__filters { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
 .activity-review__filters button {

@@ -35,7 +35,7 @@
 .legal-header {
   padding-bottom: 1rem;
   margin-bottom: 1.25rem;
-  border-bottom: 2px solid #1a1a1a;
+  border-bottom: var(--border-w) solid #1a1a1a;
 }
 .legal-header h1 {
   display: flex;

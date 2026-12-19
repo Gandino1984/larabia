@@ -4,10 +4,10 @@
   padding: 9rem 0.75rem 2rem;
 }
 .workshops-container { max-width: 1100px; margin: 0 auto; }
+/* No line under the title and its description (user, 2026-12-19). */
 .workshops-header {
   display: flex; align-items: flex-start; gap: 1rem;
-  margin-bottom: 2rem; padding-bottom: 1.25rem;
-  border-bottom: 2px solid var(--on-light, #000);
+  margin-bottom: 1.75rem;
 }
 .workshops-header-content h1 { margin: 0; color: var(--on-light, #1a1a1a); font-size: 2rem; }
 .workshops-subtitle { margin: 0.4rem 0 0; color: var(--on-light-muted, #555); }
@@ -420,7 +420,7 @@
   height: 34px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 2px solid #e2e2e2;
+  border: var(--border-w) solid #e2e2e2;
   object-fit: cover;
   display: block;
 }
@@ -590,7 +590,7 @@
   gap: 0.5rem;
   margin: 0;
   padding: 0.75rem 0.9rem;
-  border-left: 4px solid #e3c25b;
+  border-left: var(--border-w) solid #e3c25b;
   border-radius: 4px;
   background: #fdf6dc;
   color: #5c4508;
@@ -614,7 +614,7 @@
   width: 100%;
   min-width: 0;
   padding: 0.7rem 0.85rem;
-  border: 2px solid #d6d6d6;
+  border: var(--border-w) solid #d6d6d6;
   border-radius: 6px;
   background: #ffffff;
   color: #1a1a1a;
@@ -695,8 +695,8 @@
 .workshop-card--soon,
 .workshop-card--closed,
 .workshop-card--resolved {
-  border-width: 2px;
-  border-top-width: 6px;
+  border-width: var(--border-w);
+  border-top-width: var(--border-w);
 }
 .workshop-card--open {
   border-color: #2fae58;
@@ -1007,15 +1007,16 @@
 }
 
 /* ---- The folder (WorkshopsList) ----
-   Two paper-folder tabs on top of a panel. The tab picked comes to the front
-   (raised, the panel's colour, joined to it with no line between); the other
-   sits behind, lower and greyer, its foot hidden under the panel's edge. The
-   tabs are trapezoids (a tilted ::before, so the outline follows the
-   slanted sides). Everything else — filters, calendar, cards — is inside. */
+   Two folder tabs on top of a panel, drawn with greys only — no outline
+   (user, 2026-12-19: the site uses little colour for backgrounds). The tab
+   picked comes to the front (raised, the panel's grey, joined to it); the
+   other sits behind, lower and a darker grey, its foot hidden under the
+   panel. The tabs are trapezoids (a tilted ::before). Everything else —
+   filters, calendar, cards — is inside. */
 .ws-folder {
-  --folder-paper: #fcfbf7;
-  --folder-back: #dedcd6;
-  --folder-line: #1a1a1a;
+  --folder-paper: #f0f0f0;
+  --folder-back: #dadada;
+  --folder-back-hover: #cfcfcf;
   position: relative;
 }
 .ws-folder__tabs {
@@ -1030,7 +1031,7 @@
   align-items: center;
   gap: 0.55rem;
   min-height: 50px;
-  margin: 0 -0.35rem -2px 0;
+  margin: 0 -0.35rem -1px 0;
   padding: 0.8rem 1.9rem 0.75rem;
   border: none;
   background: none;
@@ -1047,8 +1048,6 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border: 2px solid var(--folder-line);
-  border-bottom: none;
   border-radius: 12px 12px 0 0;
   background: var(--folder-back);
   transform: perspective(70px) rotateX(5deg);
@@ -1058,6 +1057,9 @@
 .ws-folder__tab:hover:not(.is-active) {
   color: #1a1a1a;
   transform: translateY(3px);
+}
+.ws-folder__tab:hover:not(.is-active)::before {
+  background: var(--folder-back-hover);
 }
 .ws-folder__tab:focus-visible {
   outline: none;
@@ -1075,7 +1077,6 @@
 }
 .ws-folder__tab.is-active::before {
   background: var(--folder-paper);
-  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.08);
 }
 .ws-folder__tab-count {
   display: inline-flex;
@@ -1097,10 +1098,8 @@
   position: relative;
   z-index: 2;
   padding: 1.5rem 0.85rem 1.25rem;
-  border: 2px solid var(--folder-line);
   border-radius: 0 14px 14px 14px;
   background: var(--folder-paper);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.07);
 }
 /* What's inside comes in with a short slide when the tab changes. */
 .ws-folder__content {

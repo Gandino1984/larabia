@@ -38,7 +38,7 @@
   border-radius: 50%;
   background-color: var(--on-light, #1a1a1a);
   color: var(--surface-light, #ffffff);
-  border: 2px solid var(--surface-light, #ffffff);
+  border: var(--border-w) solid var(--surface-light, #ffffff);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   flex-shrink: 0;
 }

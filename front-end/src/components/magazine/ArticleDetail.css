@@ -39,7 +39,7 @@
   align-items: center;
   justify-content: center;
   background: rgba(42, 42, 42, 0.95);
-  border: 2px solid var(--color-accent, #667eea);
+  border: var(--border-w) solid var(--color-accent, #667eea);
   border-radius: 50%;
   color: var(--color-accent, #667eea);
   cursor: pointer;
@@ -808,7 +808,7 @@
 }
 
 .article-detail-content blockquote {
-  border-left: 4px solid var(--color-accent, #667eea);
+  border-left: var(--border-w) solid var(--color-accent, #667eea);
   padding-left: 1.25rem;
   margin: 1.25rem 0;
   font-style: italic;

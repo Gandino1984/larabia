@@ -11,7 +11,7 @@
 
 /* Dashed blue border for editing mode */
 .content-block.editing {
-    border: 2px dashed #4A90E2;
+    border: var(--border-w) dashed #4A90E2;
     box-shadow: 0 2px 8px rgba(74, 144, 226, 0.15);
 }
 
@@ -110,7 +110,7 @@
     align-items: center;
     justify-content: center;
     padding: 3rem 2rem;
-    border: 2px dashed #ccc;
+    border: var(--border-w) dashed #ccc;
     border-radius: 8px;
     background: #f9f9f9;
     transition: all 0.3s;
@@ -293,7 +293,7 @@
 .block-original {
   margin-bottom: 0.75rem;
   padding: 0.6rem 0.8rem;
-  border-left: 3px solid #cfcfcf;
+  border-left: var(--border-w) solid #cfcfcf;
   background: #f7f7f7;
   font-size: 0.9rem;
 }

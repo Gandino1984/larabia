@@ -18,7 +18,7 @@
   min-width: 0;
   min-height: 46px;
   padding: 0.7rem 0.85rem;
-  border: 2px solid #d6d6d6;
+  border: var(--border-w) solid #d6d6d6;
   border-radius: 6px;
   background: #ffffff;
   color: #1a1a1a;
@@ -133,7 +133,7 @@
 
 .workshop-editor .article-item.is-current {
   border-color: #1a1a1a;
-  box-shadow: 0 0 0 2px #1a1a1a inset;
+  box-shadow: 0 0 0 var(--border-w) #1a1a1a inset;
 }
 
 @media (min-width: 641px) {

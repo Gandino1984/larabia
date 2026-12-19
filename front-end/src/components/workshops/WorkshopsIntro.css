@@ -12,7 +12,7 @@
 .ws-intro-fold {
   display: grid;
   grid-template-rows: 0fr;
-  margin-top: -0.75rem;
+  margin-top: -0.5rem;
   opacity: 0;
   transition:
     grid-template-rows 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
@@ -34,27 +34,54 @@
   transform: none;
 }
 
-/* The (i) button, right of the page title. */
+/* The (i) button, right of the page title: grey, no border; on hover (or
+   keyboard focus) it grows to the right and says «Más info». */
 .ws-intro-toggle {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  width: 40px;
   height: 40px;
-  padding: 0;
-  border: 2px solid #1a1a1a;
-  border-radius: 50%;
-  background: #ffffff;
+  min-width: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: #e4e4e4;
   color: #1a1a1a;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
+  overflow: hidden;
+  transition: background 0.2s ease, padding 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.ws-intro-toggle svg {
+  flex-shrink: 0;
+}
+.ws-intro-toggle__text {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  transition:
+    max-width 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
+    margin 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.25s ease;
 }
 .ws-intro-toggle:hover,
-.ws-intro-toggle:focus-visible,
+.ws-intro-toggle:focus-visible {
+  padding-right: 14px;
+  background: #d6d6d6;
+}
+.ws-intro-toggle:hover .ws-intro-toggle__text,
+.ws-intro-toggle:focus-visible .ws-intro-toggle__text {
+  max-width: 10em;
+  margin-left: 0.45rem;
+  opacity: 1;
+}
+/* Open: a darker grey while the description shows. */
 .ws-intro-toggle[aria-expanded='true'] {
-  background: #1a1a1a;
-  color: #ffffff;
+  background: #cfcfcf;
 }
 .ws-intro-toggle:focus-visible {
   outline: 2px solid #1a1a1a;

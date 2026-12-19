@@ -27,7 +27,6 @@ import AuthorChip from '../common/AuthorChip';
 import RollText from '../common/RollText';
 import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
 import { workshopPrice, formatPrice } from '../../utils/price';
-import WorkshopKindTag from './WorkshopKindTag';
 import { ContestDates } from './ContestInfo';
 import './WorkshopSpotlight.css';
 
@@ -212,7 +211,6 @@ function CallSlide({ call: w, onParticipate }) {
         )}
       </div>
       <div className="ws-spot__tags">
-        <WorkshopKindTag workshop={w} />
         <span className="ws-spot__count"><Users size={14} aria-hidden="true" /> {t('contests.signedUp', { count: w.reservation_count || 0 })}</span>
       </div>
       <div className="ws-spot__actions">
@@ -300,8 +298,9 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
     ? t('workshops.spotlight.labelCall', 'Próxima convocatoria')
     : t('workshops.spotlight.labelWorkshop', 'Próximo taller'));
   const kind = isContest(items[active]) ? 'call' : 'workshop';
-  // The outline sits on the card's edge (rounded like it), 3px wide.
-  const inset = 1.5;
+  // The outline sits on the card's edge (rounded like it), 1px wide — the
+  // site's border width (--border-w).
+  const inset = 0.5;
 
   return (
     <section

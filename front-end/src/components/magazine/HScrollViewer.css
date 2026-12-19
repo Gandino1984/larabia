@@ -584,7 +584,7 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   /* No backdrop-filter: the background is opaque, and blurring behind an
      element that moves with the strip is redone every frame while dragging. */
-  border: 2px solid #ffffff;
+  border: var(--border-w) solid #ffffff;
   transition: all 0.5s ease;
 }
 
@@ -816,7 +816,7 @@
   height: 60px;
   background: rgba(20, 20, 20, 0.95);
   backdrop-filter: blur(12px);
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: var(--border-w) solid rgba(255, 255, 255, 0.3);
   border-radius: 50%;
   display: flex;
   align-items: center;
