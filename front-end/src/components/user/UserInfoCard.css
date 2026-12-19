@@ -574,6 +574,23 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 .user-card-logout:hover { background: #c62828; color: #fff; }
+/* Under «Salir»: clickable text, in its own case. */
+.user-card-end-others {
+  display: block;
+  margin: 0.6rem auto 0;
+  padding: 0.35rem 0.5rem;
+  border: none;
+  background: transparent;
+  color: #6b6b6b;
+  font-size: 0.8rem;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-transform: none;
+  cursor: pointer;
+}
+.user-card-end-others:hover { color: #1a1a1a; }
+.user-card-end-others:disabled { opacity: 0.6; cursor: default; }
 
 /* «Charlar» (someone else's card) / «Mis charlas» (one's own). */
 .user-card-chat {

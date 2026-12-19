@@ -95,7 +95,8 @@ const validateUserData = (userData, isPartialUpdate = false) => {
 // baja» link) — with them anyone could take over an account or unsubscribe it.
 const SECRET_FIELDS = [
     'pass_user', 'password_reset_token', 'password_reset_token_expires',
-    'verification_token', 'verification_token_expires', 'newsletter_token'
+    'verification_token', 'verification_token_expires', 'newsletter_token',
+    'session_version_user'
 ];
 
 async function getAll() {

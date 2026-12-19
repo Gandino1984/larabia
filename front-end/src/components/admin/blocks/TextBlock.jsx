@@ -4,6 +4,7 @@
 // language's version (translations_block), with the original shown above.
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { safeHtml } from '../../../utils/safeHtml';
 import { Trash2, GripVertical } from 'lucide-react';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
@@ -80,7 +81,7 @@ function TextBlock({ block, onUpdate, onDelete, isEditing, lang = 'es' }) {
                 {translating && hasText(block.content) && (
                     <details className="block-original">
                         <summary>{t('contentLang.showOriginal', 'Ver el original')}</summary>
-                        <div className="block-original__text" lang="es" dangerouslySetInnerHTML={{ __html: block.content }} />
+                        <div className="block-original__text" lang="es" dangerouslySetInnerHTML={{ __html: safeHtml(block.content) }} />
                     </details>
                 )}
                 <ReactQuill

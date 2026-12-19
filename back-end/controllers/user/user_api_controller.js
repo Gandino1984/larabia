@@ -5,7 +5,8 @@ import fs from 'fs/promises';
 import { fileURLToPath } from 'url';
 import googleOAuthController from "./google_oauth_controller.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin } from "../../utils/authHelper.js";
-import { issueSession } from "../../utils/session.js";
+import { issueCurrentSession, endAllSessions, forgetSessionVersion } from "../../utils/sessionVersion.js";
+import { cancelMembershipOf } from "../subscription/subscription_api_controller.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,7 +38,32 @@ async function getById(req, res) {
     }
     const { error, data } = await userController.getById(id);
     if (error || !own) return res.json({ error, data });
-    res.json({ error: null, data, token: issueSession(caller.id_user) });
+    res.json({ error: null, data, token: await issueCurrentSession(caller.id_user) });
+}
+
+// «Cerrar sesión en los demás dispositivos» (the person's profile): every
+// session of theirs ends (utils/sessionVersion.js), and this device gets a
+// new token, so it stays signed in.
+async function endOtherSessions(req, res) {
+    const caller = await getRequestUser(req);
+    if (!caller) return res.status(403).json({ error: 'Inicia sesión para continuar', code: 'login_required' });
+    await endAllSessions(caller.id_user);
+    res.json({ error: null, token: await issueCurrentSession(caller.id_user), message: 'Sesión cerrada en los demás dispositivos' });
+}
+
+// A super admin ends all of someone's sessions (Admin › Usuarios): a lost
+// phone, a session that may have been stolen. Their roles are untouched;
+// they sign in with Google again.
+async function endSessionsOf(req, res) {
+    if (!(await requireSuperAdmin(req, res))) return;
+    const id = Number(req.params.id_user);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'El ID del usuario es obligatorio' });
+    const target = await user_model.findByPk(id, { attributes: ['id_user'] });
+    if (!target) return res.status(404).json({ error: 'Usuario no encontrado' });
+    await endAllSessions(id);
+    // Their own: this device stays signed in.
+    const own = Number(req.headers['x-user-id']) === id;
+    res.json({ error: null, ...(own ? { token: await issueCurrentSession(id) } : {}), message: 'Sesiones cerradas' });
 }
 
 async function getByUserName(req, res) {
@@ -68,7 +94,17 @@ async function removeById(req, res) {
         if (!(await requireSuperAdmin(req, res))) return;
         const id_user = req.params.id_user;
         if (!id_user) return res.status(400).json({ error: 'El ID del usuario es obligatorio' });
+        // Their membership first: a deleted account must not keep being
+        // charged. If Stripe can't confirm it, the account stays.
+        try {
+            await cancelMembershipOf(Number(id_user));
+        } catch (err) {
+            console.error('-> user api removeById() - Stripe:', err.message);
+            return res.status(502).json({ error: 'No se pudo cancelar su cuota de socio/a en Stripe: la cuenta no se ha borrado. Inténtalo de nuevo', code: 'stripe_cancel_failed' });
+        }
         const result = await userController.removeById(id_user);
+        // Its sessions end with it (no account, no session).
+        forgetSessionVersion(id_user);
         res.json(result);
     } catch (err) {
         res.status(500).json({ error: 'Error al eliminar el usuario', details: err.message });
@@ -167,7 +203,7 @@ async function googleAuth(req, res) {
         // `code`: what happened (signed_in / account_created…), since
         // `message` arrives in the reader's language.
         res.json({
-            data: { ...result.data, token: issueSession(result.data.id_user) },
+            data: { ...result.data, token: await issueCurrentSession(result.data.id_user) },
             message: result.message,
             code: result.code
         });
@@ -188,7 +224,9 @@ export {
     getByEmail,
     searchByName,
     getUserImage,
-    googleAuth
+    googleAuth,
+    endOtherSessions,
+    endSessionsOf
 };
 
 export default {
@@ -202,5 +240,7 @@ export default {
     getByEmail,
     searchByName,
     getUserImage,
-    googleAuth
+    googleAuth,
+    endOtherSessions,
+    endSessionsOf
 };

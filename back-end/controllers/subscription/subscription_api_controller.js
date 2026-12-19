@@ -313,6 +313,38 @@ async function createPortal(req, res) {
     }
 }
 
+// ── An account deleted: its membership ends in Stripe too ──
+
+/**
+ * Cancels, at once, every live Stripe subscription of this user's customer
+ * (otherwise Stripe would keep charging a deleted account — security review,
+ * 2026-12-19) and forgets the row. Throws if Stripe can't be reached, so the
+ * caller doesn't delete the account. Returns how many were cancelled.
+ */
+export async function cancelMembershipOf(userId) {
+    const row = await reader_subscription_model.findOne({ where: { user_id: userId } });
+    if (!row) return 0;
+    let cancelled = 0;
+    if (row.stripe_customer_id && stripe) {
+        let subs = [];
+        try {
+            subs = (await stripe.subscriptions.list({ customer: row.stripe_customer_id, status: 'all', limit: 100 })).data;
+        } catch (err) {
+            // A customer from another Stripe account / mode (test → live) has nothing here.
+            if (err?.code !== 'resource_missing' && err?.statusCode !== 404) throw err;
+        }
+        for (const sub of subs) {
+            if (['canceled', 'incomplete_expired'].includes(sub.status)) continue;
+            await stripe.subscriptions.cancel(sub.id);
+            cancelled += 1;
+            console.log(`[subscription] cancelled ${sub.id} (${sub.status}) of deleted user ${userId}`);
+        }
+    }
+    await row.destroy();
+    subscribersCache = null;
+    return cancelled;
+}
+
 // ── Complimentary subscriptions (super admins) ──
 
 /** The super admin making the request, or null after answering 403. */

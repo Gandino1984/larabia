@@ -16,6 +16,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // Callers send back the first error only: one message translates (i18n/messages.js).
+// An http(s) address (anything else — javascript:, data:… — isn't).
+function isWebUrl(value) {
+    try {
+        const url = new URL(String(value).trim());
+        return url.protocol === 'https:' || url.protocol === 'http:';
+    } catch {
+        return false;
+    }
+}
+
 function validateBlockData(blockData) {
     const errors = [];
 
@@ -51,6 +61,17 @@ function validateBlockData(blockData) {
 
     if (blockData.block_type === 'iframe' && !blockData.iframe_url) {
         errors.push("La URL del iframe es obligatoria para bloques de iframe");
+    }
+
+    // Embedded content and comic-panel links: only web addresses — a
+    // «javascript:» one would run inside the reader's page (security review,
+    // 2026-12-19; the front-end checks again when showing them).
+    if (blockData.block_type === 'iframe' && blockData.iframe_url && !isWebUrl(blockData.iframe_url)) {
+        errors.push("La dirección del contenido incrustado tiene que empezar por https://");
+    }
+    if (blockData.block_type === 'comic_panel' && ['iframe', 'link'].includes(blockData.interaction_type)
+        && blockData.interaction_data && !isWebUrl(blockData.interaction_data)) {
+        errors.push("La dirección del panel tiene que empezar por https://");
     }
 
     return {
@@ -214,7 +235,8 @@ async function update(id_block, blockData) {
         }
 
         // Validate if provided
-        if (blockData.block_type || blockData.content || blockData.image_url || blockData.iframe_url || blockData.soundscape_data) {
+        if (blockData.block_type || blockData.content || blockData.image_url || blockData.iframe_url || blockData.soundscape_data
+            || blockData.interaction_data !== undefined || blockData.interaction_type !== undefined) {
             const dataToValidate = { ...block.toJSON(), ...blockData };
             const validation = validateBlockData(dataToValidate);
             if (!validation.isValid) {

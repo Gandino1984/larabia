@@ -82,6 +82,28 @@ function AdminUsersTab() {
     }
   };
 
+  // Ends all of someone's sessions (a lost phone, a session that may have
+  // been stolen): they sign in with Google again. One's own: this device
+  // gets a new token.
+  const handleEndSessions = async (user) => {
+    if (!window.confirm(t('admin.users.endSessionsConfirm', '¿Cerrar todas las sesiones de {{name}}? Tendrá que volver a entrar con Google en todos sus dispositivos.', { name: user.name_user }))) return;
+    const key = `${user.id_user}:sessions`;
+    setSavingByKey((prev) => ({ ...prev, [key]: true }));
+    try {
+      const res = await axiosInstance.post(`/user/sessions/end/${user.id_user}`, {}, buildAuthHeader());
+      if (res.data?.token && user.id_user === currentUser?.id_user) setUser({ ...currentUser, token: res.data.token });
+      showSuccess(res.data?.message || t('admin.users.endSessionsDone', 'Sesiones cerradas'));
+    } catch (err) {
+      showError(err.response?.data?.error || t('admin.users.endSessionsError', 'No se han podido cerrar sus sesiones'));
+    } finally {
+      setSavingByKey((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     fetchUsers(query.trim());
@@ -191,6 +213,15 @@ function AdminUsersTab() {
               </div>
 
               <div className="admin-user-row__subscription">
+                <button
+                  type="button"
+                  className="admin-user-row__sessions"
+                  onClick={() => handleEndSessions(user)}
+                  disabled={!!savingByKey[`${user.id_user}:sessions`]}
+                  title={t('admin.users.endSessionsHelp', 'Cierra su sesión en todos sus dispositivos; sus roles no cambian.')}
+                >
+                  {t('admin.users.endSessions', 'Cerrar sus sesiones')}{savingByKey[`${user.id_user}:sessions`] ? '…' : ''}
+                </button>
                 {subs[user.id_user]?.paid && (
                   <span className="admin-user-row__paid" title={t('admin.users.paidHelp', 'Paga su cuota con Stripe.')}>
                     {t('admin.users.paid', 'Socio/a de pago')}

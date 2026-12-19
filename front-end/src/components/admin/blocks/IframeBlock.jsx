@@ -1,6 +1,7 @@
 // magazine-front/src/components/admin/blocks/IframeBlock.jsx
 import { Trash2, GripVertical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { safeUrl } from '../../../utils/safeHtml';
 import './BlockStyles.css';
 
 function IframeBlock({ block, onUpdate, onDelete, isEditing }) {
@@ -51,10 +52,10 @@ function IframeBlock({ block, onUpdate, onDelete, isEditing }) {
                         className="dimension-input"
                     />
                 </div>
-                {block.iframe_url && (
+                {safeUrl(block.iframe_url) && (
                     <div className="iframe-preview">
                         <iframe
-                            src={block.iframe_url}
+                            src={safeUrl(block.iframe_url)}
                             width={block.iframe_width || '100%'}
                             height={block.iframe_height || '400px'}
                             frameBorder="0"

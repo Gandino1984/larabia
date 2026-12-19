@@ -1,5 +1,19 @@
-import { validateMIMEType } from "validate-image-type";
+import sharp from 'sharp';
 import fs from 'fs/promises';
+
+// What the file really is, read from its contents by sharp (libvips) — the
+// name and the type the browser sent don't count. Replaced the
+// validate-image-type package (security review, 2026-12-19: its file-type and
+// SVG parsers had open denial-of-service flaws). Same pixel limit as the
+// conversion (utils/imageConversionUtils.js).
+const SHARP_INPUT_LIMIT = 80_000_000;
+const MIME_OF = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+async function imageMimeType(filePath) {
+    const meta = await sharp(filePath, { limitInputPixels: SHARP_INPUT_LIMIT }).metadata();
+    // AVIF is read as HEIF with AV1 compression.
+    if (meta.format === 'heif') return meta.compression === 'av1' ? 'image/avif' : null;
+    return MIME_OF[meta.format] || null;
+}
 
 export const SUPPORTED_IMAGE_TYPES = {
     'image/jpeg': ['.jpg', '.jpeg'],
@@ -15,12 +29,14 @@ export const IMAGE_VALIDATION_CONFIG = {
 
 export const validateImage = async (filePath) => {
     try {
-        const result = await validateMIMEType(filePath, {
-            allowMimeTypes: IMAGE_VALIDATION_CONFIG.allowMimeTypes
-        });
-
-        if (!result.ok) {
-            throw new Error(result.error);
+        let mimeType = null;
+        try {
+            mimeType = await imageMimeType(filePath);
+        } catch {
+            mimeType = null;
+        }
+        if (!mimeType || !IMAGE_VALIDATION_CONFIG.allowMimeTypes.includes(mimeType)) {
+            throw new Error('El archivo no es una imagen JPG, PNG, WebP o AVIF');
         }
 
         const stats = await fs.stat(filePath);
@@ -31,7 +47,7 @@ export const validateImage = async (filePath) => {
 
         return {
             valid: true,
-            mimeType: result.mimeType,
+            mimeType,
             size: stats.size,
             needsCompression: stats.size > IMAGE_VALIDATION_CONFIG.maxSize
         };

@@ -1,3 +1,5 @@
+import { LIMITS } from './middleware/rateLimit.js';
+import { hideErrorDetails, errorHandler } from './middleware/safeErrors.js';
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
@@ -58,6 +60,20 @@ const __dirname = path.dirname(__filename);
 const app = express();
 // Don't announce the framework in every answer.
 app.disable('x-powered-by');
+// Behind nginx-proxy (a private Docker network): req.ip is the visitor's
+// address from X-Forwarded-For, not the proxy's (the rate limits use it).
+app.set('trust proxy', 'loopback, uniquelocal');
+// Security headers on every answer of the API (security review, 2026-12-19):
+// files are taken for what their type says (no sniffing an image into a
+// page), not framed by other sites, and no full URLs leak to other sites.
+app.use((req, res, next) => {
+    res.set({
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'SAMEORIGIN',
+        'Referrer-Policy': 'strict-origin-when-cross-origin'
+    });
+    next();
+});
 // 3000 in the container; BACKEND_LISTEN_PORT only for running it locally
 // next to other services.
 const INTERNAL_PORT = Number(process.env.BACKEND_LISTEN_PORT) || 3000;
@@ -92,12 +108,19 @@ app.use('/paisaje-files', cors(config.cors), (req, res, next) =>
 
 // Messages of the JSON answers in the reader's language (i18n/messages.js).
 app.use(translateResponses);
+// Production: no internal error details in the answers (middleware/safeErrors.js).
+app.use(hideErrorDetails);
+
 
 // Who is calling: x-user-id only counts with a valid signed session of that
 // same person (middleware/sessionAuth.js, utils/session.js).
 app.use(sessionAuth);
+// How often one account / IP can sign in, pay, send forms, comment.
+for (const [route, limiter] of LIMITS) app.use(route, limiter);
 
 app.use("/", router);
+// An exception nobody caught: a short JSON answer, no stack.
+app.use(errorHandler);
 
 // Create the engagement tables (likes/favorites/comments) if they don't exist
 // yet. Existing tables are managed by the SQL migrations; sync() here only issues
@@ -220,6 +243,11 @@ Promise.all([
             await qi.addColumn('user', 'newsletter_token', { type: DataTypes.CHAR(32), allowNull: true });
             await qi.addIndex('user', ['newsletter_token'], { unique: true, name: 'uq_user_newsletter_token' });
             console.log('>>> Added user.newsletter_token');
+        }
+        // Ending a person's sessions (migration 046, utils/sessionVersion.js).
+        if (!users.session_version_user) {
+            await qi.addColumn('user', 'session_version_user', { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 });
+            console.log('>>> Added user.session_version_user');
         }
         // Visual artists for the Galería, and their invitation (migration 027).
         if (!users.is_artist) {

@@ -3,10 +3,19 @@ import axios from 'axios';
 import i18n from '../i18n/config';
 
 // Fired when the server says the session is no longer valid (401 with a
-// code session_required / session_expired / session_mismatch — back-end
-// middleware/sessionAuth.js): AuthContext signs the person out and says why.
+// code session_required / session_expired / session_mismatch /
+// session_revoked — back-end middleware/sessionAuth.js): AuthContext signs
+// the person out and says why.
 export const SESSION_ENDED_EVENT = 'larabia:session-ended';
-const SESSION_CODES = ['session_required', 'session_expired', 'session_mismatch'];
+const SESSION_CODES = ['session_required', 'session_expired', 'session_mismatch', 'session_revoked'];
+
+// The token a request went out with, and the one saved now: when they differ
+// the session was renewed meanwhile («Cerrar sesión en los demás
+// dispositivos» hands this device a new one) and the refusal was for the old.
+const sentToken = (config) => String(config?.headers?.Authorization || '').replace(/^Bearer\s+/i, '') || null;
+const savedToken = () => {
+  try { return JSON.parse(localStorage.getItem('currentUser') || 'null')?.token || null; } catch { return null; }
+};
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.DEV
@@ -82,6 +91,8 @@ axiosInstance.interceptors.response.use(
 
     if (error.response?.status === 401) {
       if (SESSION_CODES.includes(error.response?.data?.code)) {
+        const saved = savedToken();
+        if (saved && sentToken(config) && sentToken(config) !== saved) return Promise.reject(error);
         // The session isn't valid any more: signed out where they are.
         try { localStorage.removeItem('currentUser'); } catch { /* ignore */ }
         window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: { code: error.response.data.code } }));

@@ -73,7 +73,9 @@ function App() {
     if (!sessionNotice || !noticeVisible) return;
     showError(sessionNotice === 'expired'
       ? t('auth.session.expired', 'Tu sesión ha caducado. Vuelve a entrar con Google para seguir.')
-      : t('auth.session.signInAgain', 'Hemos reforzado la seguridad de la revista: vuelve a entrar con Google, solo esta vez.'));
+      : sessionNotice === 'revoked'
+        ? t('auth.session.revoked', 'Se ha cerrado tu sesión en este dispositivo. Vuelve a entrar con Google para seguir.')
+        : t('auth.session.signInAgain', 'Hemos reforzado la seguridad de la revista: vuelve a entrar con Google, solo esta vez.'));
     clearSessionNotice();
   }, [sessionNotice, noticeVisible, clearSessionNotice, showError, t]);
 

@@ -76,6 +76,7 @@ Since `012`, the back-end checks at boot (`back-end/index.js`) for the columns i
 | `043` | `gallery_exhibitions.featured_exhibition` + `featured_order`: exhibitions in the home hero, ordered together with the featured stories (one numbering shared with `magazine_articles.featured_order`; Admin › Portada) — also at boot |
 | `044` | Workshops for socios/as: `magazine_workshops.price_workshop` (what a non-member pays, set when the workshop is created), `workshop_spot_requests.awaiting_payment` (an extra place held until it's paid) and the `workshop_payments` table (one row per Stripe Checkout session: pending / paid / expired; no foreign keys, so the record stays) — also at boot |
 | `045` | `gallery_exhibitions.published_at_exhibition`: when an exhibition first became public — shown in the home hero like a story's date; set once by the back-end (an illustration approved, the gallery published, its artist accepting it), and filled for the ones already public with their first approval (or creation) day — also at boot |
+| `046` | `user.session_version_user`: ending a person's sessions — every session token carries it, and raising it («Sign out on your other devices» in the profile, or a super admin in Admin › Users) ends every session handed out before; older tokens count as 0 — also at boot |
 
 The tables of `009`, `010`, `011`, `014`, `015`, `020`, `023` and `027` are created at boot with Sequelize `sync()` when missing (the gallery's in order, as they reference each other). The SQL files stay the reference for a fresh database.
 

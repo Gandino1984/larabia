@@ -1,6 +1,7 @@
 // magazine-front/src/components/magazine/ArticleDetail.jsx
 import { useEffect, useMemo, useState, Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
+import { safeHtml, safeUrl } from '../../utils/safeHtml';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
@@ -396,7 +397,7 @@ function ArticleDetail({ previewMode = false }) {
                         <div
                           className="text-content"
                           lang={readLang}
-                          dangerouslySetInnerHTML={{ __html: blockText(block, readLang) }}
+                          dangerouslySetInnerHTML={{ __html: safeHtml(blockText(block, readLang)) }}
                         />
                       )}
                       {block.block_type === 'image' && (
@@ -449,10 +450,10 @@ function ArticleDetail({ previewMode = false }) {
                           </Suspense>
                         </LoadFailBoundary>
                       )}
-                      {block.block_type === 'iframe' && (
+                      {block.block_type === 'iframe' && safeUrl(block.iframe_url) && (
                         <div className="iframe-content">
                           <iframe
-                            src={block.iframe_url}
+                            src={safeUrl(block.iframe_url)}
                             width={block.iframe_width}
                             height={block.iframe_height}
                             style={{ border: 'none' }}
@@ -467,7 +468,7 @@ function ArticleDetail({ previewMode = false }) {
               ) : (
                 // Only show content_article if it's not the placeholder text
                 selectedArticle.content_article && selectedArticle.content_article !== 'Block-based content' && (
-                  <div dangerouslySetInnerHTML={{ __html: selectedArticle.content_article }} />
+                  <div dangerouslySetInnerHTML={{ __html: safeHtml(selectedArticle.content_article) }} />
                 )
               )}
             </>

@@ -19,9 +19,14 @@ const sequelize = new Sequelize(
             dateStrings: true,
             typeCast: true,
             charset: 'utf8mb4',
-            collation: 'utf8mb4_unicode_ci',
             connectTimeout: 60000,
-            flags: '-FOUND_ROWS'
+            flags: '-FOUND_ROWS',
+            // MySQL 8 (caching_sha2_password) hands its RSA key to sign in
+            // without TLS. mysql2 3.24+ no longer accepts it by default (it
+            // could be swapped on the way); the database is only reachable
+            // inside the Docker network (docker-compose.yml: no ports), so
+            // it's accepted as before the update (2026-12-19).
+            allowPublicKeyRetrieval: true
         },
         define: {
             timestamps: false,

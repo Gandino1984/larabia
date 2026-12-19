@@ -3,6 +3,7 @@ import { useRef, useState, useEffect, useCallback, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Play, Pause, X, Link as LinkIcon, Bookmark, RotateCcw, Smartphone, Maximize, ChevronFirst, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { safeUrl } from '../../utils/safeHtml';
 import { useUI } from '../../app_context/UIContext.jsx';
 import { useAuth } from '../../app_context/AuthContext.jsx';
 import OptionsReveal from './OptionsReveal';
@@ -73,7 +74,10 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
   };
 
   // Append recommended params to YouTube embed URLs to minimise chrome/letterboxing
-  const getIframeSrc = (url) => {
+  // Only http(s) addresses (utils/safeHtml.js): a «javascript:» one would run
+  // inside the page.
+  const getIframeSrc = (raw) => {
+    const url = safeUrl(raw);
     if (!url) return '';
     try {
       const parsed = new URL(url);
@@ -90,7 +94,7 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
       }
       return parsed.toString();
     } catch {
-      return url;
+      return '';
     }
   };
 
@@ -847,9 +851,8 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
 
     if (panel.interaction_type === 'link') {
       // Open link in new tab
-      if (panel.interaction_data) {
-        window.open(panel.interaction_data, '_blank', 'noopener,noreferrer');
-      }
+      const link = safeUrl(panel.interaction_data);
+      if (link) window.open(link, '_blank', 'noopener,noreferrer');
     } else if (panel.interaction_type === 'audio') {
       playPanelAudio(panel);
     }

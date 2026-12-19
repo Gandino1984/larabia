@@ -173,6 +173,11 @@ router.delete("/remove/:id_user", userApiController.removeById);  // super admin
 // Google sign-in: the only way in (answers with the signed session).
 router.post('/google-auth', userApiController.googleAuth);
 
+// Ending sessions (utils/sessionVersion.js): your own on every other device
+// (this one gets a new token), or — super admins — all of someone's.
+router.post('/sessions/end-others', userApiController.endOtherSessions);
+router.post('/sessions/end/:id_user', userApiController.endSessionsOf);
+
 // Gone: passwords, email verification, account linking by hand and accounts
 // made with a password. Everything Google verifies goes through /google-auth.
 for (const gone of [

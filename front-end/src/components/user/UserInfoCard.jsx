@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { UserInfoCardUtils } from './UserInfoCardUtils.jsx';
 import axiosInstance from '../../utils/axiosConfig';
 import { useSubscription } from '../../app_context/SubscriptionContext';
+import { useAuth } from '../../app_context/AuthContext';
+import { useUI } from '../../app_context/UIContext';
 import { useChat } from '../../app_context/ChatContext';
 import ChatButton from '../chat/ChatButton';
 import '../common/SubscriberMark.css';
@@ -37,6 +39,25 @@ const UserInfoCard = ({ user, imageUrl: photoUrl, bioText, chatHost, onClose, is
     return () => { cancelled = true; };
   }, [isOwner, user?.id_user]);
   const isSubscriber = isOwner ? !!subscription?.isSubscriber : otherIsSubscriber;
+
+  // «Cerrar sesión en los demás dispositivos»: every other session of theirs
+  // ends (a phone left signed in somewhere…); this one gets a new token.
+  const { currentUser, setUser } = useAuth();
+  const { showSuccess, showError } = useUI();
+  const [endingOthers, setEndingOthers] = useState(false);
+  const endOtherSessions = async () => {
+    if (!window.confirm(t('user.card.endOthersConfirm', '¿Cerrar tu sesión en todos los demás dispositivos? En este seguirás dentro.'))) return;
+    setEndingOthers(true);
+    try {
+      const res = await axiosInstance.post('/user/sessions/end-others', {});
+      if (res.data?.token && currentUser) setUser({ ...currentUser, token: res.data.token });
+      showSuccess(res.data?.message || t('user.card.endOthersDone', 'Sesión cerrada en los demás dispositivos'));
+    } catch (err) {
+      showError(err.response?.data?.error || t('user.card.endOthersError', 'No se han podido cerrar las demás sesiones'));
+    } finally {
+      setEndingOthers(false);
+    }
+  };
 
   const {
     handleImageUpload,
@@ -253,6 +274,16 @@ const UserInfoCard = ({ user, imageUrl: photoUrl, bioText, chatHost, onClose, is
             >
               <LogOut size={18} />
               <span>{t('common.buttons.logout')}</span>
+            </button>
+          )}
+          {isOwner && onLogout && (
+            <button
+              className="user-card-end-others"
+              type="button"
+              onClick={endOtherSessions}
+              disabled={endingOthers}
+            >
+              {t('user.card.endOthers', 'Cerrar sesión en los demás dispositivos')}
             </button>
           )}
         </div>

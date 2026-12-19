@@ -8,10 +8,13 @@
 // someone else, or as a super admin, by writing a header.
 //
 // Token: a standard JWT — header {"alg":"HS256","typ":"JWT"}, payload
-// { sub: "<user id>", iat, exp } in seconds. Only that exact header is
-// accepted (no "alg: none", no other algorithm). Roles are NOT in it: they're
-// read from the database on every request, so taking a role away applies at
-// once. Changing SESSION_SECRET closes every session at once.
+// { sub: "<user id>", v: <session version>, iat, exp } in seconds. Only that
+// exact header is accepted (no "alg: none", no other algorithm). Roles are NOT
+// in it: they're read from the database on every request, so taking a role
+// away applies at once. `v` is the person's session version when it was
+// given (user.session_version_user, utils/sessionVersion.js): raising it ends
+// every session handed out before — one person's. Changing SESSION_SECRET
+// closes everyone's at once. Tokens from before `v` existed count as 0.
 //
 // To try the API by hand on a server: scripts/session-token.js prints a
 // short-lived token for an account (README › Security).
@@ -39,17 +42,23 @@ const secret = () => (SECRET ??= loadSecret());
 const b64url = (buf) => Buffer.from(buf).toString('base64url');
 const sign = (data) => crypto.createHmac('sha256', secret()).update(data).digest();
 
-/** A new session token (JWT) for this user id; `ttlSeconds` only for test tokens. */
-export function issueSession(userId, now = Date.now(), ttlSeconds = SESSION_TTL_SECONDS) {
+/**
+ * A new session token (JWT) for this user id and session version (use
+ * utils/sessionVersion.js › issueCurrentSession, which reads it);
+ * `ttlSeconds` only for test tokens.
+ */
+export function issueSession(userId, now = Date.now(), ttlSeconds = SESSION_TTL_SECONDS, version = 0) {
     const uid = Number(userId);
     if (!Number.isInteger(uid) || uid <= 0) throw new Error('issueSession: invalid user id');
+    const v = Number(version);
+    if (!Number.isInteger(v) || v < 0) throw new Error('issueSession: invalid session version');
     const iat = Math.floor(now / 1000);
-    const payload = b64url(JSON.stringify({ sub: String(uid), iat, exp: iat + ttlSeconds }));
+    const payload = b64url(JSON.stringify({ sub: String(uid), v, iat, exp: iat + ttlSeconds }));
     const head = `${HEADER}.${payload}`;
     return `${head}.${b64url(sign(head))}`;
 }
 
-/** { uid, iat, exp } when the token is genuine and not expired; null otherwise. */
+/** { uid, v, iat, exp } when the token is genuine and not expired; null otherwise. */
 export function readSession(token, now = Date.now()) {
     if (typeof token !== 'string' || token.length > 1024) return null;
     const parts = token.split('.');
@@ -67,7 +76,9 @@ export function readSession(token, now = Date.now()) {
     const uid = Number(payload?.sub);
     if (!Number.isInteger(uid) || uid <= 0 || String(uid) !== String(payload.sub)) return null;
     if (!Number.isFinite(payload.exp) || payload.exp * 1000 <= now) return null;
-    return { uid, iat: payload.iat, exp: payload.exp };
+    const v = payload.v === undefined ? 0 : Number(payload.v);
+    if (!Number.isInteger(v) || v < 0) return null;
+    return { uid, v, iat: payload.iat, exp: payload.exp };
 }
 
 /** The bearer token of a request, or null. */

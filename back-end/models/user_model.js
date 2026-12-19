@@ -116,6 +116,15 @@ const user_model = sequelize.define("user", {
         allowNull: true,
         unique: true
     },
+    // Which of the person's sessions are still good (utils/sessionVersion.js):
+    // every session token carries the number it was given with; raising it
+    // («Cerrar sesión en los demás dispositivos», or a super admin in
+    // Admin › Usuarios) ends every session handed out before. Migration 046.
+    session_version_user: {
+        type: DataTypes.INTEGER.UNSIGNED,
+        allowNull: false,
+        defaultValue: 0
+    },
     // Authors a super admin signed up before they had an account
     // (controllers/user/author_invitation_controller.js).
     author_invite_status: {

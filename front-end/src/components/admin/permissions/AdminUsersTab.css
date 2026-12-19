@@ -99,6 +99,30 @@
   border-top: 1px dashed #ececec;
 }
 
+/* «Cerrar sus sesiones»: on the left of the line. */
+.admin-user-row__sessions {
+  margin-right: auto;
+  padding: 6px 12px;
+  border: 1px solid #ddd;
+  border-radius: 999px;
+  background: #fff;
+  color: #555555;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+.admin-user-row__sessions:hover {
+  border-color: #c62828;
+  color: #c62828;
+}
+.admin-user-row__sessions:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .admin-user-row__paid {
   display: inline-flex;
   align-items: center;

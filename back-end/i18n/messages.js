@@ -721,6 +721,12 @@ export const MESSAGES = {
     "Pago recibido: tu plaza está reservada": { en: "Payment received: your place is booked", eu: "Ordainketa jasota: zure plaza erreserbatuta dago" },
     "Pago no encontrado": { en: "Payment not found", eu: "Ez da ordainketa aurkitu" },
     "No se pudo comprobar el pago": { en: "The payment couldn't be checked", eu: "Ezin izan da ordainketa egiaztatu" },
+    "Petición no válida": { en: "Invalid request", eu: "Eskaera baliogabea" },
+    "Error del servidor": { en: "Server error", eu: "Zerbitzariko errorea" },
+    "Demasiadas peticiones seguidas: espera un poco y vuelve a intentarlo": { en: "Too many requests in a row: wait a moment and try again", eu: "Eskaera gehiegi jarraian: itxaron pixka bat eta saiatu berriro" },
+    "No se pudo cancelar su cuota de socio/a en Stripe: la cuenta no se ha borrado. Inténtalo de nuevo": { en: "Their membership couldn\u2019t be cancelled in Stripe: the account hasn\u2019t been deleted. Try again", eu: "Ezin izan da bere bazkide-kuota Stripen bertan behera utzi: kontua ez da ezabatu. Saiatu berriro" },
+    "La dirección del contenido incrustado tiene que empezar por https://": { en: "The address of the embedded content must start with https://", eu: "Txertatutako edukiaren helbideak https://-rekin hasi behar du" },
+    "La dirección del panel tiene que empezar por https://": { en: "The panel's address must start with https://", eu: "Panelaren helbideak https://-rekin hasi behar du" },
     // Admin › Portada (magazine_article controllers)
     "Error al cargar la portada": { en: "The front page couldn't be loaded", eu: "Ezin izan da azala kargatu" },
     "Falta el orden de las historias": { en: "The order of the stories is missing", eu: "Istorioen ordena falta da" },
@@ -744,6 +750,9 @@ export const MESSAGES = {
     "Solo puedes ver los datos de tu propia cuenta": { en: "You can only see your own account’s details", eu: "Zure kontuko datuak bakarrik ikus ditzakezu" },
     "Sube al menos una ilustración antes de enviarla": { en: "Upload at least one illustration before sending it", eu: "Igo gutxienez ilustrazio bat bidali aurretik" },
     "Te han preparado una galería: acéptala para gestionarla": { en: "A gallery has been prepared for you: accept it to manage it", eu: "Galeria bat prestatu dizute: onartu ezazu kudeatzeko" },
+    "Sesión cerrada en los demás dispositivos": { en: "Signed out on your other devices", eu: "Saioa itxi da beste gailuetan" },
+    "Sesiones cerradas": { en: "Sessions closed", eu: "Saioak itxita" },
+    "Se ha cerrado tu sesión en este dispositivo: vuelve a entrar con Google": { en: "Your session on this device has been closed: sign in again with Google", eu: "Gailu honetako saioa itxi da: sartu berriro Googlerekin" },
     "Tu sesión ha caducado: vuelve a entrar con Google": { en: "Your session has expired: sign in again with Google", eu: "Saioa iraungi da: sartu berriro Googlerekin" },
 };
 

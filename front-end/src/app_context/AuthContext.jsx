@@ -9,7 +9,8 @@
 //   the person signs in again once (sessionNotice 'signInAgain').
 // - When the server says a session is no longer valid (401 session_*),
 //   axiosConfig fires SESSION_ENDED_EVENT and the person is signed out here
-//   (sessionNotice 'expired'). App.jsx shows the notice.
+//   (sessionNotice 'expired', or 'revoked' when their sessions were ended —
+//   from another device or by a super admin). App.jsx shows the notice.
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axiosInstance, { SESSION_ENDED_EVENT } from '../utils/axiosConfig';
 
@@ -23,7 +24,7 @@ const sameValue = (field, a, b) => (field.startsWith('is_') || field === 'receiv
 export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  // Why the person was just signed out: 'signInAgain' | 'expired' | null.
+  // Why the person was just signed out: 'signInAgain' | 'expired' | 'revoked' | null.
   const [sessionNotice, setSessionNotice] = useState(null);
   const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
 
@@ -52,9 +53,10 @@ export const AuthProvider = ({ children }) => {
   // The server said this session is no longer valid (expired, or not this
   // person's): signed out, and told why.
   useEffect(() => {
-    const ended = () => {
+    const ended = (event) => {
+      const why = event?.detail?.code === 'session_revoked' ? 'revoked' : 'expired';
       setCurrentUser((prev) => {
-        if (prev) setSessionNotice('expired');
+        if (prev) setSessionNotice(why);
         return null;
       });
       try { localStorage.removeItem('currentUser'); } catch { /* ignore */ }
