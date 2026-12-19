@@ -464,6 +464,11 @@
 .ws-spot__media-badge .workshop-access {
   align-self: center;
 }
+/* «Gratuito» without its gift icon on the promo cards (user, 2026-12-19). */
+.ws-spot__media-badge .workshop-access--free svg,
+.ws-spot__access--top .workshop-access--free svg {
+  display: none;
+}
 /* Nothing to show there (no price for this reader): no empty row. */
 .ws-spot__tags:empty {
   display: none;
