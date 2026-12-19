@@ -300,7 +300,7 @@
   margin-top: 0.2rem;
 }
 .ws-spot__cta,
-.ws-spot__ghost {
+.ws-spot__gray {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -333,19 +333,8 @@
   background: #f08c00;
   color: #111111;
 }
-.ws-spot__ghost {
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  background: transparent;
-  color: #ffffff;
-}
-.ws-spot__ghost:hover,
-.ws-spot__ghost:focus-visible {
-  border-color: #ffffff;
-  background: #ffffff;
-  color: #111111;
-}
 .ws-spot__cta:focus-visible,
-.ws-spot__ghost:focus-visible {
+.ws-spot__gray:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
@@ -366,88 +355,6 @@
 .ws-spot__chip--ok {
   background: rgba(63, 209, 116, 0.16);
   color: #7ef0a6;
-}
-
-/* ---- Underneath: one tab per card (its 10 s on a bar) + pause ---- */
-.ws-spot__nav {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.35rem 1rem 0.55rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(0, 0, 0, 0.35);
-}
-.ws-spot__tab {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.4rem;
-  min-width: 0;
-  min-height: 44px;
-  justify-content: center;
-  padding: 0.3rem 0;
-  border: none;
-  background: none;
-  color: #8f8f8f;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-align: left;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-.ws-spot__tab:hover,
-.ws-spot__tab.is-active {
-  color: #ffffff;
-}
-.ws-spot__tab:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-}
-.ws-spot__tab-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ws-spot__bar {
-  position: relative;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.18);
-}
-.ws-spot__fill {
-  position: absolute;
-  inset: 0;
-  background: #ffffff;
-  transform: scaleX(0);
-  transform-origin: left center;
-}
-.ws-spot.is-paused .ws-spot__tab.is-active .ws-spot__fill {
-  opacity: 0.5;
-}
-.ws-spot__pause {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  background: transparent;
-  color: #ffffff;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-.ws-spot__pause:hover,
-.ws-spot__pause:focus-visible,
-.ws-spot__pause[aria-pressed='true'] {
-  background: #ffffff;
-  color: #111111;
 }
 
 /* ---- Wide card: the poster is a column on the left ---- */
@@ -495,9 +402,6 @@
   .ws-spot__actions {
     padding-top: 0.35rem;
   }
-  .ws-spot__nav {
-    padding: 0.35rem 1.5rem 0.55rem;
-  }
 }
 
 /* Less motion: a plain cross-fade, no slide, no zoom. */
@@ -510,4 +414,145 @@
   .ws-spot__slide.is-active .ws-spot__media img {
     transform: none;
   }
+}
+
+/* ---- What the card is: «Próximo taller» / «Próxima convocatoria» (page
+   text, on the image of wide cards; in the top row of narrow ones). ---- */
+.ws-spot__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: rgba(10, 10, 10, 0.72);
+  color: #ffffff;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.ws-spot__label--media {
+  display: none;
+}
+.ws-spot__label--top {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+/* ---- «Ver taller», «Enviar mi propuesta»: the site's grey buttons, with
+   the header bar's rolling text on hover. ---- */
+.ws-spot__gray {
+  border: 2px solid lightgray;
+  background: lightgray;
+  color: #1a1a1a;
+}
+.ws-spot__gray:hover,
+.ws-spot__gray:focus-visible {
+  border-color: lightgray;
+  background: #000000;
+  color: #ffffff;
+}
+.ws-spot__gray:hover .roll__line,
+.ws-spot__gray:focus-visible .roll__line {
+  transform: translateY(-100%);
+}
+/* «Ver taller» at the right end of its row. */
+.ws-spot__gray--end {
+  margin-left: auto;
+}
+
+/* ---- The time left of a card: its outline, drawn little by little
+   (stroke-dashoffset 100 → 0 over a pathLength of 100), in its colour. ---- */
+.ws-spot--workshop { --spot-accent: #3fd174; }
+.ws-spot--call { --spot-accent: #f3c24f; }
+.ws-spot__outline {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.ws-spot__outline rect {
+  fill: none;
+  stroke: var(--spot-accent, #ffffff);
+  stroke-width: 3;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke 0.6s ease;
+}
+.ws-spot.is-paused .ws-spot__outline rect {
+  stroke-opacity: 0.6;
+}
+
+/* ---- Dots to switch cards: under the narrow card, on the image's bottom
+   left of a wide one. ---- */
+.ws-spot__dots {
+  position: absolute;
+  z-index: 4;
+  bottom: 0.35rem;
+  left: 50%;
+  display: flex;
+  gap: 0.15rem;
+  transform: translateX(-50%);
+}
+.ws-spot__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.ws-spot__dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transition: background 0.25s ease, transform 0.25s ease;
+}
+.ws-spot__dot.is-active::before {
+  background: #ffffff;
+  transform: scale(1.25);
+}
+.ws-spot__dot:hover::before {
+  background: rgba(255, 255, 255, 0.8);
+}
+.ws-spot__dot:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+/* Narrow: room under the buttons for the dots. */
+.ws-spot__slide {
+  padding-bottom: 2.4rem;
+}
+
+@container ws-spot (min-width: 560px) {
+  .ws-spot__label--media {
+    position: absolute;
+    z-index: 2;
+    top: 1rem;
+    left: 1rem;
+    display: inline-flex;
+  }
+  .ws-spot__label--top {
+    display: none;
+  }
+  .ws-spot__slide {
+    padding-bottom: 0;
+  }
+  .ws-spot__dots {
+    left: 0.6rem;
+    bottom: 0.4rem;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-spot__outline rect { transition: none; }
 }

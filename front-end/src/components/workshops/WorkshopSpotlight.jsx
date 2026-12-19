@@ -2,18 +2,20 @@
 //
 // The workshops page's spotlight: the next workshop on the calendar and the
 // next convocatoria (utils/workshopSpotlight.js), each on its own card, taking
-// turns every 10 seconds with a cross-fade. The workshop card says whether
-// places are left and books one («Reservar plaza»; full: «Solicitar plaza»
-// when the reader may ask for an extra one). The convocatoria card gives its
-// days and takes the reader to where the works are sent — its page, at
-// «Participar». Hovering it, focusing it, the dialog to ask for a place or the
-// pause button stop the turns; the tabs underneath (with the 10 s progress)
-// switch cards, and so does a swipe on phones. With a single card, no turns.
+// turns every 13 seconds with a cross-fade. Each card says on its image what
+// it is («Próximo taller», «Próxima convocatoria» — text of the page, not of
+// the poster). The workshop card says whether places are left and books one
+// («Reservar plaza»; full: «Solicitar plaza» when the reader may ask for an
+// extra one). The convocatoria card gives its days and takes the reader to
+// where the works are sent — its page, at «Participar». The time left of a
+// card is its outline, drawn little by little; small dots switch cards, and
+// so does a swipe on phones. A mouse over it, the keyboard inside it or the
+// dialog to ask for a place hold the turns. With a single card, no turns.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Calendar, MapPin, Users, Megaphone, Trophy, BookOpen, Send, Eye,
-  CheckCircle2, Hourglass, HandHelping, Pause, Play, Ticket, CreditCard
+  CheckCircle2, Hourglass, HandHelping, Ticket, CreditCard
 } from 'lucide-react';
 import { localDate } from '../../utils/locale';
 import { isContest, contestPhase, awardList, awardLabel, dayOf } from '../../utils/contests';
@@ -22,13 +24,14 @@ import { workshopDay, dayKey } from '../../utils/workshopCalendar';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sectionLabel } from '../../utils/sections';
 import AuthorChip from '../common/AuthorChip';
+import RollText from '../common/RollText';
 import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
 import { workshopPrice, formatPrice } from '../../utils/price';
 import WorkshopKindTag from './WorkshopKindTag';
 import { ContestDates } from './ContestInfo';
 import './WorkshopSpotlight.css';
 
-const TURN_MS = 10000;
+const TURN_MS = 13000;
 const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
 const resolveImg = (img) => {
   if (!img) return null;
@@ -36,13 +39,25 @@ const resolveImg = (img) => {
   return `${apiUrl}/${img.startsWith('/') ? img.slice(1) : img}`;
 };
 
+/** What the card is: «Próximo taller (infantil)» / «Próxima convocatoria». */
+function useSlideLabel(item) {
+  const { t } = useTranslation();
+  if (isContest(item)) return t('workshops.spotlight.labelCall', 'Próxima convocatoria');
+  return item.audience_workshop === 'infantil'
+    ? t('workshops.spotlight.labelKids', 'Próximo taller infantil')
+    : t('workshops.spotlight.labelWorkshop', 'Próximo taller');
+}
+
 /** The cover: the poster whole, over a blurred copy filling the frame (the
- *  slide's --cover, which also tints the whole card). */
+ *  slide's --cover, which also tints the whole card); on wide cards, what the
+ *  card is, on its top left. */
 function SlideMedia({ item, cover }) {
   const [broken, setBroken] = useState(false);
+  const label = useSlideLabel(item);
   const Icon = isContest(item) ? Megaphone : Users;
   return (
     <div className="ws-spot__media">
+      <span className="ws-spot__label ws-spot__label--media">{label}</span>
       {cover && !broken
         ? <img src={cover} alt="" onError={() => setBroken(true)} />
         : <span className="ws-spot__media-empty" aria-hidden="true"><Icon size={44} /></span>}
@@ -106,10 +121,13 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
   const pays = !!w.can_pay && price > 0;
   const openedForMe = w.my_spot_request?.status === 'accepted' && w.my_spot_request.awaiting_payment && !w.reserved_by_me;
 
+  const label = useSlideLabel(w);
+
   return (
     <>
-      {/* How soon (the tabs underneath say which card is which). */}
+      {/* What it is (narrow cards; wide ones say it on the image) and how soon. */}
       <div className="ws-spot__top">
+        <span className="ws-spot__label ws-spot__label--top" aria-hidden="true">{label}</span>
         {when && <span className="ws-spot__when">{when}</span>}
       </div>
       <h3 className="ws-spot__title">{w.title_workshop}</h3>
@@ -119,7 +137,6 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
         <li><MapPin size={16} aria-hidden="true" /><span>{w.location_workshop || t('workshops.map.defaultPlace', 'Matiko, Uribarri')}</span></li>
       </ul>
       <div className="ws-spot__tags">
-        <WorkshopKindTag workshop={w} />
         <WorkshopAccessTag workshop={w} />
         <WorkshopPriceTag workshop={w} />
         {w.authors?.slice(0, 2).map((a) => (
@@ -149,8 +166,8 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
               : <><Ticket size={17} aria-hidden="true" /> {t('workshops.reserve', 'Reservar plaza')}</>}
           </button>
         )}
-        <button type="button" className="ws-spot__ghost" onClick={() => onOpen(w)}>
-          <Eye size={17} aria-hidden="true" /> {t('workshops.spotlight.view', 'Ver taller')}
+        <button type="button" className="ws-spot__gray ws-spot__gray--end" onClick={() => onOpen(w)}>
+          <Eye size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.view', 'Ver taller')} />
         </button>
       </div>
     </>
@@ -169,10 +186,12 @@ function CallSlide({ call: w, onParticipate }) {
     : (left === 1 ? t('workshops.spotlight.opensTomorrow', 'Se abre mañana')
       : left > 1 ? t('workshops.spotlight.opensIn', { count: left, defaultValue: 'Se abre dentro de {{count}} días' }) : null);
   const prize = w.with_prizes_workshop ? awardList(w).find((a) => a.prize) : null;
+  const label = useSlideLabel(w);
 
   return (
     <>
       <div className="ws-spot__top">
+        <span className="ws-spot__label ws-spot__label--top" aria-hidden="true">{label}</span>
         {when && <span className="ws-spot__when">{when}</span>}
       </div>
       <h3 className="ws-spot__title">{w.title_workshop}</h3>
@@ -197,10 +216,10 @@ function CallSlide({ call: w, onParticipate }) {
         <span className="ws-spot__count"><Users size={14} aria-hidden="true" /> {t('contests.signedUp', { count: w.reservation_count || 0 })}</span>
       </div>
       <div className="ws-spot__actions">
-        <button type="button" className="ws-spot__cta" onClick={() => onParticipate(w)}>
+        <button type="button" className="ws-spot__gray" onClick={() => onParticipate(w)}>
           {open
-            ? <><Send size={17} aria-hidden="true" /> {t('workshops.spotlight.send', 'Enviar mi propuesta')}</>
-            : <><Eye size={17} aria-hidden="true" /> {t('workshops.spotlight.viewCall', 'Ver convocatoria')}</>}
+            ? <><Send size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.send', 'Enviar mi propuesta')} /></>
+            : <><Eye size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.viewCall', 'Ver convocatoria')} /></>}
         </button>
       </div>
     </>
@@ -214,10 +233,9 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
   const [leaving, setLeaving] = useState(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [stopped, setStopped] = useState(false);
   const elapsed = useRef(0);
-  const fill = useRef(null);
-  const paused = hovered || focused || stopped || hold;
+  const outline = useRef(null);
+  const paused = hovered || focused || hold;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
@@ -227,13 +245,28 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
   // The card going out slides away while the next one comes in.
   const show = useCallback((next) => {
     elapsed.current = 0;
+    if (outline.current) outline.current.style.strokeDashoffset = '100';
     if (next === activeRef.current) return;
     setLeaving(activeRef.current);
     setIndex(next);
   }, []);
 
-  // The 10-second turn, drawn on the active tab's bar (a frame loop: it
-  // stops by itself while the browser tab is hidden).
+  // The card's size, for its outline (an SVG rectangle as big as the card).
+  const box = useRef(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setSize({ w: Math.round(width), h: Math.round(height) });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [count]);
+
+  // The 13-second turn, drawn as the card's outline (a frame loop: it stops
+  // by itself while the browser tab is hidden).
   useEffect(() => {
     if (count < 2) return undefined;
     let frame;
@@ -243,7 +276,7 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
       last = now;
       if (!pausedRef.current) elapsed.current += dt;
       const done = Math.min(elapsed.current / TURN_MS, 1);
-      if (fill.current) fill.current.style.transform = `scaleX(${done})`;
+      if (outline.current) outline.current.style.strokeDashoffset = String(100 * (1 - done));
       if (done >= 1) show((activeRef.current + 1) % count);
       frame = requestAnimationFrame(tick);
     };
@@ -264,12 +297,16 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
   if (count === 0) return null;
 
   const labelOf = (item) => (isContest(item)
-    ? t('contests.kind', 'Convocatoria')
-    : t('workshops.form.audienceGeneral', 'Taller'));
+    ? t('workshops.spotlight.labelCall', 'Próxima convocatoria')
+    : t('workshops.spotlight.labelWorkshop', 'Próximo taller'));
+  const kind = isContest(items[active]) ? 'call' : 'workshop';
+  // The outline sits on the card's edge (rounded like it), 3px wide.
+  const inset = 1.5;
 
   return (
     <section
-      className={`ws-spot ${paused ? 'is-paused' : ''}`}
+      ref={box}
+      className={`ws-spot ws-spot--${kind} ${paused ? 'is-paused' : ''}`}
       aria-roledescription={t('workshops.spotlight.carousel', 'carrusel')}
       aria-label={t('workshops.spotlight.label', 'Próximo taller y próxima convocatoria')}
       // A mouse over it, or the keyboard inside it, holds the turns (a tap on
@@ -291,7 +328,7 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
               style={cover ? { '--cover': `url("${cover}")` } : undefined}
               role="group"
               aria-roledescription={t('workshops.spotlight.slide', 'tarjeta')}
-              aria-label={`${i + 1} / ${count}: ${item.title_workshop}`}
+              aria-label={`${i + 1} / ${count}: ${labelOf(item)}: ${item.title_workshop}`}
               aria-hidden={!isActive}
               {...(!isActive ? { inert: '' } : {})}
             >
@@ -307,37 +344,35 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
       </div>
 
       {count > 1 && (
-        <div className="ws-spot__nav">
-          {items.map((item, i) => (
-            <button
-              key={i}
-              type="button"
-              className={`ws-spot__tab ${i === active ? 'is-active' : ''}`}
-              onClick={() => show(i)}
-              aria-current={i === active ? 'true' : undefined}
-              aria-label={`${labelOf(item)}: ${item.title_workshop}`}
-            >
-              <span className="ws-spot__tab-label">{labelOf(item)}</span>
-              <span className="ws-spot__bar" aria-hidden="true">
-                <span
-                  className="ws-spot__fill"
-                  ref={i === active ? fill : undefined}
-                  style={i === active ? undefined : { transform: 'scaleX(0)' }}
-                />
-              </span>
-            </button>
-          ))}
-          <button
-            type="button"
-            className="ws-spot__pause"
-            onClick={() => setStopped((s) => !s)}
-            aria-pressed={stopped}
-            aria-label={stopped ? t('workshops.spotlight.play', 'Reanudar') : t('workshops.spotlight.pause', 'Pausar')}
-            title={stopped ? t('workshops.spotlight.play', 'Reanudar') : t('workshops.spotlight.pause', 'Pausar')}
-          >
-            {stopped ? <Play size={15} /> : <Pause size={15} />}
-          </button>
-        </div>
+        <>
+          {/* The time left of this card: its outline, drawn little by little. */}
+          {size.w > 0 && (
+            <svg className="ws-spot__outline" width={size.w} height={size.h} aria-hidden="true">
+              <rect
+                ref={outline}
+                x={inset}
+                y={inset}
+                width={Math.max(0, size.w - inset * 2)}
+                height={Math.max(0, size.h - inset * 2)}
+                rx={16 - inset}
+                pathLength="100"
+              />
+            </svg>
+          )}
+          <div className="ws-spot__dots">
+            {items.map((item, i) => (
+              <button
+                key={i}
+                type="button"
+                className={`ws-spot__dot ${i === active ? 'is-active' : ''}`}
+                onClick={() => show(i)}
+                aria-current={i === active ? 'true' : undefined}
+                aria-label={`${labelOf(item)}: ${item.title_workshop}`}
+                title={labelOf(item)}
+              />
+            ))}
+          </div>
+        </>
       )}
     </section>
   );

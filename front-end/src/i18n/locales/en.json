@@ -391,7 +391,7 @@
   "notifications.newArticle.title": "New article published",
   "notifications.newProject.title": "New project published",
   "workshops.title": "Workshops and open calls",
-  "workshops.subtitle": "Workshops to learn by doing and open calls to get published in the magazine. This is how they work:",
+  "workshops.subtitle": "Workshops to learn by doing and open calls to get published in the magazine.",
   "workshops.empty": "No workshops scheduled yet.",
   "workshops.full": "Full",
   "workshops.status.open": "Places left",
@@ -2228,8 +2228,6 @@
   "workshops.spotlight.label": "Next workshop and next open call",
   "workshops.spotlight.carousel": "carousel",
   "workshops.spotlight.slide": "card",
-  "workshops.spotlight.pause": "Pause",
-  "workshops.spotlight.play": "Resume",
   "workshops.spotlight.today": "Today",
   "workshops.spotlight.tomorrow": "Tomorrow",
   "workshops.spotlight.inDays_one": "In {{count}} day",
@@ -2296,5 +2294,9 @@
   "contests.intro.send": "While sign-ups are open, send your work from the open call's page; you only need an account.",
   "contests.intro.review": "The team reviews the works, and the accepted ones are published in the section of the magazine the open call names.",
   "contests.intro.vote": "The published works are put to the vote; in open calls with prizes a jury decides.",
-  "contests.intro.dates": "The sign-up and results dates are on each card and in the filters' calendar."
+  "contests.intro.dates": "The sign-up and results dates are on each card and in the filters' calendar.",
+  "workshops.intro.toggle": "How workshops and open calls work",
+  "workshops.spotlight.labelWorkshop": "Next workshop",
+  "workshops.spotlight.labelKids": "Next kids’ workshop",
+  "workshops.spotlight.labelCall": "Next open call"
 }

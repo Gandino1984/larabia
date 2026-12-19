@@ -1181,3 +1181,13 @@
 .workshop-card-request--pay { background: #2fae58; color: #07130b; }
 .workshop-card-request--pay:hover,
 .workshop-card-request--pay:focus-visible { background: #3fd174; }
+
+/* The page title with the (i) button of «Cómo funcionan» on its right. */
+.workshops-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.workshops-title-row h1 {
+  min-width: 0;
+}

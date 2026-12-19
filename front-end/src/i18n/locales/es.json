@@ -391,7 +391,7 @@
   "notifications.newArticle.title": "Nuevo artículo publicado",
   "notifications.newProject.title": "Nuevo proyecto publicado",
   "workshops.title": "Talleres y convocatorias",
-  "workshops.subtitle": "Talleres para aprender haciendo y convocatorias para publicar en la revista. Así funcionan:",
+  "workshops.subtitle": "Talleres para aprender haciendo y convocatorias para publicar en la revista.",
   "workshops.empty": "Todavía no hay talleres programados.",
   "workshops.full": "Completo",
   "workshops.status.open": "Plazas libres",
@@ -2228,8 +2228,6 @@
   "workshops.spotlight.label": "Próximo taller y próxima convocatoria",
   "workshops.spotlight.carousel": "carrusel",
   "workshops.spotlight.slide": "tarjeta",
-  "workshops.spotlight.pause": "Pausar",
-  "workshops.spotlight.play": "Reanudar",
   "workshops.spotlight.today": "Hoy",
   "workshops.spotlight.tomorrow": "Mañana",
   "workshops.spotlight.inDays_one": "Dentro de {{count}} día",
@@ -2296,5 +2294,9 @@
   "contests.intro.send": "Mientras la inscripción está abierta, envía tu obra desde la página de la convocatoria; solo necesitas una cuenta.",
   "contests.intro.review": "El equipo revisa las obras y las aceptadas se publican en la sección de la revista que indica la convocatoria.",
   "contests.intro.vote": "Las obras publicadas se votan; en las convocatorias con premios decide un jurado.",
-  "contests.intro.dates": "Las fechas de inscripción y de resultados están en cada tarjeta y en el calendario de los filtros."
+  "contests.intro.dates": "Las fechas de inscripción y de resultados están en cada tarjeta y en el calendario de los filtros.",
+  "workshops.intro.toggle": "Cómo funcionan los talleres y las convocatorias",
+  "workshops.spotlight.labelWorkshop": "Próximo taller",
+  "workshops.spotlight.labelKids": "Próximo taller infantil",
+  "workshops.spotlight.labelCall": "Próxima convocatoria"
 }

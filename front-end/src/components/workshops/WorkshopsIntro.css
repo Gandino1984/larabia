@@ -4,7 +4,64 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
-  margin: -0.75rem 0 2rem;
+  padding: 0 0 2rem;
+}
+
+/* Folded until the (i) button beside the title opens it: it slides down
+   where it is (and back up), taking no room while closed. */
+.ws-intro-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -0.75rem;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.3s ease;
+}
+.ws-intro-fold.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.ws-intro-fold__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.ws-intro-fold .ws-intro {
+  transform: translateY(-12px);
+  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.ws-intro-fold.is-open .ws-intro {
+  transform: none;
+}
+
+/* The (i) button, right of the page title. */
+.ws-intro-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid #1a1a1a;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1a1a1a;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.ws-intro-toggle:hover,
+.ws-intro-toggle:focus-visible,
+.ws-intro-toggle[aria-expanded='true'] {
+  background: #1a1a1a;
+  color: #ffffff;
+}
+.ws-intro-toggle:focus-visible {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-intro-fold .ws-intro { transform: none; }
 }
 .ws-intro__col {
   min-width: 0;

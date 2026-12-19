@@ -1,7 +1,8 @@
 // front-end/src/components/workshops/WorkshopsIntro.jsx
 //
 // Under the title of Talleres y convocatorias: how they work and how to get
-// in (user, 2026-12-19). Workshops: book a place with a Google account; free
+// in (user, 2026-12-19). Folded: the (i) button beside the title (`open`,
+// WorkshopsList) slides it open where it is, and back. Workshops: book a place with a Google account; free
 // ones for anyone, ones for socios/as (non-members pay online — said only
 // while payments are open to this reader); full: ask for an extra place,
 // once. Open calls: send the work while sign-ups are open, the team reviews
@@ -11,13 +12,20 @@ import { Users, Megaphone } from 'lucide-react';
 import { useSubscription } from '../../app_context/SubscriptionContext';
 import './WorkshopsIntro.css';
 
-function WorkshopsIntro() {
+function WorkshopsIntro({ open = false }) {
   const { t } = useTranslation();
   const subscription = useSubscription();
   // Non-members can pay a place online (Stripe on, open to this reader).
   const paymentsOpen = !!(subscription?.enabled && subscription?.canJoin);
 
   return (
+    <div
+      id="ws-intro"
+      className={`ws-intro-fold ${open ? 'is-open' : ''}`}
+      aria-hidden={!open}
+      {...(!open ? { inert: '' } : {})}
+    >
+    <div className="ws-intro-fold__inner">
     <section className="ws-intro" aria-label={t('workshops.intro.label', 'Cómo funcionan')}>
       <div className="ws-intro__col">
         <h2 className="ws-intro__title"><Users size={18} aria-hidden="true" /> {t('workshops.tabGeneral', 'Talleres')}</h2>
@@ -41,6 +49,8 @@ function WorkshopsIntro() {
         </ul>
       </div>
     </section>
+    </div>
+    </div>
   );
 }
 

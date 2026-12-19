@@ -391,7 +391,7 @@
   "notifications.newArticle.title": "Artikulu berria argitaratu da",
   "notifications.newProject.title": "Proiektu berria argitaratu da",
   "workshops.title": "Tailerrak eta deialdiak",
-  "workshops.subtitle": "Eginez ikasteko tailerrak eta aldizkarian argitaratzeko deialdiak. Honela funtzionatzen dute:",
+  "workshops.subtitle": "Eginez ikasteko tailerrak eta aldizkarian argitaratzeko deialdiak.",
   "workshops.empty": "Oraindik ez dago tailerrik antolatuta.",
   "workshops.full": "Beteta",
   "workshops.status.open": "Leku libreak",
@@ -2228,8 +2228,6 @@
   "workshops.spotlight.label": "Hurrengo tailerra eta hurrengo deialdia",
   "workshops.spotlight.carousel": "karrusela",
   "workshops.spotlight.slide": "txartela",
-  "workshops.spotlight.pause": "Gelditu",
-  "workshops.spotlight.play": "Jarraitu",
   "workshops.spotlight.today": "Gaur",
   "workshops.spotlight.tomorrow": "Bihar",
   "workshops.spotlight.inDays_one": "{{count}} egun barru",
@@ -2296,5 +2294,9 @@
   "contests.intro.send": "Izen-ematea zabalik dagoen bitartean, bidali zure lana deialdiaren orritik; kontu bat besterik ez duzu behar.",
   "contests.intro.review": "Taldeak lanak berrikusten ditu, eta onartutakoak deialdiak adierazten duen aldizkariko atalean argitaratzen dira.",
   "contests.intro.vote": "Argitaratutako lanak bozkatu egiten dira; sariak dituzten deialdietan epaimahai batek erabakitzen du.",
-  "contests.intro.dates": "Izen-ematearen eta emaitzen datak txartel bakoitzean eta iragazkien egutegian daude."
+  "contests.intro.dates": "Izen-ematearen eta emaitzen datak txartel bakoitzean eta iragazkien egutegian daude.",
+  "workshops.intro.toggle": "Nola funtzionatzen duten tailerrek eta deialdiek",
+  "workshops.spotlight.labelWorkshop": "Hurrengo tailerra",
+  "workshops.spotlight.labelKids": "Hurrengo haurrentzako tailerra",
+  "workshops.spotlight.labelCall": "Hurrengo deialdia"
 }

@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../utils/locale';
-import { Calendar, MapPin, Users, Lock, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Plus, Hourglass, HandHelping, CreditCard } from 'lucide-react';
+import { Calendar, MapPin, Users, Lock, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Plus, Hourglass, HandHelping, CreditCard, Info } from 'lucide-react';
 import { useUI } from '../../app_context/UIContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import { useAuth } from '../../app_context/AuthContext';
@@ -78,6 +78,8 @@ function WorkshopsList() {
     reserveWorkshop, setDetailFocus, startWorkshopCheckout
   } = useWorkshop();
   const [tab, setTab] = useState('workshops');
+  // «Cómo funcionan» (WorkshopsIntro): folded until (i) opens it.
+  const [introOpen, setIntroOpen] = useState(false);
   // Every filter (WorkshopFilters): search, calendar days / month,
   // instructor, audience, places, access, order, and `when` — the finished
   // ones, shown by default ('all'), hidden with its switch ('upcoming').
@@ -365,7 +367,21 @@ function WorkshopsList() {
       <div className="workshops-container">
         <header className="workshops-header">
           <div className="workshops-header-content">
-            <h1>{t('workshops.title')}</h1>
+            {/* The title and, right of it, (i): how they work (WorkshopsIntro). */}
+            <div className="workshops-title-row">
+              <h1>{t('workshops.title')}</h1>
+              <button
+                type="button"
+                className="ws-intro-toggle"
+                onClick={() => setIntroOpen((o) => !o)}
+                aria-expanded={introOpen}
+                aria-controls="ws-intro"
+                aria-label={t('workshops.intro.toggle', 'Cómo funcionan los talleres y las convocatorias')}
+                title={t('workshops.intro.label', 'Cómo funcionan')}
+              >
+                <Info size={20} aria-hidden="true" />
+              </button>
+            </div>
             <p className="workshops-subtitle">{t('workshops.subtitle')}</p>
           </div>
           {/* Right of the title and its description, on phones too (shorter
@@ -384,8 +400,8 @@ function WorkshopsList() {
           )}
         </header>
 
-        {/* How they work and how to get in. */}
-        <WorkshopsIntro />
+        {/* How they work and how to get in: folded, (i) opens it. */}
+        <WorkshopsIntro open={introOpen} />
 
         <>
             {spotFor && <WorkshopSpotDialog workshop={spotFor} onClose={() => setSpotFor(null)} />}
