@@ -1003,7 +1003,8 @@
 /* ---- The spotlight (WorkshopsList): the next workshop and the next
    convocatoria, full width above the folder. ---- */
 .workshops-showcase {
-  margin: 0 0 2.25rem;
+  /* Room above and below (user, 2026-12-19): more on wide screens. */
+  margin: clamp(1.75rem, 4vw, 2.75rem) 0 clamp(2.25rem, 5vw, 3.5rem);
 }
 
 /* ---- The folder (WorkshopsList) ----
