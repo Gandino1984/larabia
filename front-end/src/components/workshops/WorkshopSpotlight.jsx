@@ -214,7 +214,7 @@ function CallSlide({ call: w, onParticipate }) {
         <span className="ws-spot__count"><Users size={14} aria-hidden="true" /> {t('contests.signedUp', { count: w.reservation_count || 0 })}</span>
       </div>
       <div className="ws-spot__actions">
-        <button type="button" className="ws-spot__gray" onClick={() => onParticipate(w)}>
+        <button type="button" className="ws-spot__gray ws-spot__gray--end" onClick={() => onParticipate(w)}>
           {open
             ? <><Send size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.send', 'Enviar mi propuesta')} /></>
             : <><Eye size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.viewCall', 'Ver convocatoria')} /></>}

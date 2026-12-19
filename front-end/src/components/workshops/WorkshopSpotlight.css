@@ -458,7 +458,7 @@
 .ws-spot__gray:focus-visible .roll__line {
   transform: translateY(-100%);
 }
-/* «Ver taller» at the right end of its row. */
+/* «Ver taller» and «Enviar mi propuesta» at the right end of their row. */
 .ws-spot__gray--end {
   margin-left: auto;
 }
