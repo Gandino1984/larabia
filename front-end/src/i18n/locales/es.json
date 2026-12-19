@@ -2260,5 +2260,9 @@
   "workshops.filters.audienceGeneral": "Generales",
   "workshops.filters.audienceKids": "Infantiles",
   "workshops.filters.view": "Vista",
-  "workshops.calendar.field": "Fecha"
+  "workshops.calendar.field": "Fecha",
+  "workshops.filters.finished_one": "Talleres finalizados ({{count}})",
+  "workshops.filters.finished_other": "Talleres finalizados ({{count}})",
+  "contests.filters.finished_one": "Convocatorias finalizadas ({{count}})",
+  "contests.filters.finished_other": "Convocatorias finalizadas ({{count}})"
 }

@@ -88,50 +88,6 @@
   .workshops-header-content h1 { font-size: 1.5rem; }
 }
 
-/* ---- Sections: Talleres / Talleres infantiles ---- */
-.workshops-tabs {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin: 0 auto 2rem;
-}
-.workshops-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.65rem 1.2rem;
-  border: none;
-  border-radius: 6px;
-  background: lightgray;
-  color: #1a1a1a;
-  font-family: 'Source Code Pro', monospace;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-.workshops-tab:hover,
-.workshops-tab.is-active {
-  background: #000000;
-  color: #ffffff;
-}
-.workshops-tab__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.12);
-  font-size: 0.75rem;
-}
-.workshops-tab.is-active .workshops-tab__count,
-.workshops-tab:hover .workshops-tab__count {
-  background: rgba(255, 255, 255, 0.22);
-}
-
 /* ---- Access gate (workshops are for subscribers) ---- */
 .workshops-gate {
   display: flex;
@@ -210,19 +166,6 @@
 }
 .workshop-card-authors {
   color: #9a9a9a;
-}
-
-/* ---- Toolbar: sections (tabs) + grid / carousel toggle ---- */
-.workshops-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem 1.25rem;
-  margin: 0 auto 2rem;
-}
-.workshops-toolbar .workshops-tabs {
-  margin: 0;
 }
 
 /* ---- Carousel: one track of cards (same arrows / drag as the articles) ---- */
@@ -331,23 +274,6 @@
 .workshops-create-btn:focus-visible {
   background: #3a3a3a;
 }
-/* «Mis talleres» (whoever manages a workshop) next to «Crear taller». */
-.workshops-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-.workshops-create-btn--ghost {
-  border: 2px solid #000000;
-  background: transparent;
-  color: #000000;
-}
-.workshops-create-btn--ghost:hover,
-.workshops-create-btn--ghost:focus-visible {
-  background: #000000;
-  color: #ffffff;
-}
-
 /* Workshop page cover: lower, keeping the image's proportion (scaled down
    whole — no crop, no stretch), centered on a neutral band. */
 .workshop-detail-cover {
@@ -923,33 +849,6 @@
   font-size: 0.75rem;
 }
 
-/* «Mostrar talleres finalizados» (under the tabs). */
-.workshops-past-toggle-row {
-  display: flex;
-  justify-content: center;
-  margin: -1rem 0 1.5rem;
-}
-.workshops-past-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 40px;
-  padding: 0.5rem 1rem;
-  border: 2px solid #1a1a1a;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #1a1a1a;
-  font-family: 'Source Code Pro', monospace;
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.workshops-past-toggle:hover,
-.workshops-past-toggle.is-on {
-  background: #1a1a1a;
-  color: #ffffff;
-}
-
 /* The card of a shared link opened signed out (WorkshopsList): a gold ring
    that pulses a few times. */
 .workshop-card.is-shared {
@@ -1211,9 +1110,35 @@
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
-/* Inside the folder the «finalizados» row has no tabs to tuck under. */
-.ws-folder .workshops-past-toggle-row {
-  margin: 0 0 1.25rem;
+/* Top of the folder: the «Filtros» dropdown. */
+.ws-folder__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1.4rem;
+}
+
+/* «Crear taller» right of the title and its description, phones included
+   («Crear» there). */
+.workshops-header {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.workshops-header-content {
+  flex: 1;
+  min-width: 0;
+}
+.workshops-header-create {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.workshops-header-create__short {
+  display: none;
+}
+@media (max-width: 599px) {
+  .workshops-header-create__long { display: none; }
+  .workshops-header-create__short { display: inline; }
+  .workshops-header-create { padding: 0.65rem 0.9rem; }
 }
 
 @media (min-width: 600px) {

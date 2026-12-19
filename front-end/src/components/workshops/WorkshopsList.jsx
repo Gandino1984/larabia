@@ -4,13 +4,14 @@
 // the spotlight (the next workshop and the next convocatoria, taking turns —
 // WorkshopSpotlight). Below, a paper folder with two tabs — Talleres and
 // Convocatorias: the one picked comes to the front, joined to the folder;
-// the other stays behind. Inside: the filters (with the children's workshops
-// as «Público», the calendar folded behind its button, and the grid /
-// carousel switch) and the cards, each saying what it is.
+// the other stays behind. Inside: the «Filtros» dropdown (every filter — the
+// children's workshops as «Público», the calendar, the grid / carousel
+// switch, the finished ones — and «Mis talleres y convocatorias») and the
+// cards, each saying what it is. «Crear taller» sits right of the title.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../utils/locale';
-import { Calendar, MapPin, Users, Lock, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Plus, CalendarDays, Hourglass, HandHelping, History } from 'lucide-react';
+import { Calendar, MapPin, Users, Lock, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Plus, Hourglass, HandHelping } from 'lucide-react';
 import { useUI } from '../../app_context/UIContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import { useAuth } from '../../app_context/AuthContext';
@@ -76,12 +77,10 @@ function WorkshopsList() {
     reserveWorkshop, setDetailFocus
   } = useWorkshop();
   const [tab, setTab] = useState('workshops');
-  // Search / month / instructor / spots / order (WorkshopFilters); `when`
-  // is the «Ocultar / Mostrar talleres finalizados» button ('all', the
-  // default, | 'upcoming').
+  // Every filter (WorkshopFilters): search, calendar days / month,
+  // instructor, audience, places, access, order, and `when` — the finished
+  // ones, shown by default ('all'), hidden with its switch ('upcoming').
   const [filters, setFilters] = useState(EMPTY_WORKSHOP_FILTERS);
-  const showPast = filters.when !== 'upcoming';
-  const togglePast = () => setFilters(prev => ({ ...prev, when: prev.when === 'upcoming' ? 'all' : 'upcoming' }));
   // Admins and super admins create workshops (the workshop editor, also from
   // Admin → Talleres); «Mis talleres» for whoever manages one — its
   // talleristas on the team, like an article's authors.
@@ -348,19 +347,19 @@ function WorkshopsList() {
             <h1>{t('workshops.title')}</h1>
             <p className="workshops-subtitle">{t('workshops.subtitle')}</p>
           </div>
-          {managesAny && (
-            <div className="workshops-header-actions">
-              <button type="button" className="workshops-create-btn workshops-create-btn--ghost" onClick={() => navigateToMyWorkshops('talleres')}>
-                <CalendarDays size={18} />
-                <span>{t('workshops.editor.mine.button', 'Mis talleres y convocatorias')}</span>
-              </button>
-              {canCreateWorkshop && (
-                <button type="button" className="workshops-create-btn" onClick={() => navigateToWorkshopEditor(null, 'talleres', contestsTab ? 'contest' : 'workshop')}>
-                  <Plus size={18} />
-                  <span>{contestsTab ? t('contests.create', 'Crear convocatoria') : t('workshops.create', 'Crear taller')}</span>
-                </button>
-              )}
-            </div>
+          {/* Right of the title and its description, on phones too (shorter
+              there: «Crear»). «Mis talleres y convocatorias» is in «Filtros». */}
+          {canCreateWorkshop && (
+            <button
+              type="button"
+              className="workshops-create-btn workshops-header-create"
+              onClick={() => navigateToWorkshopEditor(null, 'talleres', contestsTab ? 'contest' : 'workshop')}
+              aria-label={contestsTab ? t('contests.create', 'Crear convocatoria') : t('workshops.create', 'Crear taller')}
+            >
+              <Plus size={18} aria-hidden="true" />
+              <span className="workshops-header-create__long">{contestsTab ? t('contests.create', 'Crear convocatoria') : t('workshops.create', 'Crear taller')}</span>
+              <span className="workshops-header-create__short" aria-hidden="true">{t('common.buttons.create', 'Crear')}</span>
+            </button>
           )}
         </header>
 
@@ -405,38 +404,18 @@ function WorkshopsList() {
               </div>
               <div className="ws-folder__panel" id="ws-folder-panel" role="tabpanel" aria-labelledby={`ws-folder-tab-${tab}`}>
 
-            {/* The finished workshops, greyed out after the upcoming ones:
-                shown by default, the button hides them (only when this tab
-                has some). Dark while they're hidden — not the default. */}
-            {pastCount > 0 && (
-            <div className="workshops-past-toggle-row">
-              <button
-                type="button"
-                className={`workshops-past-toggle ${showPast ? '' : 'is-on'}`}
-                onClick={togglePast}
-              >
-                <History size={16} />
-                <span>
-                  {contestsTab
-                    ? (showPast
-                      ? t('contests.past.hide', 'Ocultar convocatorias finalizadas')
-                      : t('contests.past.show', { count: pastCount, defaultValue: 'Mostrar convocatorias finalizadas ({{count}})' }))
-                    : showPast
-                    ? t('workshops.past.hide', 'Ocultar talleres finalizados')
-                    : t('workshops.past.show', { count: pastCount, defaultValue: 'Mostrar talleres finalizados ({{count}})' })}
-                </span>
-              </button>
+            <div className="ws-folder__toolbar">
+              <WorkshopFilters
+                workshops={tabWorkshops}
+                filters={filters}
+                onChange={setFilters}
+                contests={contestsTab}
+                calendar={calendar}
+                viewToggle={viewToggle}
+                pastCount={pastCount}
+                onMine={managesAny ? () => navigateToMyWorkshops('talleres') : null}
+              />
             </div>
-            )}
-
-            <WorkshopFilters
-              workshops={tabWorkshops}
-              filters={filters}
-              onChange={setFilters}
-              contests={contestsTab}
-              calendar={calendar}
-              viewToggle={viewToggle}
-            />
 
             {/* The cards, re-keyed per tab: they come in with a short slide
                 (the filters above stay as they are — the calendar too). */}

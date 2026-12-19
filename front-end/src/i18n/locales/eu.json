@@ -2260,5 +2260,9 @@
   "workshops.filters.audienceGeneral": "Orokorrak",
   "workshops.filters.audienceKids": "Haurrentzakoak",
   "workshops.filters.view": "Ikuspegia",
-  "workshops.calendar.field": "Data"
+  "workshops.calendar.field": "Data",
+  "workshops.filters.finished_one": "Amaitutako tailerrak ({{count}})",
+  "workshops.filters.finished_other": "Amaitutako tailerrak ({{count}})",
+  "contests.filters.finished_one": "Amaitutako deialdiak ({{count}})",
+  "contests.filters.finished_other": "Amaitutako deialdiak ({{count}})"
 }

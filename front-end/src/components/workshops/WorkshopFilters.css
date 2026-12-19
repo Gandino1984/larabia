@@ -1,165 +1,287 @@
-/* Workshops filter bar — on top of ArticleFilters.css (light tone). Labels in
-   dark text (the page is white), plus the search box. */
-.workshop-filters {
-  --af-label: #2a2a2a;
-  margin-bottom: 1.75rem;
+/* The workshops page's filters (WorkshopFilters.jsx): a «Filtros» button
+   that opens a dropdown menu with the header «Más» look — dark, items that
+   grow a white line on their left, accordions inside. Mobile first: the
+   menu takes the folder's width; wider, 380px. Values and options keep
+   their case; only the real buttons (Filtros, the actions) are capitals. */
+.ws-filters {
+  position: relative;
+  display: inline-block;
+  z-index: 20;
 }
-.workshop-filters__search {
-  flex: 2 1 220px;
-  max-width: 320px;
+
+.ws-filters__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border: 2px solid #1a1a1a;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
 }
-.workshop-filters__search-box {
+.ws-filters__btn:hover,
+.ws-filters__btn:focus-visible,
+.ws-filters.is-open .ws-filters__btn {
+  background: #1a1a1a;
+  color: #ffffff;
+}
+.ws-filters__btn:focus-visible {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 2px;
+}
+.ws-filters__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #1a1a1a;
+  color: #ffffff;
+  font-size: 0.72rem;
+}
+.ws-filters__btn:hover .ws-filters__badge,
+.ws-filters.is-open .ws-filters__badge {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+.ws-filters__chevron {
+  flex-shrink: 0;
+  transition: transform 0.25s ease;
+}
+.ws-filters.is-open .ws-filters__btn .ws-filters__chevron,
+.ws-filters__group.is-open > .ws-filters__group-btn .ws-filters__chevron {
+  transform: rotate(180deg);
+}
+
+/* ---- The menu ---- */
+.ws-filters__menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: min(380px, calc(100vw - 4rem));
+  max-height: min(75vh, 680px);
+  margin-top: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem 0;
+  border-radius: 8px;
+  background: #1a1a1a;
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.ws-filters__search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.35rem 0.75rem 0.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #bdbdbd;
+}
+.ws-filters__search:focus-within {
+  border-color: #ffffff;
+}
+.ws-filters__search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #ffffff;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.88rem;
+}
+.ws-filters__search input::placeholder {
+  color: #9a9a9a;
+}
+
+/* An item: like «Más»'s — full width, a line grows on the left. */
+.ws-filters__item {
   position: relative;
   display: flex;
   align-items: center;
-}
-.workshop-filters__search-box svg {
-  position: absolute;
-  left: 0.7rem;
-  color: #1a1a1a;
-  pointer-events: none;
-}
-.workshop-filters__search-box input {
+  gap: 0.6rem;
   width: 100%;
-  min-height: 40px;
-  padding: 0.55rem 0.8rem 0.55rem 2.1rem;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
   border: none;
-  border-radius: 6px;
-  background: var(--af-bg);
-  color: var(--af-ink);
+  background: transparent;
+  color: #ffffff;
   font-family: 'Source Code Pro', monospace;
   font-size: 0.85rem;
-  font-weight: 600;
-}
-.workshop-filters__search-box input::placeholder {
-  color: #555555;
-  font-weight: 500;
-}
-.workshop-filters__search-box input:focus-visible {
-  outline: 2px solid #000000;
-  outline-offset: 2px;
-}
-@media (max-width: 700px) {
-  .workshop-filters__search {
-    grid-column: 1 / -1;
-    max-width: none;
-  }
-}
-
-/* «Filtros» + «Calendario» on small screens (wider, the bar is always open
-   and «Calendario» is one of its fields). */
-.workshop-filters__toggles {
-  display: contents;
-}
-.workshop-filters__calendar-toggle.is-on {
-  background-color: var(--af-hover-bg);
-  color: var(--af-hover-ink);
-}
-@media (max-width: 700px) {
-  .workshop-filters__toggles {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.6rem;
-  }
-  .workshop-filters__toggles .article-filters__toggle {
-    margin: 0;
-  }
-  /* Phones: «Calendario» is beside «Filtros», not in the folded bar. */
-  .workshop-filters__date {
-    display: none;
-  }
-}
-
-/* «Calendario» in the bar: a button like the dropdowns, with a chevron that
-   turns while the calendar is open. */
-.workshop-filters__date {
-  min-width: 175px;
-}
-.workshop-filters__calendar-btn svg {
-  flex-shrink: 0;
-}
-.workshop-filters__calendar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  width: 100%;
-  min-height: 40px;
-  padding: 0.55rem 0.8rem;
-  border: none;
-  border-radius: 6px;
-  background: var(--af-bg);
-  color: var(--af-ink);
-  font-family: 'Source Code Pro', monospace;
-  font-size: 0.85rem;
-  font-weight: 700;
+  text-align: left;
   text-transform: none;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background 0.2s ease;
 }
-.workshop-filters__calendar-btn:hover,
-.workshop-filters__calendar-btn:focus-visible,
-.workshop-filters__calendar-btn.is-on {
-  background: var(--af-hover-bg);
-  color: var(--af-hover-ink);
+.ws-filters__item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: #ffffff;
+  transform: scaleY(0);
+  transition: transform 0.22s ease;
 }
-.workshop-filters__calendar-btn:focus-visible {
-  outline: 2px solid var(--af-hover-bg);
-  outline-offset: 2px;
+.ws-filters__item:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
-.workshop-filters__chevron {
+@media (hover: hover) {
+  .ws-filters__item:hover::before { transform: scaleY(1); }
+}
+.ws-filters__item:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.1);
+}
+.ws-filters__item:focus-visible::before { transform: scaleY(1); }
+
+.ws-filters__label {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+.ws-filters__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #bdbdbd;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-filters__group-btn .ws-filters__chevron {
   margin-left: auto;
-  transition: transform 0.3s ease;
+  color: #9a9a9a;
 }
-.workshop-filters__calendar-btn.is-on .workshop-filters__chevron {
-  transform: rotate(180deg);
+.ws-filters__value + .ws-filters__chevron {
+  margin-left: 0;
 }
-.workshop-filters__calendar-btn.is-on .article-filters__badge {
-  background: var(--af-hover-ink);
-  color: var(--af-hover-bg);
+.ws-filters__group.is-open > .ws-filters__group-btn {
+  background: rgba(255, 255, 255, 0.06);
 }
 
-/* Grid / carousel, with the filters (phones always get the list). */
-.workshop-filters__view .workshops-view-toggle {
-  align-self: flex-start;
+/* An accordion opens by sliding down (and folds back). */
+.ws-filters__fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
+.ws-filters__group.is-open > .ws-filters__fold {
+  grid-template-rows: 1fr;
+}
+.ws-filters__fold-inner {
+  min-height: 0;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ws-filters__option {
+  justify-content: space-between;
+  padding-left: 2rem;
+  color: #dedede;
+}
+.ws-filters__option.is-on {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* The calendar inside the menu (its own light card). */
+.ws-filters__calendar {
+  padding: 0.6rem 0.6rem 0.75rem;
+}
+.ws-filters__calendar .ws-cal {
+  box-shadow: none;
+}
+
+/* A row with its own control: Vista, the finished ones. */
+.ws-filters__row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 52px;
+  padding: 0.45rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.85rem;
+}
+.ws-filters__row .ws-filters__label {
+  flex: 1;
+  flex-shrink: 1;
+  min-width: 0;
+}
+.ws-filters__view .workshops-view-toggle {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+/* Phones always show the list: no Vista. */
 @media (max-width: 768px) {
-  .workshop-filters__view {
+  .ws-filters__view {
     display: none;
   }
 }
 
-/* The calendar slides down under the bar, and back up. Closed it takes no
-   room (and can't be reached: inert). */
-.workshop-filters__calendar-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  width: 100%;
-  margin-top: 0;
-  opacity: 0;
-  transition:
-    grid-template-rows 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
-    margin-top 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
-    opacity 0.3s ease;
+/* A switch (on: white track, knob to the right). */
+.ws-filters__switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease;
 }
-.workshop-filters__calendar-panel.is-open {
-  grid-template-rows: 1fr;
-  margin-top: 1.1rem;
-  opacity: 1;
+.ws-filters__knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #bdbdbd;
+  transition: transform 0.25s ease, background 0.25s ease;
 }
-.workshop-filters__calendar-inner {
-  min-height: 0;
-  overflow: hidden;
+.ws-filters__switch.is-on {
+  border-color: #ffffff;
+  background: #ffffff;
 }
-.workshop-filters__calendar-inner .ws-cal {
-  max-width: 400px;
-  margin: 0 auto 0.5rem;
-  transform: translateY(-16px);
-  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+.ws-filters__switch.is-on .ws-filters__knob {
+  transform: translateX(20px);
+  background: #1a1a1a;
 }
-.workshop-filters__calendar-panel.is-open .ws-cal {
-  transform: none;
+.ws-filters__switch:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
+
+/* «Mis talleres y convocatorias», «Limpiar filtros»: real buttons. */
+.ws-filters__actions {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.ws-filters__action {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .workshop-filters__calendar-inner .ws-cal { transform: none; }
+  .ws-filters__fold,
+  .ws-filters__item::before,
+  .ws-filters__chevron { transition: none; }
 }

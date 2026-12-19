@@ -2260,5 +2260,9 @@
   "workshops.filters.audienceGeneral": "General",
   "workshops.filters.audienceKids": "For kids",
   "workshops.filters.view": "View",
-  "workshops.calendar.field": "Date"
+  "workshops.calendar.field": "Date",
+  "workshops.filters.finished_one": "Finished workshops ({{count}})",
+  "workshops.filters.finished_other": "Finished workshops ({{count}})",
+  "contests.filters.finished_one": "Finished open calls ({{count}})",
+  "contests.filters.finished_other": "Finished open calls ({{count}})"
 }
