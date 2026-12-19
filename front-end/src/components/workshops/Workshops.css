@@ -174,10 +174,37 @@
   max-width: 85vw;
   scroll-snap-align: start;
 }
-@media (min-width: 1024px) {
-  /* Three cards per view. */
+/* 1024–1199px: three narrow, upright cards per view. */
+@media (min-width: 1024px) and (max-width: 1199px) {
   .workshops-carousel .workshop-card {
     flex-basis: calc((100% - 3rem) / 3);
+  }
+}
+/* Wide screens: two WIDE cards per view, laid out sideways — the poster a
+   column on the left (as tall as the card), the details and the options bar
+   on the right (user, 2026-12-19). Narrower screens keep the narrow,
+   upright card (below 1200px the details would be squeezed). */
+@media (min-width: 1200px) {
+  .workshops-carousel .workshop-card {
+    flex-basis: calc((100% - 2rem) / 2);
+    display: grid;
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .workshops-carousel .workshop-card-image {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    aspect-ratio: auto;
+    min-height: 100%;
+  }
+  .workshops-carousel .workshop-card-body {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 1.1rem 1.25rem 1.2rem;
+  }
+  .workshops-carousel .workshop-card-bar {
+    grid-column: 2;
+    grid-row: 2;
   }
 }
 
