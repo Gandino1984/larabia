@@ -1,6 +1,7 @@
 // back-end/routers/article_blocks_api_router.js
 import { Router } from "express";
 import articleBlocksApiController from "../controllers/article_blocks/article_blocks_api_controller.js";
+import { before, requireCreator } from "../utils/authHelper.js";
 
 const router = Router();
 
@@ -12,11 +13,13 @@ router.get("/by-id/:id_block", articleBlocksApiController.getById);
 router.post("/create", articleBlocksApiController.create);
 router.post(
     "/upload-image",
+    before(requireCreator), // who, before multer reads the file (50 MB in memory)
     articleBlocksApiController.uploadMiddleware,
     articleBlocksApiController.uploadImage
 );
 router.post(
     "/upload-audio",
+    before(requireCreator),
     articleBlocksApiController.audioUploadMiddleware,
     articleBlocksApiController.uploadAudio
 );

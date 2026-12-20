@@ -125,6 +125,24 @@ export async function requireCreator(req, res) {
     return user;
 }
 
+/** A plain positive whole number (an id from a header or a path), or null. */
+export function positiveId(value) {
+    return /^[1-9]\d{0,9}$/.test(String(value ?? '')) ? Number(value) : null;
+}
+
+/**
+ * Runs a check like the ones above as a step of its own — before multer, so
+ * nobody without permission gets a file received, written or renamed.
+ * `check(req, res)` sends its own 4xx and returns something falsy to stop.
+ */
+export const before = (check) => async (req, res, next) => {
+    try {
+        if (await check(req, res)) next();
+    } catch (err) {
+        next(err);
+    }
+};
+
 export default {
     getRequestUser,
     roleSnapshot,

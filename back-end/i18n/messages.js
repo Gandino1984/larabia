@@ -125,6 +125,7 @@ export const MESSAGES = {
     "El ID del taller es obligatorio": { en: "The workshop ID is required", eu: "Tailerraren IDa derrigorrezkoa da" },
     "El ID del usuario es obligatorio": { en: "The user ID is required", eu: "Erabiltzailearen IDa derrigorrezkoa da" },
     "El archivo es demasiado grande": { en: "The file is too large", eu: "Fitxategia handiegia da" },
+    "El archivo no es una imagen JPG, PNG, WebP o AVIF": { en: "The file isn't a JPG, PNG, WebP or AVIF image", eu: "Fitxategia ez da JPG, PNG, WebP edo AVIF irudi bat" },
     "El archivo es demasiado grande. Máximo 10MB permitido para procesamiento.": { en: "The file is too large. 10 MB at most can be processed.", eu: "Fitxategia handiegia da. Gehienez 10 MB prozesa daitezke." },
     "El archivo es demasiado grande. Máximo 10MB permitido.": { en: "The file is too large. 10 MB at most.", eu: "Fitxategia handiegia da. Gehienez 10 MB." },
     "El audio del paisaje sonoro no está listo": { en: "The soundscape audio isn’t ready", eu: "Soinu-paisaiaren audioa ez dago prest" },

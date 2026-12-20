@@ -2,6 +2,7 @@
 import { Router } from "express";
 import magazineWorkshopApiController from "../controllers/magazine_workshop/magazine_workshop_api_controller.js";
 import { handleWorkshopImageUpload } from "../middleware/MagazineUploadMiddleware.js";
+import { before } from "../utils/authHelper.js";
 import contestEntryApiController from "../controllers/magazine_workshop/contest_entry_api_controller.js";
 import callVoteApiController from "../controllers/magazine_workshop/call_vote_api_controller.js";
 import workshopPaymentApiController from "../controllers/magazine_workshop/workshop_payment_api_controller.js";
@@ -53,7 +54,7 @@ router.post("/spot-requests/:id_workshop", magazineWorkshopApiController.request
 router.delete("/spot-requests/:id_workshop", magazineWorkshopApiController.withdrawSpotRequest);   // withdraw own pending request
 router.post("/manage/:id_workshop/spot-requests/:id_user", magazineWorkshopApiController.respondSpotRequest); // managers: accept (capacity + 1) / decline
 router.post("/manage/:id_workshop/blocks", magazineWorkshopApiController.blockUser);             // managers: block someone
-router.post("/upload-cover-image", handleWorkshopImageUpload, magazineWorkshopApiController.uploadCoverImage); // managers: super admin, or its creator / talleristas on the team
+router.post("/upload-cover-image", before(magazineWorkshopApiController.mayUploadCover), handleWorkshopImageUpload, magazineWorkshopApiController.uploadCoverImage); // managers: super admin, or its creator / talleristas on the team
 
 // PATCH
 router.patch("/update/:id_workshop", magazineWorkshopApiController.update);         // managers: super admin, or its creator / talleristas on the team

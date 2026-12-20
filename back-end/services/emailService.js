@@ -56,15 +56,20 @@ const createTransporter = () => {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
     console.error('ERROR: Email credentials are missing!');
   }
+  const port = parseInt(process.env.EMAIL_PORT) || 587;
   return nodemailer.createTransport({
     host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-    port: parseInt(process.env.EMAIL_PORT) || 587,
-    secure: false,
+    port,
+    // 465: TLS from the start; 587: STARTTLS, required — never fall back to
+    // sending the password in the clear. The server's certificate is checked
+    // (security review, 2026-12-20: it wasn't — rejectUnauthorized: false —
+    // so anyone in between could pose as Gmail and read the password).
+    secure: port === 465,
+    requireTLS: port !== 465,
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS
-    },
-    tls: { rejectUnauthorized: false }
+    }
   });
 };
 

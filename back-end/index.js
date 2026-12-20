@@ -82,9 +82,21 @@ const EXTERNAL_PORT = config.app.port;
 // Files attached to «Espacio abierto» proposals are private (the team and the
 // sender download them through /open-space): never served from here.
 app.use('/uploads', (req, res, next) => (isPrivateUploadPath(req.path) ? res.status(404).end() : next()));
-// Serve uploaded magazine assets (article covers, block images, author profile pics, user profile pics, project covers)
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-app.use('/assets/images', express.static(path.join(__dirname, 'assets', 'images')));
+// Uploaded files are never pages (security review, 2026-12-20). Pictures,
+// sounds, videos and JSON are served as what they are — types a browser never
+// runs, and nosniff (above) stops it guessing otherwise. Anything else is
+// downloaded, not opened, and can't run scripts on this origin even if it
+// were (a sandbox CSP; not on media: Chrome then blocks an audio opened in
+// its own tab).
+const INLINE_FILE = /\.(webp|jpe?g|jfif|png|gif|avif|m4a|aac|mp3|mp4|ogg|oga|opus|webm|json)$/i;
+const uploadedFileHeaders = (res, filePath) => {
+    if (INLINE_FILE.test(filePath)) return;
+    res.setHeader('Content-Disposition', 'attachment');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+};
+// Serve uploaded magazine assets (article covers, block images, author profile pics, user photos, project covers)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { setHeaders: uploadedFileHeaders }));
+app.use('/assets/images', express.static(path.join(__dirname, 'assets', 'images'), { setHeaders: uploadedFileHeaders }));
 
 // Stripe webhook: needs the raw body (signature check), so it is registered
 // before express.json(). Server-to-server — no CORS involved.
@@ -104,7 +116,7 @@ app.options('*', cors(config.cors));
 const PAISAJE_PUBLIC = /^\/(images\/[A-Za-z0-9_-]+\.(json|webp|jpg|jpeg)|audio\/[A-Za-z0-9_-]+\.m4a)$/;
 app.use('/paisaje-files', cors(config.cors), (req, res, next) =>
     PAISAJE_PUBLIC.test(req.path) ? next() : res.status(404).json({ error: 'Not found' }),
-    express.static(PAISAJE_DIR, { fallthrough: false, maxAge: '7d', index: false }));
+    express.static(PAISAJE_DIR, { fallthrough: false, maxAge: '7d', index: false, setHeaders: uploadedFileHeaders }));
 
 // Messages of the JSON answers in the reader's language (i18n/messages.js).
 app.use(translateResponses);
@@ -381,7 +393,7 @@ setInterval(runPaisajeCleanup, 24 * 60 * 60 * 1000).unref();
 // Notifications deleted long ago are forgotten (daily).
 setInterval(() => forgetOldDismissed().catch((err) => console.error('[notifications] cleanup failed:', err.message)), 24 * 60 * 60 * 1000).unref();
 
-app.listen(INTERNAL_PORT, '0.0.0.0', () => {
+const server = app.listen(INTERNAL_PORT, '0.0.0.0', () => {
     console.log('');
     logEnvironmentInfo();
     console.log('');
@@ -390,3 +402,10 @@ app.listen(INTERNAL_PORT, '0.0.0.0', () => {
     console.log(`>>> Uploads:        ${path.join(__dirname, 'uploads')}`);
     console.log('');
 });
+// The audio of a paisaje sonoro has no size limit: nginx passes that upload
+// straight through as it arrives (proxy_request_buffering off for
+// /paisaje/, see README › Upload sizes), so a long one on a slow connection
+// takes as long as it takes — Node's default of 5 minutes per request would
+// cut it. 4 hours, like the editor's wait (front-end utils/audioUpload.js).
+// Every other request comes from nginx already whole, in moments.
+server.requestTimeout = 4 * 60 * 60 * 1000;

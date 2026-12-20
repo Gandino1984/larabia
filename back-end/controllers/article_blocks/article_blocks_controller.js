@@ -6,11 +6,35 @@ import { sanitizeSoundscape } from "../paisaje/paisaje_store.js";
 import { normalizeTranslations } from "../../utils/translations.js";
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
+import sharp from 'sharp';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
 // WebP's largest side, in pixels.
 const WEBP_MAX = 16383;
+
+// Image blocks and comic panels: what sharp reads in them (AVIF is HEIF
+// with AV1) → the stored extension. Anything else is refused.
+const BLOCK_IMAGE_TYPES = { jpeg: 'jpeg', png: 'png', gif: 'gif', webp: 'webp' };
+async function imageTypeOf(buffer) {
+    try {
+        const meta = await sharp(buffer, { limitInputPixels: false }).metadata();
+        if (meta.format === 'heif') return meta.compression === 'av1' ? 'avif' : null;
+        return BLOCK_IMAGE_TYPES[meta.format] || null;
+    } catch {
+        return null;
+    }
+}
+
+// Audio of interactive panels: the extensions it may be stored with, and the
+// one of each accepted type.
+const AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.webm', '.mp4'];
+const AUDIO_EXT_OF = {
+    'audio/mpeg': '.mp3', 'audio/mp3': '.mp3', 'audio/ogg': '.ogg', 'audio/webm': '.webm',
+    'audio/aac': '.aac', 'audio/x-aac': '.aac', 'audio/aacp': '.aac', 'audio/vnd.dlna.adts': '.aac',
+    'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'video/mp4': '.mp4'
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -322,8 +346,11 @@ async function uploadBlockImage(file) {
             return { error: "No se proporcionó ningún archivo" };
         }
 
-        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/avif'];
-        if (!allowedTypes.includes(file.mimetype)) {
+        // What it really is, read from its contents (not the name nor the
+        // type the browser sent): the stored file's extension comes from
+        // here, so it can never be a page or a script.
+        const realType = await imageTypeOf(file.buffer);
+        if (!realType) {
             return { error: "Tipo de archivo no permitido. Solo se aceptan imágenes (JPEG, PNG, GIF, WEBP, AVIF)" };
         }
 
@@ -334,8 +361,8 @@ async function uploadBlockImage(file) {
 
         // JPEG / PNG (comic panels and image blocks, up to 20 MB) become WebP.
         // GIF (it may move), WebP and AVIF are kept as they come.
-        const needsConversion = ['image/jpeg', 'image/jpg', 'image/png'].includes(file.mimetype);
-        const originalFormat = file.mimetype.split('/')[1].toUpperCase();
+        const needsConversion = realType === 'jpeg' || realType === 'png';
+        const originalFormat = realType.toUpperCase();
 
         let finalFileName;
         let filePath;
@@ -388,8 +415,8 @@ async function uploadBlockImage(file) {
                 saved: Math.round((originalSize - finalSize) / 1024) + 'KB'
             });
         } else {
-            // Keep original format (GIF, WebP, AVIF)
-            finalFileName = `block_${Date.now()}_${file.originalname}`;
+            // Keep original format (GIF, WebP, AVIF), under a name made here.
+            finalFileName = `block_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${realType}`;
             filePath = path.join(uploadDir, finalFileName);
             fs.writeFileSync(filePath, file.buffer);
         }
@@ -441,7 +468,11 @@ async function uploadPanelAudio(file) {
             fs.mkdirSync(uploadDir, { recursive: true });
         }
 
-        const fileName = `audio_${Date.now()}_${file.originalname}`;
+        // A name made here; the extension is one of the audio ones (theirs if
+        // it is one, else the one of the type), never what the name says.
+        const ownExt = path.extname(file.originalname || '').toLowerCase();
+        const ext = AUDIO_EXTENSIONS.includes(ownExt) ? ownExt : AUDIO_EXT_OF[file.mimetype];
+        const fileName = `audio_${Date.now()}_${crypto.randomBytes(4).toString('hex')}${ext}`;
         const filePath = path.join(uploadDir, fileName);
 
         fs.writeFileSync(filePath, file.buffer);

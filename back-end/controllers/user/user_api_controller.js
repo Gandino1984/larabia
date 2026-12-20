@@ -111,22 +111,6 @@ async function removeById(req, res) {
     }
 }
 
-// Used by ProfileUploadMiddleware after the file is on disk
-async function updateProfileImage(userName) {
-    try {
-        const user = await user_model.findOne({ where: { name_user: userName } });
-        if (!user) return { error: 'Usuario no encontrado' };
-
-        // The convention: store the username in image_user; /user/image/:userName resolves the file on disk.
-        await user.update({ image_user: userName });
-
-        return { data: { image_user: userName }, message: 'Imagen de perfil actualizada.' };
-    } catch (err) {
-        console.error('Error updating profile image:', err);
-        return { error: 'Error al actualizar la imagen de perfil', details: err.message };
-    }
-}
-
 async function getUserImage(req, res) {
     try {
         const { userName } = req.params;
@@ -220,7 +204,6 @@ export {
     update,
     removeById,
     getByUserName,
-    updateProfileImage,
     getByEmail,
     searchByName,
     getUserImage,
@@ -236,7 +219,6 @@ export default {
     update,
     removeById,
     getByUserName,
-    updateProfileImage,
     getByEmail,
     searchByName,
     getUserImage,

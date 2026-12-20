@@ -3,7 +3,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import magazineProjectController from "./magazine_project_controller.js";
-import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator } from "../../utils/authHelper.js";
+import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator, positiveId } from "../../utils/authHelper.js";
 import { isPrivateUploadPath } from "../open_space/proposal_store.js";
 import { isProjectAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
@@ -310,6 +310,17 @@ async function remove(req, res) {
     }
 }
 
+// Before the cover is received (the upload names and replaces files on
+// disk): a real project id and someone who may change that project.
+async function mayUploadCover(req, res) {
+    const id = positiveId(req.headers['x-project-id']);
+    if (!id) {
+        res.status(400).json({ error: 'El ID del proyecto es obligatorio' });
+        return null;
+    }
+    return ownProjectOnly(req, res, id);
+}
+
 async function uploadCoverImage(req, res) {
     try {
         // The id arrives via the x-project-id header (same as the upload
@@ -542,6 +553,7 @@ export default {
     create,
     update,
     remove,
+    mayUploadCover,
     uploadCoverImage,
     removeCoverImage,
     deactivate,

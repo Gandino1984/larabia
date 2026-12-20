@@ -16,6 +16,7 @@ It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.on
 - [Roles and permissions](#roles-and-permissions)
 - [Security: sessions and access](#security-sessions-and-access)
 - [Security: hardening](#security-hardening-security-review-2026-12-19)
+- [Security: uploads](#security-uploads-security-review-2026-12-20)
 - [How the main pieces work](#how-the-main-pieces-work)
 - [Languages (i18n)](#languages-i18n)
 - [Local development](#local-development)
@@ -191,6 +192,15 @@ Roles are independent flags on `user`. One account can hold several.
 - **Uploaded images** are recognised by their contents with sharp (JPEG, PNG, WebP, AVIF), not by their name or the type the browser sent (`utils/imageValidationUtilities.js`).
 - **Dependencies** were updated (Express 4.22, Sequelize 6.37.8, mysql2 3.27, multer 2, sharp 0.35, nodemailer 10, bcrypt 6; i18next 27, vitest 5; the unused react-router-dom removed). What `npm audit` still reports: `uuid` inside Sequelize (only with a `buf` argument Sequelize doesn't use), `minimatch` inside nodemon (development only) and Quill's XSS advisory (covered by the cleaning above). mysql2 3.24+ no longer fetches MySQL 8's RSA key without TLS by default; the database is only reachable inside the Docker network, so `config/sequelize.js` allows it (`allowPublicKeyRetrieval`).
 
+## Security: uploads (security review, 2026-12-20)
+
+- **Who may upload is checked before the file is received** (`before()` in `utils/authHelper.js`, ahead of multer in the routers): article, project and workshop covers (their authors or managers, or super admins), the logo and the landing background (super admins), images and audio of article blocks (the magazine team), the account photo (the signed-in person) and the author profile photo (its owner). Until then the file was received, converted and put in place first and the permission checked afterwards — anyone, without an account, could replace the covers, the logo or the background.
+- **File names never come from the sender.** The ids in the upload headers (`x-article-id`, `x-project-id`, `x-workshop-id`, `x-profile-user-id`) must be a plain number (`positiveId`), so they can't name a path; the clean-up of an id's earlier files matches it exactly (it matched any name containing it: article «2» also cleared the covers of 20–29, and user 1's author photo those of 10–19). Temporary files end in `.tmp`; block images take the extension of what sharp reads in them (GIF, WebP and AVIF kept; JPEG and PNG become WebP), block audio an audio extension.
+- **Account photos** live in a folder per account id: `uploads/user-photos/<id>/profile-<time>.webp`, always a WebP made by sharp (1200 px at most), the previous one removed, all of them removed with the account (`utils/userPhotoFiles.js`). Before, the folder was the person's name and the file was kept as it came: a renamed account lost its photo and whoever took the name next got it. `back-end/scripts/migrate-user-photos.js` moved the existing ones (dry run first, then `--apply`); `/user/image/<name>` still serves one not moved. The web no longer sends the name in a header (a name with letters outside Latin-1 couldn't upload a photo at all).
+- **Uploaded files are never pages:** pictures, sounds, videos and JSON are served as what they are (with `nosniff`); anything else under `/uploads` is downloaded (`Content-Disposition: attachment`) and sandboxed (`Content-Security-Policy: default-src 'none'; sandbox`).
+- **Upload sizes:** 60 MB per request to the API, set in the proxy (see [Upload sizes](#upload-sizes)); only the paisaje sonoro uploads stay unlimited, streamed to the API instead of kept on the proxy's disk. Before, the whole API had no limit: one request could fill the server's disk.
+- **E-mail:** the SMTP server's certificate is checked and STARTTLS is required (`services/emailService.js`; it was `rejectUnauthorized: false`, so anyone in between could pose as Gmail and read the password).
+
 ## How the main pieces work
 
 **Sign-in** is with Google only (Google Identity Services): the server verifies Google's ID token and answers with the signed session ([Security](#security-sessions-and-access)). Signing in with an e-mail whose account isn't linked to Google yet (one a super admin prepared for an invited author or artist) links it — Google has verified the e-mail; an e-mail already linked to another Google account is refused.
@@ -327,6 +337,15 @@ cd ~/larabia && git pull origin main \
   docker exec larabia_db sh -c 'mysqldump --single-transaction -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
     | gzip > ~/larabia-backups/db-$(date +%F).sql.gz
   ```
+
+### Upload sizes
+
+The API's upload limits live in the proxy, outside the repository: `deploy/nginx-proxy/api.larabiamag.com` is the copy to put in nginx-proxy's `vhost.d` (it's included in the API's server block). 60 MB per request (the biggest uploads are 50 MB images — nginx keeps a request on its disk until it's whole, so without a cap anyone could fill the disk); `/paisaje/` without a limit and with `proxy_request_buffering off`, so an audio of hours goes straight to the API, which refuses anyone outside the team before reading anything. Node allows 4 hours per request (`server.requestTimeout` in `back-end/index.js`) for those. Every other site on the proxy keeps the global 20 MB (`conf.d/upload_size.conf`).
+
+```bash
+docker cp deploy/nginx-proxy/api.larabiamag.com nginx-proxy:/etc/nginx/vhost.d/api.larabiamag.com
+docker exec nginx-proxy nginx -t && docker exec nginx-proxy nginx -s reload
+```
 
 ### First super admin
 

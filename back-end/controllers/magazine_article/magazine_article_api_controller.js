@@ -4,7 +4,7 @@ import article_author_model from "../../models/article_author_model.js";
 import magazine_article_model from "../../models/magazine_article_model.js";
 import article_author_invitation_model from "../../models/article_author_invitation_model.js";
 import user_model from "../../models/user_model.js";
-import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator } from "../../utils/authHelper.js";
+import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator, positiveId } from "../../utils/authHelper.js";
 import { isArticleAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
 import { normalizeTranslations } from "../../utils/translations.js";
@@ -345,6 +345,17 @@ async function removeById(req, res) {
             details: err.message
         });
     }
+}
+
+// Before the cover is received (the upload names and replaces files on
+// disk): a real article id and someone who may change that article.
+async function mayUploadCover(req, res) {
+    const id = positiveId(req.headers['x-article-id']);
+    if (!id) {
+        res.status(400).json({ error: 'El ID del artículo es obligatorio' });
+        return null;
+    }
+    return ownArticleOnly(req, res, id);
 }
 
 async function uploadCoverImage(req, res) {
@@ -749,6 +760,7 @@ export default {
     create,
     update,
     removeById,
+    mayUploadCover,
     uploadCoverImage,
     removeCoverImage,
     deactivate,

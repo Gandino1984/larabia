@@ -5,6 +5,7 @@ import { isSuperAdminEmail } from "../../config/environment.js";
 import { Op } from "sequelize";
 import { removeFilesOfUser as removeProposalFilesOf } from "../open_space/proposal_store.js";
 import { removeEntryFilesOfUser } from "../magazine_workshop/contest_entry_store.js";
+import { removeOwnPhotos } from "../../utils/userPhotoFiles.js";
 
 /**
  * Idempotent super-admin auto-promotion. If the user's email is in the
@@ -25,13 +26,6 @@ async function ensureSuperAdminPromotion(user) {
     console.log(`[auth] auto-promoted ${user.email_user} to super_admin via SUPER_ADMIN_EMAILS`);
     return true;
 }
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const createExpirationDate = (hoursFromNow) => {
@@ -546,15 +540,8 @@ async function removeById(id_user) {
         const user = await user_model.findByPk(id_user);
         if (!user) return { error: "Usuario no encontrado" };
 
-        // Delete user profile image folder under uploads/user-profiles/{userName}/
-        const userFolderPath = path.join(__dirname, '..', '..', 'uploads', 'user-profiles', user.name_user);
-        if (fs.existsSync(userFolderPath)) {
-            try {
-                fs.rmSync(userFolderPath, { recursive: true, force: true });
-            } catch (err) {
-                console.error('Error deleting user folder:', err);
-            }
-        }
+        // The photos they uploaded on their profile card (utils/userPhotoFiles.js).
+        await removeOwnPhotos(user);
 
         // Files of their «Espacio abierto» proposals (the rows go with the FK cascade).
         await removeProposalFilesOf(id_user).catch((err) => console.error('Error deleting proposal files:', err));
@@ -568,18 +555,6 @@ async function removeById(id_user) {
     } catch (err) {
         console.error("-> user_controller.js - removeById() = ", err);
         return { error: "Error al borrar el usuario", details: err.message };
-    }
-}
-
-async function updateProfileImage(userName, imagePath) {
-    try {
-        const user = await user_model.findOne({ where: { name_user: userName } });
-        if (!user) return { error: "Usuario no encontrado" };
-        await user.update({ image_user: imagePath });
-        return { data: { image_user: imagePath }, message: "Imagen de perfil actualizada." };
-    } catch (err) {
-        console.error("Error updating profile image:", err);
-        return { error: "Error al actualizar la imagen de perfil", details: err.message };
     }
 }
 
@@ -625,7 +600,6 @@ export {
     login,
     register,
     getByUserName,
-    updateProfileImage,
     verifyEmail,
     resendVerificationEmail,
     getByEmail,
@@ -644,7 +618,6 @@ export default {
     login,
     register,
     getByUserName,
-    updateProfileImage,
     verifyEmail,
     resendVerificationEmail,
     getByEmail,

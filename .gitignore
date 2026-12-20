@@ -11,6 +11,8 @@ back-end/uploads/magazine/*
 back-end/uploads/article_blocks/*
 back-end/uploads/author-profiles/*
 back-end/uploads/user-profiles/*
+# Photos people upload on their profile card, one folder per account id (created on demand)
+back-end/uploads/user-photos/
 back-end/uploads/magazine-metadata/*
 back-end/uploads/paisaje/
 # Espacio abierto proposals: private files (created at boot)

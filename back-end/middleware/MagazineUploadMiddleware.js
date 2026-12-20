@@ -5,9 +5,20 @@ import fs from 'fs/promises';
 import { fileURLToPath } from 'url';
 import { validateImageMiddleware } from '../utils/imageValidationUtilities.js';
 import { processUploadedImage } from '../utils/imageConversionUtils.js';
+import { positiveId } from '../utils/authHelper.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// The ids in the headers name files on disk, so only a plain positive number
+// counts — never a path, and the clean-ups below match it exactly (until
+// 2026-12 a header could name any .webp to overwrite, and article "2" also
+// cleared the covers of 20–29). The routers check who may upload BEFORE
+// these run (security review, 2026-12-20).
+const idFrom = (value) => (positiveId(value) ? String(positiveId(value)) : null);
+// Temporary files keep nothing of the sender's name or extension: they are
+// decoded and turned into WebP right after (utils/imageConversionUtils.js).
+const TEMP_EXT = '.tmp';
 
 // Helper function to ensure directory exists with proper permissions
 const ensureDirectoryExists = async (dirPath) => {
@@ -51,8 +62,7 @@ const cleanExistingArticleImages = async (dirPath, articleId) => {
     }
 
     const articleFiles = files.filter(file =>
-      file.includes(`article_${articleId}`) ||
-      file.includes(`temp_article_${articleId}`)
+      file.startsWith(`temp_article_${articleId}_`)
     );
 
     if (articleFiles.length === 0) {
@@ -78,7 +88,7 @@ const magazineImageStorage = multer.diskStorage({
     console.log('=== Magazine Cover Image Upload - Setting Destination ===');
     console.log('Processing file:', file.fieldname, file.originalname);
 
-    const articleId = req.headers['x-article-id'];
+    const articleId = idFrom(req.headers['x-article-id']);
 
     console.log('Article ID:', articleId);
 
@@ -124,10 +134,10 @@ const magazineImageStorage = multer.diskStorage({
     }
   },
   filename: function (req, file, cb) {
-    const articleId = req.headers['x-article-id'];
+    const articleId = idFrom(req.headers['x-article-id']);
     const tempFileName = articleId
-      ? `temp_article_${articleId}_${Date.now()}${path.extname(file.originalname)}`
-      : `temp_article_new_${Date.now()}${path.extname(file.originalname)}`;
+      ? `temp_article_${articleId}_${Date.now()}${TEMP_EXT}`
+      : `temp_article_new_${Date.now()}${TEMP_EXT}`;
     console.log(`Generated temporary filename: ${tempFileName}`);
     cb(null, tempFileName);
   }
@@ -227,7 +237,7 @@ const handleMagazineImageUpload = async (req, res, next) => {
             size: Math.round(processedFile.size / 1024) + 'KB'
           });
 
-          const articleId = req.headers['x-article-id'];
+          const articleId = idFrom(req.headers['x-article-id']);
           if (articleId) {
             const finalFilename = `article_${articleId}.webp`;
             const finalPath = path.join(path.dirname(processedFile.path), finalFilename);
@@ -301,8 +311,7 @@ const cleanExistingProjectImages = async (dirPath, projectId) => {
     }
 
     const projectFiles = files.filter(file =>
-      file.includes(`project_${projectId}`) ||
-      file.includes(`temp_project_${projectId}`)
+      file.startsWith(`temp_project_${projectId}_`)
     );
 
     if (projectFiles.length === 0) {
@@ -328,7 +337,7 @@ const magazineProjectImageStorage = multer.diskStorage({
     console.log('=== Magazine Project Cover Image Upload - Setting Destination ===');
     console.log('Processing file:', file.fieldname, file.originalname);
 
-    const projectId = req.headers['x-project-id'];
+    const projectId = idFrom(req.headers['x-project-id']);
 
     console.log('Project ID:', projectId);
 
@@ -378,10 +387,10 @@ const magazineProjectImageStorage = multer.diskStorage({
     }
   },
   filename: function (req, file, cb) {
-    const projectId = req.headers['x-project-id'];
+    const projectId = idFrom(req.headers['x-project-id']);
     const tempFileName = projectId
-      ? `temp_project_${projectId}_${Date.now()}${path.extname(file.originalname)}`
-      : `temp_project_new_${Date.now()}${path.extname(file.originalname)}`;
+      ? `temp_project_${projectId}_${Date.now()}${TEMP_EXT}`
+      : `temp_project_new_${Date.now()}${TEMP_EXT}`;
     console.log(`Generated temporary filename: ${tempFileName}`);
     cb(null, tempFileName);
   }
@@ -469,7 +478,7 @@ const handleMagazineProjectImageUpload = async (req, res, next) => {
             size: Math.round(processedFile.size / 1024) + 'KB'
           });
 
-          const projectId = req.headers['x-project-id'];
+          const projectId = idFrom(req.headers['x-project-id']);
           if (projectId) {
             const finalFilename = `project_${projectId}.webp`;
             const finalPath = path.join(path.dirname(processedFile.path), finalFilename);
@@ -543,8 +552,7 @@ const cleanExistingAuthorProfileImages = async (dirPath, userId) => {
     }
 
     const profileFiles = files.filter(file =>
-      file.includes(`author_${userId}`) ||
-      file.includes(`temp_author_${userId}`)
+      file.startsWith(`temp_author_${userId}_`)
     );
 
     if (profileFiles.length === 0) {
@@ -567,7 +575,7 @@ const cleanExistingAuthorProfileImages = async (dirPath, userId) => {
 // Whose author profile the photo is for: x-profile-user-id (a super admin
 // editing someone's profile), else the sender (x-user-id). The router checks
 // first that the sender may (their own, or a super admin).
-const profileOwnerId = (req) => req.headers['x-profile-user-id'] || req.headers['x-user-id'];
+const profileOwnerId = (req) => idFrom(req.headers['x-profile-user-id'] || req.headers['x-user-id']);
 
 // Multer storage configuration for author profile images
 const authorProfileImageStorage = multer.diskStorage({
@@ -616,8 +624,8 @@ const authorProfileImageStorage = multer.diskStorage({
   filename: function (req, file, cb) {
     const userId = profileOwnerId(req);
     const tempFileName = userId
-      ? `temp_author_${userId}_${Date.now()}${path.extname(file.originalname)}`
-      : `temp_author_new_${Date.now()}${path.extname(file.originalname)}`;
+      ? `temp_author_${userId}_${Date.now()}${TEMP_EXT}`
+      : `temp_author_new_${Date.now()}${TEMP_EXT}`;
     console.log(`Generated temporary filename: ${tempFileName}`);
     cb(null, tempFileName);
   }
@@ -766,7 +774,7 @@ const cleanExistingWorkshopImages = async (dirPath, workshopId) => {
   try {
     try { await fs.access(dirPath); } catch { return; }
     const files = await fs.readdir(dirPath);
-    const wf = (files || []).filter(f => f.includes(`workshop_${workshopId}`) || f.includes(`temp_workshop_${workshopId}`));
+    const wf = (files || []).filter(f => f.startsWith(`temp_workshop_${workshopId}_`));
     for (const file of wf) {
       await fs.unlink(path.join(dirPath, file));
     }
@@ -777,7 +785,7 @@ const cleanExistingWorkshopImages = async (dirPath, workshopId) => {
 
 const workshopImageStorage = multer.diskStorage({
   destination: async function (req, file, cb) {
-    const workshopId = req.headers['x-workshop-id'];
+    const workshopId = idFrom(req.headers['x-workshop-id']);
     if (!workshopId) return cb(new Error('Workshop ID is required'));
     try {
       const backendDir = path.resolve(__dirname, '..');
@@ -794,10 +802,10 @@ const workshopImageStorage = multer.diskStorage({
     }
   },
   filename: function (req, file, cb) {
-    const workshopId = req.headers['x-workshop-id'];
+    const workshopId = idFrom(req.headers['x-workshop-id']);
     const tempFileName = workshopId
-      ? `temp_workshop_${workshopId}_${Date.now()}${path.extname(file.originalname)}`
-      : `temp_workshop_new_${Date.now()}${path.extname(file.originalname)}`;
+      ? `temp_workshop_${workshopId}_${Date.now()}${TEMP_EXT}`
+      : `temp_workshop_new_${Date.now()}${TEMP_EXT}`;
     cb(null, tempFileName);
   }
 });
@@ -824,7 +832,7 @@ const handleWorkshopImageUpload = async (req, res, next) => {
       await validateImageMiddleware(req, res, async () => {
         try {
           const processedFile = await processUploadedImage(req.file);
-          const workshopId = req.headers['x-workshop-id'];
+          const workshopId = idFrom(req.headers['x-workshop-id']);
           if (workshopId) {
             const finalFilename = `workshop_${workshopId}.webp`;
             const finalPath = path.join(path.dirname(processedFile.path), finalFilename);

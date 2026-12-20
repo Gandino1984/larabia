@@ -36,7 +36,7 @@ const bgStorage = multer.diskStorage({
     }
   },
   filename: function (req, file, cb) {
-    cb(null, `temp_bg_${Date.now()}${path.extname(file.originalname)}`);
+    cb(null, `temp_bg_${Date.now()}.tmp`); // nothing of the sender's name: it becomes landing-bg.webp
   }
 });
 

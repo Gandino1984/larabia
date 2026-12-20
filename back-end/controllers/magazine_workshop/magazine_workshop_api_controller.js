@@ -1,6 +1,6 @@
 // back-end/controllers/magazine_workshop/magazine_workshop_api_controller.js
 import magazineWorkshopController, { isContest, awardsWithoutWinners } from "./magazine_workshop_controller.js";
-import { getRequestUser, roleSnapshot, requireSuperAdmin } from "../../utils/authHelper.js";
+import { getRequestUser, roleSnapshot, requireSuperAdmin, positiveId } from "../../utils/authHelper.js";
 import reader_subscription_model, { isLiveSubscription } from "../../models/reader_subscription_model.js";
 import magazine_workshop_model from "../../models/magazine_workshop_model.js";
 import workshop_author_model from "../../models/workshop_author_model.js";
@@ -360,6 +360,17 @@ async function remove(req, res) {
     }
 }
 
+// Before the cover is received (the upload names and replaces files on
+// disk): a real workshop id and one of its managers.
+async function mayUploadCover(req, res) {
+    const id = positiveId(req.headers['x-workshop-id']);
+    if (!id) {
+        res.status(400).json({ error: 'El ID del taller es obligatorio' });
+        return null;
+    }
+    return requireWorkshopManager(req, res, id);
+}
+
 async function uploadCoverImage(req, res) {
     try {
         const workshopId = req.headers['x-workshop-id'];
@@ -677,6 +688,7 @@ export default {
     create,
     update,
     remove,
+    mayUploadCover,
     uploadCoverImage,
     reserve,
     cancelReservation,

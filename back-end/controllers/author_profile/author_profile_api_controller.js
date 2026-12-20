@@ -1,7 +1,7 @@
 // back-end/controllers/author_profile/author_profile_api_controller.js
 import authorProfileController from "./author_profile_controller.js";
 import author_profile_model from "../../models/author_profile_model.js";
-import { requireOwnerOrSuperAdmin, requireSuperAdmin, roleSnapshot } from "../../utils/authHelper.js";
+import { requireOwnerOrSuperAdmin, requireSuperAdmin, roleSnapshot, positiveId } from "../../utils/authHelper.js";
 import { syncUserPhoto } from "../../utils/userPhoto.js";
 import { cleanSocialFields } from "../../utils/socialLinks.js";
 
@@ -246,7 +246,8 @@ async function deleteProfile(req, res) {
 // Before the upload: the sender may change this profile's photo (their own, or a super admin).
 async function ownPhotoOnly(req, res, next) {
     try {
-        const owner = req.headers['x-profile-user-id'] || req.headers['x-user-id'];
+        const owner = positiveId(req.headers['x-profile-user-id'] || req.headers['x-user-id']);
+        if (!owner) return res.status(400).json({ error: 'El ID del usuario es obligatorio' });
         if (await ownUserOnly(req, res, owner)) next();
     } catch (err) {
         console.error("-> author_profile_api_controller.js - ownPhotoOnly() - Error =", err);

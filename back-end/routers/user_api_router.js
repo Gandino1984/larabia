@@ -9,6 +9,7 @@ import { sendNewsletterEmail } from '../services/emailService.js';
 import authorInvitation from '../controllers/user/author_invitation_controller.js';
 import { Op } from 'sequelize';
 import { PHOTO_CHOICES, photoOptions, syncUserPhoto } from '../utils/userPhoto.js';
+import { saveOwnPhoto } from '../utils/userPhotoFiles.js';
 import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 
@@ -189,48 +190,57 @@ for (const gone of [
 // ============================================================
 // Profile image upload + serve
 // ============================================================
-const handleUpload = async (req, res) => {
+// Whose photo it is — checked BEFORE the upload: the signed-in person's
+// (a super admin may name someone else with x-user-name; older front-ends
+// send their own name there too).
+const ownAccountPhotoOnly = async (req, res, next) => {
     try {
-        const userName = req.headers['x-user-name'];
-        if (!req.file || !userName) {
-            return res.status(400).json({
-                error: 'Faltan campos requeridos',
-                details: !req.file ? 'No file uploaded' : 'Missing x-user-name header'
-            });
-        }
-        // Only your own photo (or a super admin's change).
         const caller = await getRequestUser(req);
-        if (!caller || (caller.name_user !== userName && !roleSnapshot(caller).isSuperAdmin)) {
-            return res.status(403).json({ error: 'Solo puedes editar tu propio perfil', code: 'not_owner' });
+        if (!caller) return res.status(403).json({ error: 'Inicia sesión para continuar', code: 'login_required' });
+        const named = String(req.headers['x-user-name'] || '');
+        let owner = caller;
+        if (named && named !== caller.name_user) {
+            if (!roleSnapshot(caller).isSuperAdmin) {
+                return res.status(403).json({ error: 'Solo puedes editar tu propio perfil', code: 'not_owner' });
+            }
+            owner = await user_model.findOne({ where: { name_user: named } });
+            if (!owner) return res.status(404).json({ error: 'Usuario no encontrado' });
         }
-        const result = await userApiController.updateProfileImage(userName);
-        if (result.error) return res.status(400).json(result);
-        // The photo they just uploaded is the one they use (utils/userPhoto.js).
-        const owner = await user_model.findOne({ where: { name_user: userName } });
-        const synced = owner ? await syncUserPhoto(owner, { photo_choice_user: 'own' }) : null;
-        return res.json({ ...result, data: { ...result.data, image_user: synced?.image_user ?? userName, photo_choice_user: 'own' } });
-    } catch (error) {
-        console.error('Error handling upload:', error);
-        return res.status(500).json({ error: 'Error en la carga de la imagen de perfil', details: error.message });
+        req.photoOwner = owner;
+        next();
+    } catch (err) {
+        next(err);
     }
 };
 
-// Only your own account photo (or a super admin's change) — checked BEFORE
-// the upload, which writes uploads/user-profiles/<name>/profile.* on disk.
-const ownAccountPhotoOnly = async (req, res, next) => {
-    const userName = String(req.headers['x-user-name'] || '');
-    if (!userName || userName.includes('/') || userName.includes('\\') || userName === '.' || userName === '..') {
-        return res.status(400).json({ error: 'Usuario no especificado' });
+// Stores it as a WebP in the account's id folder (utils/userPhotoFiles.js)
+// and makes it the photo they use (utils/userPhoto.js).
+const handleUpload = async (req, res) => {
+    try {
+        if (!req.file) return res.status(400).json({ error: 'Faltan campos requeridos' });
+        const owner = req.photoOwner;
+        let saved;
+        try {
+            saved = await saveOwnPhoto(owner.id_user, req.file.buffer, { legacyName: owner.name_user });
+        } catch (err) {
+            if (err.badPhoto) return res.status(400).json({ error: err.message });
+            throw err;
+        }
+        const synced = await syncUserPhoto(owner.id_user, { photo_choice_user: 'own' });
+        return res.json({
+            error: null,
+            message: 'Imagen de perfil actualizada.',
+            data: { image_user: synced?.image_user ?? saved, photo_choice_user: 'own' }
+        });
+    } catch (error) {
+        console.error('Error handling upload:', error);
+        return res.status(500).json({ error: 'Error en la carga de la imagen de perfil' });
     }
-    const caller = await getRequestUser(req);
-    if (!caller) return res.status(403).json({ error: 'Inicia sesión para continuar', code: 'login_required' });
-    if (caller.name_user !== userName && !roleSnapshot(caller).isSuperAdmin) {
-        return res.status(403).json({ error: 'Solo puedes editar tu propio perfil', code: 'not_owner' });
-    }
-    next();
 };
+
 router.post('/upload-image', ownAccountPhotoOnly, handleProfileImageUpload, handleUpload);
 router.post('/upload-profile-image', ownAccountPhotoOnly, handleProfileImageUpload, handleUpload);
+// Photos uploaded before 2026-12 and not moved yet (image_user = the name).
 router.get('/image/:userName', userApiController.getUserImage);
 
 // The photo used everywhere (utils/userPhoto.js): the photos this person has

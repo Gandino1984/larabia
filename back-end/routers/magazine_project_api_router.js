@@ -2,6 +2,7 @@
 import { Router } from "express";
 import magazineProjectApiController from "../controllers/magazine_project/magazine_project_api_controller.js";
 import { handleMagazineProjectImageUpload } from "../middleware/MagazineUploadMiddleware.js";
+import { before } from "../utils/authHelper.js";
 
 const router = Router();
 
@@ -20,6 +21,7 @@ router.post("/create", magazineProjectApiController.create);
 router.post("/submit-for-approval/:id_project", magazineProjectApiController.submitForApproval);  // author/admin flow
 router.post(
     "/upload-cover-image",
+    before(magazineProjectApiController.mayUploadCover), // who, before the file is received
     handleMagazineProjectImageUpload,
     magazineProjectApiController.uploadCoverImage
 );

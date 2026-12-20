@@ -70,14 +70,15 @@ export const formatImageUrl = (imagePath) => {
  * Upload user profile image
  * @param {Object} options - Upload options
  * @param {File} options.file - Image file to upload
- * @param {string} options.userName - User name (not ID!)
+ * @param {string} [options.userName] - Only for the log: the photo is always
+ *   the signed-in person's (the server reads it from the session).
  * @param {Function} options.onProgress - Progress callback
  * @param {Function} options.onError - Error callback
  * @returns {Promise<string>} - Uploaded image path
  */
 export const uploadUserImage = async ({ file, userName, onProgress, onError }) => {
   try {
-    if (!file || !userName) {
+    if (!file) {
       const errorMsg = i18n.t('user.card.uploadError', 'Error al subir el archivo');
       console.error(errorMsg);
       if (onError) onError(errorMsg);
@@ -94,15 +95,11 @@ export const uploadUserImage = async ({ file, userName, onProgress, onError }) =
     const formData = new FormData();
     formData.append('profileImage', file);
 
-    console.log('Sending request with headers:', {
-      'Content-Type': 'multipart/form-data',
-      'x-user-name': userName
-    });
-
+    // No x-user-name: a name with letters outside Latin-1 can't go in a
+    // header (the browser refuses it), and the server knows who's signed in.
     const response = await axiosInstance.post('/user/upload-image', formData, {
       headers: {
-        'Content-Type': 'multipart/form-data',
-        'x-user-name': userName
+        'Content-Type': 'multipart/form-data'
       },
       onUploadProgress: (progressEvent) => {
         if (progressEvent.total && onProgress) {

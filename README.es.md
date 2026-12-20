@@ -16,6 +16,7 @@ Nació dentro de [uribarri.online](https://github.com/Gandino1984/uribarri.onlin
 - [Roles y permisos](#roles-y-permisos)
 - [Seguridad: sesiones y acceso](#seguridad-sesiones-y-acceso)
 - [Seguridad: refuerzos](#seguridad-refuerzos-revisión-de-seguridad-2026-12-19)
+- [Seguridad: subidas de archivos](#seguridad-subidas-de-archivos-revisión-de-seguridad-2026-12-20)
 - [Cómo funcionan las piezas principales](#cómo-funcionan-las-piezas-principales)
 - [Idiomas (i18n)](#idiomas-i18n)
 - [Desarrollo en local](#desarrollo-en-local)
@@ -191,6 +192,15 @@ Los roles son marcas independientes en `user`; una cuenta puede tener varias.
 - **Las imágenes subidas** se reconocen por su contenido con sharp (JPEG, PNG, WebP, AVIF), no por su nombre ni por el tipo que manda el navegador (`utils/imageValidationUtilities.js`).
 - **Dependencias** actualizadas (Express 4.22, Sequelize 6.37.8, mysql2 3.27, multer 2, sharp 0.35, nodemailer 10, bcrypt 6; i18next 27, vitest 5; se quitó react-router-dom, que no se usaba). Lo que `npm audit` sigue señalando: `uuid` dentro de Sequelize (solo con un argumento `buf` que Sequelize no usa), `minimatch` dentro de nodemon (solo en desarrollo) y el aviso de XSS de Quill (cubierto por la limpieza de arriba). mysql2 3.24+ ya no pide la clave RSA de MySQL 8 sin TLS por defecto; la base de datos solo es accesible dentro de la red de Docker, así que `config/sequelize.js` lo permite (`allowPublicKeyRetrieval`).
 
+## Seguridad: subidas de archivos (revisión de seguridad, 2026-12-20)
+
+- **Quién puede subir se comprueba antes de recibir el archivo** (`before()` en `utils/authHelper.js`, delante de multer en los routers): portadas de artículos, proyectos y talleres (sus autores/as o quienes los gestionan, o super admins), el logo y el fondo de la portada (super admins), imágenes y audio de los bloques de artículo (el equipo de la revista), la foto de la cuenta (quien ha entrado) y la del perfil de autor/a (su dueño/a). Hasta ahora el archivo se recibía, se convertía y se colocaba primero, y el permiso se miraba después: cualquiera, sin cuenta, podía cambiar las portadas, el logo o el fondo.
+- **Los nombres de archivo nunca salen de quien sube.** Los ids de las cabeceras de subida (`x-article-id`, `x-project-id`, `x-workshop-id`, `x-profile-user-id`) tienen que ser un número a secas (`positiveId`), así que no pueden nombrar una ruta; la limpieza de los archivos anteriores de un id lo compara exacto (antes valía cualquier nombre que lo contuviera: el artículo «2» borraba también las portadas del 20 al 29, y la foto de autor/a de la persona 1 las de la 10 a la 19). Los temporales acaban en `.tmp`; las imágenes de los bloques llevan la extensión de lo que sharp lee en ellas (GIF, WebP y AVIF se guardan tal cual; JPEG y PNG pasan a WebP), y el audio una extensión de audio.
+- **Las fotos de cuenta** van en una carpeta por id de cuenta: `uploads/user-photos/<id>/profile-<hora>.webp`, siempre un WebP hecho por sharp (1200 px como mucho); la anterior se borra, y todas se borran con la cuenta (`utils/userPhotoFiles.js`). Antes la carpeta era el nombre de la persona y el archivo se guardaba tal como llegaba: una cuenta renombrada perdía su foto y quien cogiera luego ese nombre se la quedaba. `back-end/scripts/migrate-user-photos.js` movió las que había (primero en prueba, luego con `--apply`); `/user/image/<nombre>` sigue sirviendo una que no se haya movido. La web ya no manda el nombre en una cabecera (con letras fuera de Latin-1 no se podía subir foto).
+- **Un archivo subido nunca es una página:** imágenes, sonidos, vídeos y JSON se sirven como lo que son (con `nosniff`); cualquier otra cosa de `/uploads` se descarga (`Content-Disposition: attachment`) y va aislada (`Content-Security-Policy: default-src 'none'; sandbox`).
+- **Tamaño de las subidas:** 60 MB por petición a la API, puesto en el proxy (ver [Tamaño de las subidas](#tamaño-de-las-subidas)); solo las del paisaje sonoro siguen sin límite, y pasan directas a la API en vez de quedarse en el disco del proxy. Antes la API entera no tenía límite: una sola petición podía llenar el disco del servidor.
+- **Correo:** se comprueba el certificado del servidor SMTP y se exige STARTTLS (`services/emailService.js`; estaba `rejectUnauthorized: false`, así que cualquiera en medio podía hacerse pasar por Gmail y leer la contraseña).
+
 ## Cómo funcionan las piezas principales
 
 **Inicio de sesión:** solo con Google (Google Identity Services). El servidor verifica el token de identidad de Google y responde con la sesión firmada ([Seguridad](#seguridad-sesiones-y-acceso)). Si se entra con un email cuya cuenta aún no está vinculada a Google (una que un super admin preparó para una autora/or o artista invitada), se vincula: Google ha verificado el email. Si el email ya está vinculado a otra cuenta de Google, se rechaza.
@@ -327,6 +337,15 @@ cd ~/larabia && git pull origin main \
   docker exec larabia_db sh -c 'mysqldump --single-transaction -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
     | gzip > ~/larabia-backups/db-$(date +%F).sql.gz
   ```
+
+### Tamaño de las subidas
+
+Los límites de subida de la API están en el proxy, fuera del repositorio: `deploy/nginx-proxy/api.larabiamag.com` es la copia que va en el `vhost.d` de nginx-proxy (se incluye en el bloque `server` de la API). 60 MB por petición (lo más grande que se sube son imágenes de 50 MB; nginx guarda la petición en su disco hasta tenerla entera, así que sin tope cualquiera podría llenarlo); `/paisaje/` sin límite y con `proxy_request_buffering off`, para que un audio de horas pase directo a la API, que rechaza a quien no sea del equipo antes de leer nada. Para esas, Node permite 4 horas por petición (`server.requestTimeout` en `back-end/index.js`). Las demás webs del proxy siguen con los 20 MB generales (`conf.d/upload_size.conf`).
+
+```bash
+docker cp deploy/nginx-proxy/api.larabiamag.com nginx-proxy:/etc/nginx/vhost.d/api.larabiamag.com
+docker exec nginx-proxy nginx -t && docker exec nginx-proxy nginx -s reload
+```
 
 ### Primer super admin
 

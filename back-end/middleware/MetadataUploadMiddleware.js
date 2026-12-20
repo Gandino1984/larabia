@@ -40,7 +40,7 @@ const logoStorage = multer.diskStorage({
   filename: function (req, file, cb) {
     const variant = (req.query.variant || 'light').toLowerCase();
     const safeVariant = variant === 'dark' ? 'dark' : 'light';
-    cb(null, `temp_logo_${safeVariant}_${Date.now()}${path.extname(file.originalname)}`);
+    cb(null, `temp_logo_${safeVariant}_${Date.now()}.tmp`); // nothing of the sender's name: it becomes logo-<variant>.webp
   }
 });
 
