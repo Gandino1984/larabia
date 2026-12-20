@@ -276,6 +276,11 @@ Promise.all([
             await qi.addIndex('user', ['newsletter_token'], { unique: true, name: 'uq_user_newsletter_token' });
             console.log('>>> Added user.newsletter_token');
         }
+        // Their interface's language, for e-mails (migration 048, utils/userLang.js).
+        if (!users.lang_user) {
+            await qi.addColumn('user', 'lang_user', { type: DataTypes.STRING(2), allowNull: true });
+            console.log('>>> Added user.lang_user');
+        }
         // Ending a person's sessions (migration 046, utils/sessionVersion.js).
         if (!users.session_version_user) {
             await qi.addColumn('user', 'session_version_user', { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 });

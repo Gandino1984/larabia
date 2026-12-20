@@ -77,7 +77,7 @@ export const LEGAL_TEXTS = {
         {
           h: 'Qué datos tratamos y para qué',
           ul: [
-            'Tu cuenta: al entrar con Google recibimos tu nombre, tu email, tu foto de Google y un identificador de Google. Los usamos para crear y mantener tu cuenta, reconocerte cuando entras y mostrar tu nombre y foto donde participas.',
+            'Tu cuenta: al entrar con Google recibimos tu nombre, tu email, tu foto de Google y un identificador de Google. Los usamos para crear y mantener tu cuenta, reconocerte cuando entras y mostrar tu nombre y foto donde participas. También guardamos el idioma en que usas la web, para escribirte en él.',
             'Lo que publicas o envías: publicaciones, perfil de autora/or, comentarios, «me gusta», propuestas (Espacio abierto, Propón una actividad), trabajos para convocatorias y sus archivos, votos, mensajes de las charlas y avisos de error. Para publicarlo, revisarlo y gestionarlo.',
             'Talleres: reservas, invitaciones y peticiones de plaza, para gestionar las plazas. Quien imparte el taller ve el nombre de quienes participan. Si pagas una plaza, guardamos el importe, las fechas, el estado del pago (y de su devolución, si la hay) y sus identificadores en Stripe, nunca los datos de tu tarjeta.',
             'Cuota de socia/o: el pago se hace en la página de Stripe y nosotros no vemos ni guardamos los datos de tu tarjeta. Guardamos tu identificador de cliente y de cuota en Stripe, el estado de tu cuota y sus fechas, para gestionar tu condición de socia/o y cumplir las obligaciones contables.',
@@ -217,7 +217,8 @@ export const LEGAL_TEXTS = {
             'Si cancelamos el taller, te devolvemos todo lo que pagaste, sin que tengas que pedirlo.',
             'Si cambiamos la fecha o la hora, te avisamos por correo. Tu plaza sigue reservada para la nueva fecha; si no te viene bien, puedes cancelarla desde la página del taller hasta que empiece y te devolvemos todo lo que pagaste.',
             'Si la organización del taller cancela tu plaza, también te devolvemos lo que pagaste.',
-            'Las devoluciones van a la tarjeta o el medio con que pagaste y suelen llegar en 5–10 días. Te avisamos por correo cuando las hacemos.'
+            'Las devoluciones van a la tarjeta o el medio con que pagaste y suelen llegar en 5–10 días. Te avisamos por correo cuando las hacemos.',
+            'Si reservaste sin pagar, también te avisamos por correo si cancelamos el taller o cambiamos su fecha.'
           ]
         },
         {
@@ -294,7 +295,7 @@ export const LEGAL_TEXTS = {
         {
           h: 'What data we process and why',
           ul: [
-            'Your account: when you sign in with Google we receive your name, e-mail, Google photo and a Google identifier. We use them to create and keep your account, recognise you when you sign in and show your name and photo where you take part.',
+            'Your account: when you sign in with Google we receive your name, e-mail, Google photo and a Google identifier. We use them to create and keep your account, recognise you when you sign in and show your name and photo where you take part. We also keep the language you use the site in, to write to you in it.',
             'What you publish or send: publications, author profile, comments, likes, proposals (Open space, Propose an activity), works for open calls and their files, votes, chat messages and problem reports. To publish, review and manage them.',
             'Workshops: bookings, invitations and requests for a place, to manage the places. Whoever runs a workshop sees the names of its participants. If you pay for a place, we keep the amount, the dates, the state of the payment (and of its refund, if any) and its Stripe identifiers — never your card details.',
             'Membership fee: payment happens on Stripe’s page and we never see or store your card details. We keep your Stripe customer and membership identifiers, the state of your membership and its dates, to manage your membership and meet our accounting obligations.',
@@ -434,7 +435,8 @@ export const LEGAL_TEXTS = {
             'If we cancel the workshop, we refund everything you paid, without you having to ask.',
             'If we change the date or time, we tell you by e-mail. Your place stays booked for the new date; if it doesn’t suit you, you can cancel it from the workshop’s page until it starts and we refund everything you paid.',
             'If the workshop’s organisers cancel your place, we also refund what you paid.',
-            'Refunds go to the card or method you paid with and usually arrive in 5–10 days. We e-mail you when we make them.'
+            'Refunds go to the card or method you paid with and usually arrive in 5–10 days. We e-mail you when we make them.',
+            'If you booked without paying, we also e-mail you if we cancel the workshop or change its date.'
           ]
         },
         {
@@ -511,7 +513,7 @@ export const LEGAL_TEXTS = {
         {
           h: 'Zer datu tratatzen ditugun eta zertarako',
           ul: [
-            'Zure kontua: Googlerekin sartzean zure izena, posta elektronikoa, Googleko argazkia eta Googleko identifikatzaile bat jasotzen ditugu. Zure kontua sortu eta mantentzeko, sartzean zu ezagutzeko eta parte hartzen duzun tokietan zure izena eta argazkia erakusteko erabiltzen ditugu.',
+            'Zure kontua: Googlerekin sartzean zure izena, posta elektronikoa, Googleko argazkia eta Googleko identifikatzaile bat jasotzen ditugu. Zure kontua sortu eta mantentzeko, sartzean zu ezagutzeko eta parte hartzen duzun tokietan zure izena eta argazkia erakusteko erabiltzen ditugu. Weba erabiltzen duzun hizkuntza ere gordetzen dugu, hizkuntza horretan idazteko.',
             'Argitaratzen edo bidaltzen duzuna: argitalpenak, egile-profila, iruzkinak, «atsegin dut» markak, proposamenak (Espazio irekia, Proposatu jarduera bat), deialdietarako lanak eta haien fitxategiak, botoak, berriketa-mezuak eta akats-abisuak. Argitaratzeko, berrikusteko eta kudeatzeko.',
             'Tailerrak: erreserbak, gonbidapenak eta plaza-eskaerak, plazak kudeatzeko. Tailerra ematen duenak parte-hartzaileen izenak ikusten ditu. Plaza bat ordaintzen baduzu, zenbatekoa, datak, ordainketaren egoera (eta itzulketarena, baldin badago) eta Stripeko identifikatzaileak gordetzen ditugu; inoiz ez zure txartelaren datuak.',
             'Bazkide-kuota: ordainketa Striperen orrian egiten da, eta guk ez ditugu zure txartelaren datuak ikusten ezta gordetzen ere. Striperen bezero- eta kuota-identifikatzaileak, kuotaren egoera eta datak gordetzen ditugu, zure bazkide izaera kudeatzeko eta kontabilitate-betebeharrak betetzeko.',
@@ -651,7 +653,8 @@ export const LEGAL_TEXTS = {
             'Tailerra bertan behera uzten badugu, ordaindu zenuen guztia itzuliko dizugu, eskatu beharrik gabe.',
             'Data edo ordua aldatzen badugu, posta elektronikoz jakinaraziko dizugu. Zure plaza data berrirako gordeta geratzen da; ondo ez badatorkizu, tailerraren orritik bertan behera utz dezakezu hasi arte, eta ordaindu zenuen guztia itzuliko dizugu.',
             'Tailerraren antolakuntzak zure plaza bertan behera uzten badu, ordaindutakoa ere itzuliko dizugu.',
-            'Itzulketak ordaintzeko erabili zenuen txartelera edo bidera doaz, eta normalean 5-10 egunetan iristen dira. Egiten ditugunean posta elektronikoz jakinaraziko dizugu.'
+            'Itzulketak ordaintzeko erabili zenuen txartelera edo bidera doaz, eta normalean 5-10 egunetan iristen dira. Egiten ditugunean posta elektronikoz jakinaraziko dizugu.',
+            'Ordaindu gabe erreserbatu bazenuen, tailerra bertan behera uzten badugu edo data aldatzen badugu ere posta elektronikoz jakinaraziko dizugu.'
           ]
         },
         {

@@ -9,7 +9,7 @@ import workshop_payment_model from "../../models/workshop_payment_model.js";
 import user_model from "../../models/user_model.js";
 import { stripe, paymentsPublic } from "../../utils/stripeClient.js";
 import { priceOf } from "./magazine_workshop_controller.js";
-import { hasStarted, sameStart, paidPlaceOf, refundPayment, refundPlaceOf, refundWorkshop, offerRefunds, tellPlace, REFUND_FAILED } from "./workshop_refunds.js";
+import { hasStarted, sameStart, paidPlaceOf, refundPayment, refundPlaceOf, refundWorkshop, offerRefunds, tellPlace, unpaidBookers, tellBookers, later, REFUND_FAILED } from "./workshop_refunds.js";
 
 /**
  * Creating workshops: admins and super admins only. Returns the user, or
@@ -344,17 +344,21 @@ async function update(req, res) {
         const before = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['date_workshop'] });
         const { error, data: result, success } = await magazineWorkshopController.update(id_workshop, data);
         if (error) return res.status(400).json({ error });
-        // A new date for a workshop with paid places: those people may now
-        // cancel with a refund until it starts, and they're told by e-mail.
+        // A new date: everyone booked is told by e-mail; those who paid may
+        // now cancel with a refund until it starts.
         let refundOffers = 0;
+        let dateNotices = 0;
         if (date_workshop !== undefined && before?.date_workshop) {
             // Both as stored (the form's format doesn't matter).
             const after = await magazine_workshop_model.findByPk(id_workshop);
-            if (after && !isContest(after) && after.date_workshop && !sameStart(before.date_workshop, after.date_workshop)) {
+            if (after && !isContest(after) && after.date_workshop && !sameStart(before.date_workshop, after.date_workshop) && !hasStarted(after)) {
                 refundOffers = await offerRefunds(after, before.date_workshop);
+                const bookers = await unpaidBookers(after.id_workshop);
+                if (bookers.length) later(() => tellBookers(bookers, 'date_booking', after, { oldDate: before.date_workshop, newDate: after.date_workshop }));
+                dateNotices = refundOffers + bookers.length;
             }
         }
-        res.json({ error: null, data: result, success, refund_offers: refundOffers });
+        res.json({ error: null, data: result, success, refund_offers: refundOffers, date_notices: dateNotices });
     } catch (err) {
         console.error("-> workshop api update() - Error =", err);
         res.status(500).json({ error: "Error al actualizar el taller", details: err.message });
@@ -371,6 +375,8 @@ async function remove(req, res) {
         // started). If Stripe can't give back any of them, it stays.
         const workshop = await magazine_workshop_model.findByPk(id_workshop);
         let refunded = [];
+        // Those booked without paying are told too (read before anything goes).
+        const bookers = workshop && !isContest(workshop) && !hasStarted(workshop) ? await unpaidBookers(workshop.id_workshop) : [];
         if (workshop && !isContest(workshop)) {
             const result = await refundWorkshop(workshop);
             if (result.failed.length) {
@@ -380,8 +386,12 @@ async function remove(req, res) {
         }
         const { error, data, message } = await magazineWorkshopController.removeById(id_workshop);
         if (error) return res.status(404).json({ error });
-        for (const payment of refunded) await tellPlace(payment, 'cancelled', workshop);
-        res.json({ error: null, data, message, refunded: refunded.length });
+        const date = workshop?.date_workshop || null;
+        later(async () => {
+            for (const payment of refunded) await tellPlace(payment, 'cancelled', workshop, { date });
+            if (bookers.length) await tellBookers(bookers, 'cancelled_booking', workshop, { date });
+        });
+        res.json({ error: null, data, message, refunded: refunded.length, told: refunded.length + bookers.length });
     } catch (err) {
         console.error("-> workshop api remove() - Error =", err);
         res.status(500).json({ error: "Error al eliminar el taller", details: err.message });
@@ -462,7 +472,7 @@ async function cancelReservation(req, res) {
                     return res.status(502).json({ error: REFUND_FAILED, code: 'refund_failed' });
                 }
                 const result = await magazineWorkshopController.cancelReservation(id_workshop, user.id_user);
-                await tellPlace(paid, 'refunded', workshop);
+                later(() => tellPlace(paid, 'refunded', workshop));
                 return res.json({ ...result, error: null, success: 'Plaza cancelada: te devolvemos lo que pagaste. Llegará a tu tarjeta en 5–10 días', refunded: true });
             }
             // Otherwise it isn't refunded: they can free it for someone else,
@@ -474,6 +484,8 @@ async function cancelReservation(req, res) {
             if (result.error) return res.status(400).json(result);
             await paid.update({ status: 'released', released_at: new Date() });
             console.log(`[workshop-payment] released payment ${paid.id_payment} workshop ${id_workshop} user ${user.id_user} (no refund)`);
+            // A written record: what they freed, and that it isn't refunded.
+            later(() => tellPlace(paid, 'released', workshop, { date: workshop?.date_workshop || null }));
             return res.json({ ...result, success: 'Has liberado tu plaza. El importe no se devuelve' });
         }
         const result = await magazineWorkshopController.cancelReservation(id_workshop, user.id_user);
@@ -528,7 +540,7 @@ async function cancellingTheirPlace(id, userId, run) {
     if (refund.error) return { error: refund.error, code: refund.code };
     const result = await run();
     if (refund.payment) {
-        await tellPlace(refund.payment, 'removed', workshop);
+        later(() => tellPlace(refund.payment, 'removed', workshop));
         if (!result.error) result.refunded = true;
     }
     return result;

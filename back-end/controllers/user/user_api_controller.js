@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import googleOAuthController from "./google_oauth_controller.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin } from "../../utils/authHelper.js";
 import { issueCurrentSession, endAllSessions, forgetSessionVersion } from "../../utils/sessionVersion.js";
+import { rememberLang } from "../../utils/userLang.js";
 import { cancelMembershipOf } from "../subscription/subscription_api_controller.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -38,6 +39,7 @@ async function getById(req, res) {
     }
     const { error, data } = await userController.getById(id);
     if (error || !own) return res.json({ error, data });
+    rememberLang(caller.id_user, req); // their interface's language, for e-mails
     res.json({ error: null, data, token: await issueCurrentSession(caller.id_user) });
 }
 
@@ -184,6 +186,7 @@ async function googleAuth(req, res) {
 
         const result = await googleOAuthController.googleLogin(idToken);
         if (result.error) return res.status(400).json({ error: result.error });
+        rememberLang(result.data.id_user, req); // their interface's language, for e-mails
         // `code`: what happened (signed_in / account_created…), since
         // `message` arrives in the reader's language.
         res.json({

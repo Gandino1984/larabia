@@ -97,10 +97,13 @@ export const WorkshopProvider = ({ children }) => {
     try {
       const res = await axiosInstance.patch(`/magazine-workshop/update/${id}`, data, authHeader());
       if (res.data?.error) { showError(res.data.error); return { error: res.data.error }; }
-      // A new date for a workshop with paid places: those people were told
-      // (and may cancel with a refund — conditions of the workshops).
-      showSuccess(res.data.refund_offers > 0
-        ? i18n.t('workshops.pay.dateChangedNotice', { count: res.data.refund_offers, defaultValue: 'Taller actualizado. Hemos avisado por correo de la nueva fecha a quienes pagaron su plaza ({{count}}): pueden cancelarla con devolución.' })
+      // A new date: everyone booked was told by e-mail; those who paid may
+      // cancel with a refund (conditions of the workshops).
+      showSuccess(res.data.date_notices > 0
+        ? [
+            i18n.t('workshops.notice.dateChanged', { count: res.data.date_notices, defaultValue: 'Taller actualizado. Avisamos por correo de la nueva fecha a las personas apuntadas ({{count}}).' }),
+            res.data.refund_offers > 0 ? i18n.t('workshops.notice.refundOffers', { count: res.data.refund_offers, defaultValue: 'Quienes pagaron su plaza ({{count}}) pueden cancelarla con devolución.' }) : ''
+          ].filter(Boolean).join(' ')
         : (res.data.success || i18n.t('messages.success.workshopUpdated', 'Taller actualizado')));
       await fetchWorkshops();
       return { success: true, data: res.data.data };
@@ -115,8 +118,12 @@ export const WorkshopProvider = ({ children }) => {
     try {
       const res = await axiosInstance.delete(`/magazine-workshop/remove-by-id/${id}`, authHeader());
       if (res.data?.error) { showError(res.data.error); return { error: res.data.error }; }
-      showSuccess(res.data.refunded > 0
-        ? i18n.t('workshops.pay.deletedRefunded', { count: res.data.refunded, defaultValue: 'Taller eliminado. Se ha devuelto el dinero de las plazas pagadas ({{count}}) y se ha avisado por correo a esas personas.' })
+      // Everyone booked is told by e-mail; the paid places are refunded.
+      showSuccess(res.data.told > 0
+        ? [
+            i18n.t('workshops.notice.deletedTold', { count: res.data.told, defaultValue: 'Taller eliminado. Avisamos por correo a las personas apuntadas ({{count}}).' }),
+            res.data.refunded > 0 ? i18n.t('workshops.notice.refunded', { count: res.data.refunded, defaultValue: 'Se ha devuelto el dinero de las plazas pagadas ({{count}}).' }) : ''
+          ].filter(Boolean).join(' ')
         : (res.data.message || i18n.t('messages.success.workshopDeleted', 'Taller eliminado')));
       await fetchWorkshops();
       return { success: true };

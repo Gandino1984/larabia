@@ -13,11 +13,21 @@
 //       'date'      the date changes: they choose — keep the place, or cancel
 //                   it with a refund until it starts (refund_offer_at).
 // Workshops that have started are never refunded from here.
+// Those who booked WITHOUT paying (socios/as, free workshops, invitations)
+// are told too when it's cancelled or its date changes (unpaidBookers /
+// tellBookers), in their interface's language (user.lang_user).
+// The e-mails go after the answer (later): each one takes a moment.
 import { stripe } from "../../utils/stripeClient.js";
 import workshop_payment_model from "../../models/workshop_payment_model.js";
 import workshop_reservation_model from "../../models/workshop_reservation_model.js";
 import user_model from "../../models/user_model.js";
 import { sendWorkshopPlaceEmail } from "../../services/emailService.js";
+import { langOf } from "../../utils/userLang.js";
+
+/** Runs it once the answer has gone (e-mails take a moment each). */
+export function later(fn) {
+    setImmediate(() => Promise.resolve().then(fn).catch((err) => console.error('[workshop-notices] e-mails:', err.message)));
+}
 
 // Dates from the database are UTC (as in magazine_workshop_controller.js).
 const utcDate = (v) => (v instanceof Date ? v : v ? new Date(String(v).replace(' ', 'T') + 'Z') : null);
@@ -85,7 +95,7 @@ export async function refundPayment(payment, why) {
 /** Tells the person what happened to their paid place (best effort). */
 export async function tellPlace(payment, kind, workshop, extra = {}) {
     try {
-        const user = await user_model.findByPk(payment.user_id, { attributes: ['email_user', 'name_user'] });
+        const user = await user_model.findByPk(payment.user_id, { attributes: ['email_user', 'name_user', 'lang_user'] });
         if (!user?.email_user) return false;
         return await sendWorkshopPlaceEmail({
             kind,
@@ -94,7 +104,7 @@ export async function tellPlace(payment, kind, workshop, extra = {}) {
             title: workshop?.title_workshop || payment.workshop_title || '',
             amountCents: payment.amount_cents,
             currency: payment.currency,
-            lang: payment.lang_payment || 'es',
+            lang: payment.lang_payment || langOf(user),
             workshopId: workshop?.id_workshop || null,
             ...extra
         });
@@ -151,15 +161,49 @@ export async function refundWorkshop(workshop) {
 export async function offerRefunds(workshop, oldDate) {
     if (hasStarted(workshop)) return 0;
     const payments = await workshop_payment_model.findAll({ where: { workshop_id: workshop.id_workshop, status: 'paid' } });
-    let told = 0;
+    const offered = [];
     for (const payment of payments) {
         const booked = await workshop_reservation_model.findOne({ where: { workshop_id: workshop.id_workshop, user_id: payment.user_id } });
         if (!booked) continue;
         if (!payment.refund_offer_at) await payment.update({ refund_offer_at: new Date() });
-        await tellPlace(payment, 'date', workshop, { oldDate, newDate: workshop.date_workshop });
-        told++;
+        offered.push(payment);
     }
-    return told;
+    later(async () => {
+        for (const payment of offered) await tellPlace(payment, 'date', workshop, { oldDate, newDate: workshop.date_workshop });
+    });
+    return offered.length;
+}
+
+/**
+ * Who booked without paying — socios/as, free workshops, invitations: their
+ * accounts (with an e-mail). Read it BEFORE refunding or deleting anything.
+ */
+export async function unpaidBookers(workshopId) {
+    const reservations = await workshop_reservation_model.findAll({ where: { workshop_id: workshopId }, attributes: ['user_id'] });
+    const paid = new Set((await workshop_payment_model.findAll({ where: { workshop_id: workshopId, status: 'paid' }, attributes: ['user_id'] })).map((p) => p.user_id));
+    const ids = [...new Set(reservations.map((r) => r.user_id))].filter((id) => !paid.has(id));
+    if (!ids.length) return [];
+    const people = await user_model.findAll({ where: { id_user: ids }, attributes: ['id_user', 'email_user', 'name_user', 'lang_user'] });
+    return people.filter((p) => p.email_user);
+}
+
+/** E-mails them one after another ('cancelled_booking' | 'date_booking'). */
+export async function tellBookers(people, kind, workshop, extra = {}) {
+    let sent = 0;
+    for (const person of people) {
+        const ok = await sendWorkshopPlaceEmail({
+            kind,
+            userEmail: person.email_user,
+            userName: person.name_user,
+            title: workshop.title_workshop || '',
+            lang: langOf(person),
+            workshopId: workshop.id_workshop,
+            ...extra
+        });
+        if (ok) sent++;
+    }
+    console.log(`[workshop-notices] ${kind} workshop ${workshop.id_workshop}: ${sent}/${people.length} e-mails sent`);
+    return sent;
 }
 
 export { REFUND_FAILED };

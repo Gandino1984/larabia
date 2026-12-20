@@ -22,7 +22,7 @@ function AdminWorkshopsTab() {
   const handleDelete = async (w) => {
     if (!confirm(isContest(w)
       ? t('contests.confirmDelete', '¿Eliminar esta convocatoria? Se borrarán también sus inscripciones y sus votos. Esta acción no se puede deshacer.')
-      : t('admin.workshops.confirmDelete', '¿Eliminar este taller? Se borrarán también sus reservas. Si tiene plazas pagadas y aún no ha empezado, se devuelve el dinero y se avisa por correo a esas personas. Esta acción no se puede deshacer.'))) return;
+      : t('admin.workshops.confirmDelete', '¿Eliminar este taller? Se borrarán también sus reservas. Si aún no ha empezado, avisamos por correo a las personas apuntadas y devolvemos el dinero de las plazas pagadas. Esta acción no se puede deshacer.'))) return;
     await deleteWorkshop(w.id_workshop);
   };
 

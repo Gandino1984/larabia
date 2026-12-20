@@ -125,6 +125,13 @@ const user_model = sequelize.define("user", {
         allowNull: false,
         defaultValue: 0
     },
+    // The language of their interface (es | en | eu), remembered at sign-in
+    // and at each session refresh (utils/userLang.js): the e-mails that
+    // aren't an answer to something they just did go out in it (migration 048).
+    lang_user: {
+        type: DataTypes.STRING(2),
+        allowNull: true
+    },
     // Authors a super admin signed up before they had an account
     // (controllers/user/author_invitation_controller.js).
     author_invite_status: {

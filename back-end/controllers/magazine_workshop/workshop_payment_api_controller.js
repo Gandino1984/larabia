@@ -28,7 +28,7 @@ import workshop_spot_request_model from "../../models/workshop_spot_request_mode
 import workshop_payment_model from "../../models/workshop_payment_model.js";
 import magazineWorkshopController, { isContest, priceOf } from "./magazine_workshop_controller.js";
 import { canJoinPaidWorkshops, paymentsOpenFor } from "./magazine_workshop_api_controller.js";
-import { refundPayment, tellPlace } from "./workshop_refunds.js";
+import { refundPayment, tellPlace, later } from "./workshop_refunds.js";
 
 // Stripe keeps a Checkout session open at least 30 minutes.
 const HOLD_SECONDS = 31 * 60;
@@ -90,7 +90,7 @@ export async function finalizeWorkshopPayment(session) {
     if (gone && done?.status === 'paid') {
         try {
             await refundPayment(done, 'gone');
-            await tellPlace(done, 'gone', null);
+            later(() => tellPlace(done, 'gone', null));
         } catch (err) {
             console.error(`[workshop-payment] PAID session ${session.id} for missing workshop ${workshopId} (user ${userId}) — refund it by hand in Stripe: ${err.message}`);
         }
