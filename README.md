@@ -347,6 +347,30 @@ docker cp deploy/nginx-proxy/api.larabiamag.com nginx-proxy:/etc/nginx/vhost.d/a
 docker exec nginx-proxy nginx -t && docker exec nginx-proxy nginx -s reload
 ```
 
+### Server security
+
+Set up in the security review (2026-12-20); it lives on the VPS, not in the repository.
+
+- **SSH takes keys only:** `/etc/ssh/sshd_config.d/00-larabia-hardening.conf` — `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin no` (the `00-` matters: `50-cloud-init.conf` turns passwords back on, and sshd keeps the first value it reads). There were ~35,000 failed password attempts a week. To let someone in, add their public key to `~ubuntu/.ssh/authorized_keys`.
+- **Firewall (ufw):** incoming closed except 22, 80 and 443. Docker-published ports skip ufw (Docker writes its own rules), so a container must never publish a port that shouldn't be public — today only nginx-proxy publishes 80 and 443. Before changing it, schedule a way back: `sudo systemd-run --on-active=300 --unit=ufw-revert ufw disable` (and `sudo systemctl stop ufw-revert.timer` once a new SSH connection works).
+- **fail2ban** (sshd jail, `/etc/fail2ban/jail.d/larabia.local`): 5 failures in 10 minutes → 1 hour out, doubling each time the same address comes back (a week at most). `sudo fail2ban-client status sshd`; to let an address back in, `sudo fail2ban-client set sshd unbanip <ip>`.
+
+### Backups
+
+- **On the VPS, every night** (cron of `ubuntu`, 03:30 UTC): `deploy/backup/larabia-backup.sh` dumps the database to `~/larabia-backups/daily/db-<date>.sql.gz` (14 days kept; a dump that didn't complete is refused and logged in `~/larabia-backups/backup.log`).
+  ```
+  30 3 * * * $HOME/larabia/deploy/backup/larabia-backup.sh >> $HOME/larabia-backups/backup.log 2>&1
+  ```
+- **Off the VPS, once a day:** a computer of the team runs `deploy/backup/pull-backups.sh` (a systemd user timer; if the computer was off, as soon as it's on; offline, again every 30 minutes). Over SSH it brings the dumps (kept 90 days) and a mirror of `back-end/uploads` and `back-end/assets`, keeping per day what changed or was deleted (90 days) — only what's new travels. If the newest dump is over 2 days old it warns on the desktop. It holds personal data and private files: only on a computer the person alone uses. Install:
+  ```bash
+  install -Dm755 deploy/backup/pull-backups.sh ~/.local/bin/larabia-pull-backups
+  install -Dm644 deploy/backup/larabia-pull-backups.{service,timer} -t ~/.config/systemd/user/
+  systemctl --user daemon-reload && systemctl --user enable --now larabia-pull-backups.timer
+  ```
+  Logs: `journalctl --user -u larabia-pull-backups`. The copies land in `~/larabia-backups` (`LARABIA_LOCAL_BACKUPS`).
+- **Not copied:** `.env` (secrets) — keep it in a password manager.
+- **Restoring the database:** `gunzip -c db-<date>.sql.gz | docker exec -i larabia_db sh -c 'mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'`; the files: `rsync -a files/uploads files/assets ubuntu@<vps>:larabia/back-end/`.
+
 ### First super admin
 
 Put your e-mail in `SUPER_ADMIN_EMAILS` before signing in for the first time. It is promoted automatically on every sign-in.

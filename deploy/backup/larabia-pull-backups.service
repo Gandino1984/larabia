@@ -1,0 +1,13 @@
+# systemd user service for deploy/backup/pull-backups.sh (installed as
+# ~/.local/bin/larabia-pull-backups). Logs: journalctl --user -u larabia-pull-backups
+[Unit]
+Description=Bring La Rabia's backups home from the VPS
+StartLimitIntervalSec=1d
+StartLimitBurst=20
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/larabia-pull-backups
+# Offline (a laptop on the move): try again in 30 minutes.
+Restart=on-failure
+RestartSec=30min

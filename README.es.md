@@ -347,6 +347,30 @@ docker cp deploy/nginx-proxy/api.larabiamag.com nginx-proxy:/etc/nginx/vhost.d/a
 docker exec nginx-proxy nginx -t && docker exec nginx-proxy nginx -s reload
 ```
 
+### Seguridad del servidor
+
+Puesta en la revisión de seguridad (2026-12-20); vive en el VPS, no en el repositorio.
+
+- **SSH solo con llave:** `/etc/ssh/sshd_config.d/00-larabia-hardening.conf` — `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin no` (el `00-` importa: `50-cloud-init.conf` vuelve a activar las contraseñas y sshd se queda con el primer valor que lee). Había unos 35.000 intentos fallidos de contraseña a la semana. Para dar acceso a alguien, se añade su llave pública a `~ubuntu/.ssh/authorized_keys`.
+- **Cortafuegos (ufw):** entrada cerrada salvo 22, 80 y 443. Los puertos que publica Docker se saltan ufw (Docker escribe sus propias reglas), así que ningún contenedor debe publicar un puerto que no deba ser público; hoy solo nginx-proxy publica el 80 y el 443. Antes de cambiarlo, deja programada la vuelta atrás: `sudo systemd-run --on-active=300 --unit=ufw-revert ufw disable` (y `sudo systemctl stop ufw-revert.timer` cuando una conexión SSH nueva funcione).
+- **fail2ban** (jaula sshd, `/etc/fail2ban/jail.d/larabia.local`): 5 fallos en 10 minutos → 1 hora fuera, el doble cada vez que la misma dirección vuelve (una semana como mucho). `sudo fail2ban-client status sshd`; para dejar entrar a una dirección, `sudo fail2ban-client set sshd unbanip <ip>`.
+
+### Copias de seguridad
+
+- **En el VPS, cada noche** (cron de `ubuntu`, 03:30 UTC): `deploy/backup/larabia-backup.sh` vuelca la base de datos en `~/larabia-backups/daily/db-<fecha>.sql.gz` (se guardan 14 días; un volcado que no terminó se descarta y se anota en `~/larabia-backups/backup.log`).
+  ```
+  30 3 * * * $HOME/larabia/deploy/backup/larabia-backup.sh >> $HOME/larabia-backups/backup.log 2>&1
+  ```
+- **Fuera del VPS, una vez al día:** un ordenador del equipo ejecuta `deploy/backup/pull-backups.sh` (un temporizador de systemd del usuario; si el ordenador estaba apagado, en cuanto se enciende; sin conexión, otra vez cada 30 minutos). Por SSH trae los volcados (se guardan 90 días) y un espejo de `back-end/uploads` y `back-end/assets`, guardando por día lo que cambió o se borró (90 días); solo viaja lo nuevo. Si el volcado más reciente tiene más de 2 días, avisa en el escritorio. Contiene datos personales y archivos privados: solo en un ordenador que use esa persona y nadie más. Instalación:
+  ```bash
+  install -Dm755 deploy/backup/pull-backups.sh ~/.local/bin/larabia-pull-backups
+  install -Dm644 deploy/backup/larabia-pull-backups.{service,timer} -t ~/.config/systemd/user/
+  systemctl --user daemon-reload && systemctl --user enable --now larabia-pull-backups.timer
+  ```
+  Registro: `journalctl --user -u larabia-pull-backups`. Las copias quedan en `~/larabia-backups` (`LARABIA_LOCAL_BACKUPS`).
+- **No se copia:** `.env` (secretos); guárdalo en un gestor de contraseñas.
+- **Restaurar la base de datos:** `gunzip -c db-<fecha>.sql.gz | docker exec -i larabia_db sh -c 'mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'`; los archivos: `rsync -a files/uploads files/assets ubuntu@<vps>:larabia/back-end/`.
+
 ### Primer super admin
 
 Pon tu email en `SUPER_ADMIN_EMAILS` antes de iniciar sesión por primera vez. Se promociona solo en cada inicio de sesión.

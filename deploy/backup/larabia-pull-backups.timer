@@ -1,0 +1,12 @@
+# Once a day; if the computer was off at that time, as soon as it's on
+# (Persistent). The VPS makes its dump at 03:30 UTC.
+[Unit]
+Description=Bring La Rabia's backups home once a day
+
+[Timer]
+OnCalendar=*-*-* 10:00
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target
