@@ -195,6 +195,26 @@ Promise.all([
             await qi.addColumn('workshop_spot_requests', 'awaiting_payment', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false });
             console.log('>>> Added workshop_spot_requests.awaiting_payment');
         }
+        // Refunds of paid places (migration 047, workshop_refunds.js). The table
+        // is created whole by its model when it's missing.
+        try {
+            const payments = await qi.describeTable('workshop_payments');
+            const refundColumns = {
+                lang_payment: { type: DataTypes.STRING(2), allowNull: true },
+                refund_offer_at: { type: DataTypes.DATE, allowNull: true },
+                refunded_at: { type: DataTypes.DATE, allowNull: true },
+                released_at: { type: DataTypes.DATE, allowNull: true },
+                stripe_refund_id: { type: DataTypes.STRING(255), allowNull: true }
+            };
+            for (const [col, def] of Object.entries(refundColumns)) {
+                if (!payments[col]) {
+                    await qi.addColumn('workshop_payments', col, def);
+                    console.log(`>>> Added workshop_payments.${col}`);
+                }
+            }
+        } catch {
+            // Not there yet: workshopPaymentModel.sync() creates it with them.
+        }
         // Contests (migration 034): kind, sign-up and jury days, awards, review.
         const contestColumns = {
             kind_workshop: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'workshop' },

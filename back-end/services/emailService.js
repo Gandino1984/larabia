@@ -558,6 +558,80 @@ export const sendActivityProposalConsideredEmail = async ({ userEmail, userName,
   }
 };
 
+// A paid workshop place (conditions of the workshops, ?legal=talleres),
+// in the language they paid in (es | en | eu). kind:
+//   'cancelled' — the workshop was cancelled: the money goes back;
+//   'removed'   — the organisers cancelled their place: the money goes back;
+//   'gone'      — they paid a workshop that had just been cancelled: back;
+//   'refunded'  — they cancelled after a date change: back (confirmation);
+//   'date'      — the date changed: keep the place, or cancel it with a
+//                 refund from the workshop's page until it starts.
+// False if it couldn't go out.
+export const sendWorkshopPlaceEmail = async ({ kind, userEmail, userName, title, amountCents, currency = 'eur', lang = 'es', workshopId = null, oldDate = null, newDate = null }) => {
+  try {
+    const magazineUrl = config.urls.frontend;
+    const { name: BRAND } = await getBrand();
+    const L = ['es', 'en', 'eu'].includes(lang) ? lang : 'es';
+    const LOCALE = { es: 'es-ES', en: 'en-GB', eu: 'eu-ES' }[L];
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const money = (Number(amountCents) / 100).toLocaleString(LOCALE, { style: 'currency', currency: String(currency || 'eur').toUpperCase() });
+    const when = (d) => {
+      if (!d) return '';
+      const date = d instanceof Date ? d : new Date(String(d).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(d)) ? '' : 'Z'));
+      return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(LOCALE, { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    };
+    const link = workshopId ? `${magazineUrl}/?workshop=${workshopId}` : magazineUrl;
+    const days = { es: 'Llegará a la tarjeta con la que pagaste en unos 5–10 días.', en: 'It will reach the card you paid with in about 5–10 days.', eu: 'Ordaintzeko erabili zenuen txartelera 5-10 egun ingurutan iritsiko da.' }[L];
+    const COPY = {
+      es: {
+        cancelled: { subject: `Taller cancelado: «${title}»`, p: [`Sentimos decirte que el taller «${title}» se ha cancelado.`, `Te hemos devuelto lo que pagaste por tu plaza, ${money}. ${days}`] },
+        removed: { subject: `Tu plaza en «${title}» se ha cancelado`, p: [`La organización del taller «${title}» ha cancelado tu plaza.`, `Te hemos devuelto lo que pagaste, ${money}. ${days}`] },
+        gone: { subject: `Taller cancelado: «${title}»`, p: [`Tu pago para el taller «${title}» llegó cuando el taller ya se había cancelado.`, `Te hemos devuelto ${money}. ${days}`] },
+        refunded: { subject: `Plaza cancelada: «${title}»`, p: [`Has cancelado tu plaza en el taller «${title}» tras el cambio de fecha.`, `Te hemos devuelto ${money}. ${days}`] },
+        date: { subject: `Cambio de fecha: «${title}»`, p: [`El taller «${title}» ha cambiado de fecha${when(oldDate) ? `: era el ${when(oldDate)}` : ''} y ahora es el ${when(newDate)}.`, 'Tu plaza sigue reservada para la nueva fecha: si te viene bien, no tienes que hacer nada.', `Si no te viene bien, puedes cancelarla desde la página del taller hasta que empiece y te devolveremos lo que pagaste, ${money}.`] },
+        hello: `Hola, ${userName}:`, button: 'Ver el taller', thanks: `Gracias por tu apoyo a ${BRAND}.`
+      },
+      en: {
+        cancelled: { subject: `Workshop cancelled: “${title}”`, p: [`We're sorry to tell you that the workshop “${title}” has been cancelled.`, `We've refunded what you paid for your place, ${money}. ${days}`] },
+        removed: { subject: `Your place in “${title}” has been cancelled`, p: [`The organisers of the workshop “${title}” have cancelled your place.`, `We've refunded what you paid, ${money}. ${days}`] },
+        gone: { subject: `Workshop cancelled: “${title}”`, p: [`Your payment for the workshop “${title}” arrived after the workshop had been cancelled.`, `We've refunded ${money}. ${days}`] },
+        refunded: { subject: `Place cancelled: “${title}”`, p: [`You've cancelled your place in the workshop “${title}” after its date changed.`, `We've refunded ${money}. ${days}`] },
+        date: { subject: `New date: “${title}”`, p: [`The workshop “${title}” has a new date${when(oldDate) ? `: it was on ${when(oldDate)}` : ''}, and it's now on ${when(newDate)}.`, 'Your place is still booked for the new date: if it suits you, there\'s nothing to do.', `If it doesn't, you can cancel it from the workshop's page until it starts and we'll refund what you paid, ${money}.`] },
+        hello: `Hi, ${userName},`, button: 'See the workshop', thanks: `Thank you for supporting ${BRAND}.`
+      },
+      eu: {
+        cancelled: { subject: `Tailerra bertan behera: «${title}»`, p: [`Sentitzen dugu: «${title}» tailerra bertan behera geratu da.`, `Zure plazagatik ordaindu zenuena itzuli dizugu, ${money}. ${days}`] },
+        removed: { subject: `Zure plaza bertan behera: «${title}»`, p: [`«${title}» tailerraren antolakuntzak zure plaza bertan behera utzi du.`, `Ordaindu zenuena itzuli dizugu, ${money}. ${days}`] },
+        gone: { subject: `Tailerra bertan behera: «${title}»`, p: [`«${title}» tailerrerako zure ordainketa tailerra bertan behera geratu ondoren iritsi zen.`, `${money} itzuli dizkizugu. ${days}`] },
+        refunded: { subject: `Plaza bertan behera: «${title}»`, p: [`Data aldatu ondoren, «${title}» tailerreko zure plaza bertan behera utzi duzu.`, `${money} itzuli dizkizugu. ${days}`] },
+        date: { subject: `Data berria: «${title}»`, p: [`«${title}» tailerrak data aldatu du${when(oldDate) ? ` (${when(oldDate)} zen)` : ''}: orain ${when(newDate)} izango da.`, 'Zure plaza data berrirako gordeta dago: ondo badatorkizu, ez duzu ezer egin behar.', `Ondo ez badatorkizu, tailerraren orritik bertan behera utz dezakezu hasi arte, eta ordaindu zenuena itzuliko dizugu, ${money}.`] },
+        hello: `Kaixo, ${userName}:`, button: 'Ikusi tailerra', thanks: `Eskerrik asko ${BRAND} babesteagatik.`
+      }
+    };
+    const c = COPY[L];
+    const body = c[kind];
+    if (!body) throw new Error(`unknown kind ${kind}`);
+    const html = `
+      <!DOCTYPE html><html lang="${L}"><head><style>${baseStyles}</style></head><body>
+        <div class="container">
+          <div class="header">${esc(BRAND)}</div>
+          <div class="content">
+            <h2>${esc(c.hello)}</h2>
+            ${body.p.map((p) => `<p>${esc(p)}</p>`).join('\n            ')}
+            ${workshopId && kind === 'date' ? `<div style="text-align: center;"><a href="${link}" class="button">${esc(c.button)}</a></div>` : ''}
+            <p>${esc(c.thanks)}</p>
+          </div>
+        </div>
+      </body></html>
+    `;
+    const text = [c.hello, '', ...body.p.flatMap((p) => [p, '']), ...(workshopId && kind === 'date' ? [`${c.button}: ${link}`, ''] : []), c.thanks, `${BRAND}: ${magazineUrl}`].join('\n');
+    return await sendInvitationEmail({ kind: `Workshop place (${kind})`, userEmail, subject: body.subject, html, text, BRAND });
+  } catch (error) {
+    console.error('Error sending workshop place email:', error);
+    return false;
+  }
+};
+
 // unsubscribe: { unsubscribeUrl (a page of the magazine), oneClickUrl (the API,
 // for mail clients' own «unsubscribe» button) } — routers/user_api_router.js.
 export const sendNewsletterEmail = async (subscriberEmail, subscriberName, articles, introText, unsubscribe = {}) => {

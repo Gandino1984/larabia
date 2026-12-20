@@ -9,6 +9,7 @@ import workshop_payment_model from "../../models/workshop_payment_model.js";
 import user_model from "../../models/user_model.js";
 import { stripe, paymentsPublic } from "../../utils/stripeClient.js";
 import { priceOf } from "./magazine_workshop_controller.js";
+import { hasStarted, sameStart, paidPlaceOf, refundPayment, refundPlaceOf, refundWorkshop, offerRefunds, tellPlace, REFUND_FAILED } from "./workshop_refunds.js";
 
 /**
  * Creating workshops: admins and super admins only. Returns the user, or
@@ -212,7 +213,7 @@ async function getById(req, res) {
         const canPay = !isMember && paymentsOpenFor(user) && priceOf(data) > 0;
         const paid = await workshop_payment_model.findOne({
             where: { workshop_id: id_workshop, user_id: user.id_user, status: 'paid' },
-            attributes: ['amount_cents', 'paid_at'],
+            attributes: ['amount_cents', 'paid_at', 'refund_offer_at'],
             order: [['paid_at', 'DESC']]
         });
         const out = {
@@ -235,7 +236,11 @@ async function getById(req, res) {
         });
         out.can_pay = canPay && !out.reserved_by_me && bookingCode !== 'blocked';
         // Their booking was paid (not a socio/a): what, and when.
-        out.paid_by_me = paid && out.reserved_by_me ? { amount_cents: paid.amount_cents, paid_at: paid.paid_at } : null;
+        // refund_offer: the date changed after they paid — cancelling gives
+        // the money back until it starts (conditions of the workshops).
+        out.paid_by_me = paid && out.reserved_by_me
+            ? { amount_cents: paid.amount_cents, paid_at: paid.paid_at, refund_offer: !!paid.refund_offer_at && !hasStarted(data) }
+            : null;
         if (!answersSpotRequests(user)) delete out.spot_request_count;
         // A contest: the reader's own work, and how many works came in (managers).
         if (isContest(data)) {
@@ -336,9 +341,20 @@ async function update(req, res) {
         if (author_name !== undefined) data.author_name = author_name;
         if (authors !== undefined) data.authors = authors;
 
+        const before = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['date_workshop'] });
         const { error, data: result, success } = await magazineWorkshopController.update(id_workshop, data);
         if (error) return res.status(400).json({ error });
-        res.json({ error: null, data: result, success });
+        // A new date for a workshop with paid places: those people may now
+        // cancel with a refund until it starts, and they're told by e-mail.
+        let refundOffers = 0;
+        if (date_workshop !== undefined && before?.date_workshop) {
+            // Both as stored (the form's format doesn't matter).
+            const after = await magazine_workshop_model.findByPk(id_workshop);
+            if (after && !isContest(after) && after.date_workshop && !sameStart(before.date_workshop, after.date_workshop)) {
+                refundOffers = await offerRefunds(after, before.date_workshop);
+            }
+        }
+        res.json({ error: null, data: result, success, refund_offers: refundOffers });
     } catch (err) {
         console.error("-> workshop api update() - Error =", err);
         res.status(500).json({ error: "Error al actualizar el taller", details: err.message });
@@ -351,9 +367,21 @@ async function remove(req, res) {
         if (!id_workshop) return res.status(400).json({ error: 'El ID del taller es obligatorio' });
         const admin = await requireWorkshopManager(req, res, id_workshop);
         if (!admin) return;
+        // La Rabia cancels it: the paid places go back first (if it hasn't
+        // started). If Stripe can't give back any of them, it stays.
+        const workshop = await magazine_workshop_model.findByPk(id_workshop);
+        let refunded = [];
+        if (workshop && !isContest(workshop)) {
+            const result = await refundWorkshop(workshop);
+            if (result.failed.length) {
+                return res.status(502).json({ error: 'No se pudo devolver el dinero de alguna plaza pagada en Stripe: el taller no se ha borrado. Inténtalo de nuevo', code: 'refund_failed' });
+            }
+            refunded = result.refunded;
+        }
         const { error, data, message } = await magazineWorkshopController.removeById(id_workshop);
         if (error) return res.status(404).json({ error });
-        res.json({ error: null, data, message });
+        for (const payment of refunded) await tellPlace(payment, 'cancelled', workshop);
+        res.json({ error: null, data, message, refunded: refunded.length });
     } catch (err) {
         console.error("-> workshop api remove() - Error =", err);
         res.status(500).json({ error: "Error al eliminar el taller", details: err.message });
@@ -421,10 +449,32 @@ async function cancelReservation(req, res) {
         if (!user) return res.status(401).json({ error: 'Autenticación requerida' });
         const { id_workshop } = req.params;
         if (!id_workshop) return res.status(400).json({ error: 'El ID del taller es obligatorio' });
-        // A paid place isn't cancelled from here: the money would be lost.
-        const paid = await workshop_payment_model.findOne({ where: { workshop_id: id_workshop, user_id: user.id_user, status: 'paid' }, attributes: ['id_payment'] });
+        // A paid place (conditions of the workshops, ?legal=talleres).
+        const paid = await paidPlaceOf(id_workshop, user.id_user);
         if (paid) {
-            return res.status(409).json({ error: 'Has pagado esta plaza: si no puedes venir, escribe a la revista para cancelarla', code: 'paid' });
+            const workshop = await magazine_workshop_model.findByPk(id_workshop);
+            // The date changed after they paid: cancelling gives it back.
+            if (workshop && paid.refund_offer_at && !hasStarted(workshop)) {
+                try {
+                    await refundPayment(paid, 'date');
+                } catch (err) {
+                    console.error(`-> workshop api cancelReservation() - refund of payment ${paid.id_payment} failed:`, err.message);
+                    return res.status(502).json({ error: REFUND_FAILED, code: 'refund_failed' });
+                }
+                const result = await magazineWorkshopController.cancelReservation(id_workshop, user.id_user);
+                await tellPlace(paid, 'refunded', workshop);
+                return res.json({ ...result, error: null, success: 'Plaza cancelada: te devolvemos lo que pagaste. Llegará a tu tarjeta en 5–10 días', refunded: true });
+            }
+            // Otherwise it isn't refunded: they can free it for someone else,
+            // once they've said so (?release=1).
+            if (String(req.query.release) !== '1') {
+                return res.status(409).json({ error: 'Has pagado esta plaza: si no puedes venir, el importe no se devuelve. Confirma si quieres liberarla para otra persona', code: 'paid_no_refund' });
+            }
+            const result = await magazineWorkshopController.cancelReservation(id_workshop, user.id_user);
+            if (result.error) return res.status(400).json(result);
+            await paid.update({ status: 'released', released_at: new Date() });
+            console.log(`[workshop-payment] released payment ${paid.id_payment} workshop ${id_workshop} user ${user.id_user} (no refund)`);
+            return res.json({ ...result, success: 'Has liberado tu plaza. El importe no se devuelve' });
         }
         const result = await magazineWorkshopController.cancelReservation(id_workshop, user.id_user);
         if (result.error) return res.status(400).json(result);
@@ -470,12 +520,26 @@ const inviteParticipant = (req, res) => manage(req, res, (id, userId, manager) =
 const withdrawInvitation = (req, res) => manage(req, res,
     (id, userId) => magazineWorkshopController.withdrawInvitation(id, userId));
 
+// The organisers cancel someone's place (remove or block them): if they
+// paid it, it's refunded first — and if Stripe can't, nothing changes.
+async function cancellingTheirPlace(id, userId, run) {
+    const workshop = await magazine_workshop_model.findByPk(id);
+    const refund = workshop && !isContest(workshop) ? await refundPlaceOf(workshop, userId, 'removed') : { payment: null };
+    if (refund.error) return { error: refund.error, code: refund.code };
+    const result = await run();
+    if (refund.payment) {
+        await tellPlace(refund.payment, 'removed', workshop);
+        if (!result.error) result.refunded = true;
+    }
+    return result;
+}
+
 const removeParticipant = (req, res) => manage(req, res,
-    (id, userId) => magazineWorkshopController.removeParticipant(id, userId));
+    (id, userId) => cancellingTheirPlace(id, userId, () => magazineWorkshopController.removeParticipant(id, userId)));
 
 const blockUser = (req, res) => manage(req, res, async (id, userId, manager) => {
     if (userId === manager.id_user) return { error: 'No puedes bloquearte a ti mismo/a' };
-    return magazineWorkshopController.blockUser(id, userId, manager.id_user);
+    return cancellingTheirPlace(id, userId, () => magazineWorkshopController.blockUser(id, userId, manager.id_user));
 });
 
 const unblockUser = (req, res) => manage(req, res,

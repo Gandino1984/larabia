@@ -21,6 +21,7 @@ import WorkshopParticipantsPanel from './WorkshopParticipantsPanel';
 import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
 import { workshopPrice, formatPrice } from '../../utils/price';
 import WorkshopExtraSpot from './WorkshopExtraSpot';
+import LegalConsent from '../legal/LegalConsent';
 import WorkshopKindTag, { WorkshopReviewTag, WorkshopFinishedTag } from './WorkshopKindTag';
 import { ContestDates, ContestAwards } from './ContestInfo';
 import ContestEntryModal from './ContestEntryModal';
@@ -217,6 +218,21 @@ function WorkshopDetail() {
     if (res.success) fetchWorkshopById(id);
   };
 
+  // A paid place (conditions of the workshops, ?legal=talleres): it isn't
+  // refunded if they can't come — they can free it for someone else — unless
+  // the date changed after they paid (refund_offer): then cancelling gives
+  // the money back.
+  const handleCancelPaid = async () => {
+    const offer = !!w.paid_by_me?.refund_offer;
+    const paidPrice = formatPrice((w.paid_by_me?.amount_cents || 0) / 100);
+    const question = offer
+      ? t('workshops.pay.confirmRefund', { price: paidPrice, defaultValue: '¿Cancelar tu plaza? Te devolvemos {{price}}: llegará a tu tarjeta en 5–10 días.' })
+      : t('workshops.pay.confirmRelease', { price: paidPrice, defaultValue: '¿Liberar tu plaza? Lo que pagaste ({{price}}) no se devuelve: la plaza quedará libre para otra persona y, si luego quieres volver, tendrás que reservar y pagar de nuevo.' });
+    if (!window.confirm(question)) return;
+    const res = await cancelWorkshopReservation(id, { release: !offer });
+    if (res.success) fetchWorkshopById(id);
+  };
+
   return (
     <div className="workshops-page">
       <div className="workshops-container workshop-detail">
@@ -395,12 +411,23 @@ function WorkshopDetail() {
               </div>
             </>
           ) : isReserved && w.paid_by_me ? (
-            // Paid (not a socio/a): no cancelling from here — the money.
+            // Paid (not a socio/a): free it without a refund, or — the date
+            // changed after they paid — cancel it with one.
             <>
               <p className="workshop-reserved-note">
                 {t('workshops.pay.paidNote', { price: formatPrice((w.paid_by_me.amount_cents || 0) / 100), defaultValue: 'Has pagado {{price}}: tu plaza está reservada.' })}
               </p>
-              <p className="workshop-booking-note">{t('workshops.pay.cancelNote', 'Si no puedes venir, escribe a la revista para cancelar tu plaza.')}</p>
+              <p className="workshop-booking-note">
+                {w.paid_by_me.refund_offer
+                  ? t('workshops.pay.refundOfferNote', 'El taller ha cambiado de fecha: si ya no te viene bien, puedes cancelar tu plaza y te devolvemos lo que pagaste.')
+                  : t('workshops.pay.noRefundNote', 'Si no puedes venir, lo que pagaste no se devuelve, pero puedes liberar tu plaza para que la aproveche otra persona.')}
+              </p>
+              <button className="workshop-btn workshop-btn--cancel" onClick={handleCancelPaid} disabled={loading}>
+                {w.paid_by_me.refund_offer
+                  ? t('workshops.pay.cancelRefund', { price: formatPrice((w.paid_by_me.amount_cents || 0) / 100), defaultValue: 'Cancelar y recuperar {{price}}' })
+                  : t('workshops.pay.release', 'Liberar mi plaza')}
+              </button>
+              <LegalConsent i18nKey="workshops.pay.conditions" defaultValue="Más información en las {{talleres}}." docs={{ talleres: 'talleres' }} className="legal-consent workshop-booking-note" />
             </>
           ) : isReserved ? (
             <>
@@ -423,6 +450,8 @@ function WorkshopDetail() {
                   <CreditCard size={16} aria-hidden="true" /> {t('workshops.pay.payOpened', { price: formatPrice(price), defaultValue: 'Pagar {{price}} y reservar' })}
                 </button>
               </div>
+              <p className="workshop-booking-note">{t('workshops.pay.refundRule', 'Si no puedes venir, lo que pagas no se devuelve; si La Rabia cancela el taller o cambia su fecha, sí.')}</p>
+              <LegalConsent i18nKey="workshops.pay.consent" defaultValue="Al pagar aceptas las {{talleres}}." docs={{ talleres: 'talleres' }} className="legal-consent workshop-booking-note" />
             </div>
           ) : w.is_full ? (
             <WorkshopExtraSpot workshop={w} />
@@ -435,6 +464,8 @@ function WorkshopDetail() {
               <p className="workshop-booking-note">
                 {t('workshops.pay.note', 'Pagas con tarjeta en la página segura de Stripe. Los socios/as de La Rabia reservan sin pagar.')}
               </p>
+              <p className="workshop-booking-note">{t('workshops.pay.refundRule', 'Si no puedes venir, lo que pagas no se devuelve; si La Rabia cancela el taller o cambia su fecha, sí.')}</p>
+              <LegalConsent i18nKey="workshops.pay.consent" defaultValue="Al pagar aceptas las {{talleres}}." docs={{ talleres: 'talleres' }} className="legal-consent workshop-booking-note" />
             </>
           ) : (
             <>

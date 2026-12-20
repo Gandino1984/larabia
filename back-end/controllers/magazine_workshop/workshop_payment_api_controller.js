@@ -28,15 +28,17 @@ import workshop_spot_request_model from "../../models/workshop_spot_request_mode
 import workshop_payment_model from "../../models/workshop_payment_model.js";
 import magazineWorkshopController, { isContest, priceOf } from "./magazine_workshop_controller.js";
 import { canJoinPaidWorkshops, paymentsOpenFor } from "./magazine_workshop_api_controller.js";
+import { refundPayment, tellPlace } from "./workshop_refunds.js";
 
 // Stripe keeps a Checkout session open at least 30 minutes.
 const HOLD_SECONDS = 31 * 60;
 
-// Under the pay button on Stripe's page.
+// Under the pay button on Stripe's page: the key rule of the conditions of
+// the workshops (?legal=talleres), as on the workshop's page.
 const CHECKOUT_NOTE = {
-    es: 'Plaza en un taller de la Asociación Cultural La Rabia para quien no es socia/o. Si no puedes venir, escribe a la revista.',
-    en: 'A place in a workshop of the Asociación Cultural La Rabia for non-members. If you can\'t come, write to the magazine.',
-    eu: 'La Rabia Kultur Elkartearen tailer batean plaza, bazkide ez direnentzat. Ezin baduzu etorri, idatzi aldizkariari.'
+    es: 'Plaza en un taller de la Asociación Cultural La Rabia. Si no puedes venir, el importe no se devuelve; si La Rabia cancela el taller o cambia su fecha, sí. Condiciones: larabiamag.com/?legal=talleres',
+    en: 'A place in a workshop of the Asociación Cultural La Rabia. If you can\'t come, it isn\'t refunded; if La Rabia cancels the workshop or changes its date, it is. Conditions: larabiamag.com/?legal=talleres',
+    eu: 'La Rabia Kultur Elkartearen tailer batean plaza. Ezin baduzu etorri, ez da itzultzen; La Rabiak tailerra bertan behera uzten badu edo data aldatzen badu, bai. Baldintzak: larabiamag.com/?legal=talleres'
 };
 
 const madridDate = (d) => (d ? new Date(d).toLocaleString('es-ES', {
@@ -53,11 +55,13 @@ export async function finalizeWorkshopPayment(session) {
     const workshopId = Number(session.metadata.workshop_id);
     const userId = Number(session.metadata.user_id);
     if (!workshopId || !userId) return null;
-    return sequelize.transaction(async (transaction) => {
+    let gone = false;
+    const done = await sequelize.transaction(async (transaction) => {
         let payment = await workshop_payment_model.findOne({
             where: { stripe_session_id: session.id }, transaction, lock: transaction.LOCK.UPDATE
         });
-        if (payment?.status === 'paid') return payment;
+        // Already settled (paid, or since refunded / released): as it is.
+        if (payment && ['paid', 'refunded', 'released'].includes(payment.status)) return payment;
         const intent = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null;
         const values = {
             status: 'paid',
@@ -71,8 +75,8 @@ export async function finalizeWorkshopPayment(session) {
 
         const workshop = await magazine_workshop_model.findByPk(workshopId, { transaction });
         if (!workshop || !workshop.active_workshop) {
-            // Paid, but the workshop is gone: the super admins refund it in Stripe.
-            console.warn(`[workshop-payment] PAID session ${session.id} for missing workshop ${workshopId} (user ${userId}): refund it in Stripe`);
+            // Paid, but the workshop is gone (cancelled meanwhile): refunded below.
+            gone = true;
             return payment;
         }
         const booked = await workshop_reservation_model.findOne({ where: { workshop_id: workshopId, user_id: userId }, transaction });
@@ -83,6 +87,15 @@ export async function finalizeWorkshopPayment(session) {
         console.log(`[workshop-payment] paid ${session.id} workshop ${workshopId} user ${userId} ${values.amount_cents} ${values.currency}`);
         return payment;
     });
+    if (gone && done?.status === 'paid') {
+        try {
+            await refundPayment(done, 'gone');
+            await tellPlace(done, 'gone', null);
+        } catch (err) {
+            console.error(`[workshop-payment] PAID session ${session.id} for missing workshop ${workshopId} (user ${userId}) — refund it by hand in Stripe: ${err.message}`);
+        }
+    }
+    return done;
 }
 
 /** A Checkout session that expired unpaid: the held place goes back. */
@@ -175,7 +188,8 @@ async function createCheckout(req, res) {
             currency: 'eur',
             status: 'pending',
             stripe_session_id: session.id,
-            expires_at: new Date(expiresAt * 1000)
+            expires_at: new Date(expiresAt * 1000),
+            lang_payment: ['es', 'en', 'eu'].includes(lang) ? lang : 'es'
         });
         console.log(`[workshop-payment] checkout ${session.id} workshop ${id} user ${user.id_user}`);
         res.json({ error: null, data: { url: session.url } });

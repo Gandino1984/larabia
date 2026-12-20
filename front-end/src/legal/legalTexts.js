@@ -1,8 +1,10 @@
 // front-end/src/legal/legalTexts.js
 //
-// The three legal pages in Spanish, English and Basque: Aviso legal (LSSI-CE),
-// Política de privacidad (GDPR / LOPDGDD) and Condiciones de la cuota de
-// socia/o. Shown by components/legal/LegalPage.jsx; {name}, {nif}, {address},
+// The four legal pages in Spanish, English and Basque: Aviso legal (LSSI-CE),
+// Política de privacidad (GDPR / LOPDGDD), Condiciones de la cuota de
+// socia/o and Condiciones de los talleres (paid places: no refund if they
+// can't come; a refund if La Rabia cancels or changes the date — the
+// association's decisions, 2026-12-20; back-end workshop_refunds.js). Shown by components/legal/LegalPage.jsx; {name}, {nif}, {address},
 // {email}, {registry}, {site}, {fee}, {hosting} come from legalEntity.js.
 //
 // Each document: { title, intro?, sections: [{ h, p?: [...], ul?: [...] }] }.
@@ -77,7 +79,7 @@ export const LEGAL_TEXTS = {
           ul: [
             'Tu cuenta: al entrar con Google recibimos tu nombre, tu email, tu foto de Google y un identificador de Google. Los usamos para crear y mantener tu cuenta, reconocerte cuando entras y mostrar tu nombre y foto donde participas.',
             'Lo que publicas o envías: publicaciones, perfil de autora/or, comentarios, «me gusta», propuestas (Espacio abierto, Propón una actividad), trabajos para convocatorias y sus archivos, votos, mensajes de las charlas y avisos de error. Para publicarlo, revisarlo y gestionarlo.',
-            'Talleres: reservas, invitaciones y peticiones de plaza, para gestionar las plazas. Quien imparte el taller ve el nombre de quienes participan.',
+            'Talleres: reservas, invitaciones y peticiones de plaza, para gestionar las plazas. Quien imparte el taller ve el nombre de quienes participan. Si pagas una plaza, guardamos el importe, las fechas, el estado del pago (y de su devolución, si la hay) y sus identificadores en Stripe, nunca los datos de tu tarjeta.',
             'Cuota de socia/o: el pago se hace en la página de Stripe y nosotros no vemos ni guardamos los datos de tu tarjeta. Guardamos tu identificador de cliente y de cuota en Stripe, el estado de tu cuota y sus fechas, para gestionar tu condición de socia/o y cumplir las obligaciones contables.',
             'Recomendaciones (newsletter): tu email, para enviártelas. Las cuentas nuevas quedan apuntadas al crearse (lo avisamos al entrar) y puedes darte de baja con un clic desde cualquier correo o desde «Recomendaciones».',
             'Formulario de contacto: lo que nos escribes, para responderte.',
@@ -89,7 +91,7 @@ export const LEGAL_TEXTS = {
           ul: [
             'Porque nos pides un servicio: tu cuenta, publicar, participar en talleres y convocatorias, hacerte socia/o (artículo 6.1.b del RGPD).',
             'Por interés legítimo: enviar las recomendaciones de la revista a quienes tienen cuenta y proteger el sitio (artículo 6.1.f). Puedes oponerte cuando quieras.',
-            'Por obligación legal: conservar los datos de las cuotas que exigen las normas contables y fiscales (artículo 6.1.c).'
+            'Por obligación legal: conservar los datos de las cuotas y de los pagos que exigen las normas contables y fiscales (artículo 6.1.c).'
           ]
         },
         {
@@ -97,7 +99,7 @@ export const LEGAL_TEXTS = {
           p: ['No vendemos tus datos ni los cedemos con fines publicitarios. Para que el sitio funcione usamos estos proveedores, que los tratan por cuenta nuestra o al prestarte su servicio:'],
           ul: [
             'Google: el inicio de sesión con Google, el envío de correos y las tipografías de la web (Google Fonts).',
-            'Stripe Payments Europe Ltd. (Irlanda): el cobro de las cuotas.',
+            'Stripe Payments Europe Ltd. (Irlanda): el cobro de las cuotas y de las plazas de los talleres.',
             '{hosting}: el servidor donde se aloja el sitio.',
             'OpenStreetMap: los mapas de los talleres (tu navegador pide los mapas a sus servidores).',
             'Las plataformas de vídeo y audio cuyo contenido incrustamos en algunas publicaciones (como YouTube o Vimeo), cuando lo reproduces.'
@@ -109,7 +111,7 @@ export const LEGAL_TEXTS = {
         },
         {
           h: 'Cuánto tiempo los guardamos',
-          p: ['Mientras mantengas tu cuenta. Si pides borrarla, eliminamos tus datos, salvo los que la ley nos obliga a conservar (por ejemplo, los de las cuotas, durante los plazos de la normativa contable y fiscal, hasta seis años). Lo que has publicado sigue publicado hasta que pidas retirarlo. Los registros del servidor se borran pasado un tiempo limitado.']
+          p: ['Mientras mantengas tu cuenta. Si pides borrarla, eliminamos tus datos, salvo los que la ley nos obliga a conservar (por ejemplo, los de las cuotas y los pagos, durante los plazos de la normativa contable y fiscal, hasta seis años). Lo que has publicado sigue publicado hasta que pidas retirarlo. Los registros del servidor se borran pasado un tiempo limitado.']
         },
         {
           h: 'Lo que guarda tu navegador',
@@ -181,6 +183,52 @@ export const LEGAL_TEXTS = {
           p: ['Para cualquier duda sobre tu cuota: {email}.']
         }
       ]
+    },
+    talleres: {
+      title: 'Condiciones de los talleres',
+      intro: '{name} (NIF {nif}) organiza los talleres de La Rabia. Estas condiciones se aplican cuando reservas una plaza y, sobre todo, cuando la pagas.',
+      sections: [
+        {
+          h: 'Quién puede reservar',
+          ul: [
+            'En los talleres gratuitos, cualquier persona con cuenta en la revista (se crea entrando con Google).',
+            'En los talleres para socias/os, las socias/os de La Rabia reservan sin pagar: su cuota ya los incluye. Quien no es socia/o puede reservar pagando el precio de la plaza, si el taller lo tiene.',
+            'En los talleres infantiles reserva una persona adulta, que se hace responsable de la niña o el niño.'
+          ]
+        },
+        {
+          h: 'Precio y pago',
+          p: [
+            'El precio que ves en el taller es el precio final de la plaza, sin gastos añadidos. Se paga con tarjeta u otro medio en la página segura de Stripe; nosotros no vemos ni guardamos los datos de tu tarjeta.',
+            'Mientras pagas, tu plaza queda guardada durante 30 minutos. La reserva queda hecha cuando se completa el pago, y Stripe te envía el recibo por correo.'
+          ]
+        },
+        {
+          h: 'Si no puedes venir',
+          p: [
+            'Cada taller tiene una fecha fija. Por eso, como prevé la ley para las actividades de ocio con fecha concreta (artículo 103.l de la Ley General para la Defensa de los Consumidores y Usuarios), no hay derecho de desistimiento: si no puedes venir, lo que pagaste no se devuelve.',
+            'Puedes liberar tu plaza desde la página del taller («Liberar mi plaza») para que la aproveche otra persona. Si después quieres volver, tendrás que reservar y pagar de nuevo.',
+            'Si reservaste sin pagar (socias/os o talleres gratuitos), puedes cancelar tu reserva cuando quieras desde la página del taller. Hazlo cuanto antes, para que otra persona pueda ocupar tu plaza.'
+          ]
+        },
+        {
+          h: 'Si La Rabia cancela el taller o cambia su fecha',
+          ul: [
+            'Si cancelamos el taller, te devolvemos todo lo que pagaste, sin que tengas que pedirlo.',
+            'Si cambiamos la fecha o la hora, te avisamos por correo. Tu plaza sigue reservada para la nueva fecha; si no te viene bien, puedes cancelarla desde la página del taller hasta que empiece y te devolvemos todo lo que pagaste.',
+            'Si la organización del taller cancela tu plaza, también te devolvemos lo que pagaste.',
+            'Las devoluciones van a la tarjeta o el medio con que pagaste y suelen llegar en 5–10 días. Te avisamos por correo cuando las hacemos.'
+          ]
+        },
+        {
+          h: 'Durante el taller',
+          p: ['Lo que incluye cada taller (lugar, fecha, duración, materiales) se indica en su página. Te pedimos puntualidad y respeto hacia las demás personas y hacia quien imparte el taller.']
+        },
+        {
+          h: 'Contacto',
+          p: ['Para cualquier duda sobre tu plaza o un pago: {email}.']
+        }
+      ]
     }
   },
 
@@ -248,7 +296,7 @@ export const LEGAL_TEXTS = {
           ul: [
             'Your account: when you sign in with Google we receive your name, e-mail, Google photo and a Google identifier. We use them to create and keep your account, recognise you when you sign in and show your name and photo where you take part.',
             'What you publish or send: publications, author profile, comments, likes, proposals (Open space, Propose an activity), works for open calls and their files, votes, chat messages and problem reports. To publish, review and manage them.',
-            'Workshops: bookings, invitations and requests for a place, to manage the places. Whoever runs a workshop sees the names of its participants.',
+            'Workshops: bookings, invitations and requests for a place, to manage the places. Whoever runs a workshop sees the names of its participants. If you pay for a place, we keep the amount, the dates, the state of the payment (and of its refund, if any) and its Stripe identifiers — never your card details.',
             'Membership fee: payment happens on Stripe’s page and we never see or store your card details. We keep your Stripe customer and membership identifiers, the state of your membership and its dates, to manage your membership and meet our accounting obligations.',
             'Recommendations (newsletter): your e-mail, to send them to you. New accounts are signed up when they’re created (we say so when you sign in) and you can unsubscribe with one click from any e-mail or from «Recomendaciones».',
             'Contact form: what you write to us, to answer you.',
@@ -260,7 +308,7 @@ export const LEGAL_TEXTS = {
           ul: [
             'Because you ask us for a service: your account, publishing, taking part in workshops and open calls, becoming a member (article 6.1.b GDPR).',
             'Legitimate interest: sending the magazine’s recommendations to account holders and protecting the site (article 6.1.f). You can object at any time.',
-            'Legal obligation: keeping the membership-fee records that accounting and tax rules require (article 6.1.c).'
+            'Legal obligation: keeping the records of membership fees and payments that accounting and tax rules require (article 6.1.c).'
           ]
         },
         {
@@ -268,7 +316,7 @@ export const LEGAL_TEXTS = {
           p: ['We don’t sell your data or share it for advertising. To run the site we use these providers, who process it on our behalf or while providing their service to you:'],
           ul: [
             'Google: Google sign-in, sending e-mails and the site’s typefaces (Google Fonts).',
-            'Stripe Payments Europe Ltd. (Ireland): collecting the membership fees.',
+            'Stripe Payments Europe Ltd. (Ireland): collecting the membership fees and the workshop places.',
             '{hosting}: the server the site runs on.',
             'OpenStreetMap: the workshops’ maps (your browser asks their servers for the maps).',
             'The video and audio platforms whose content is embedded in some publications (such as YouTube or Vimeo), when you play it.'
@@ -280,7 +328,7 @@ export const LEGAL_TEXTS = {
         },
         {
           h: 'How long we keep them',
-          p: ['As long as you keep your account. If you ask us to delete it, we delete your data, except what the law obliges us to keep (for example, membership-fee records, for the periods accounting and tax rules set, up to six years). What you have published stays published until you ask for it to be removed. Server logs are deleted after a limited time.']
+          p: ['As long as you keep your account. If you ask us to delete it, we delete your data, except what the law obliges us to keep (for example, membership-fee and payment records, for the periods accounting and tax rules set, up to six years). What you have published stays published until you ask for it to be removed. Server logs are deleted after a limited time.']
         },
         {
           h: 'What your browser keeps',
@@ -352,6 +400,52 @@ export const LEGAL_TEXTS = {
           p: ['For any question about your membership: {email}.']
         }
       ]
+    },
+    talleres: {
+      title: 'Workshop conditions',
+      intro: '{name} (NIF {nif}) runs La Rabia’s workshops. These conditions apply when you book a place and, above all, when you pay for it.',
+      sections: [
+        {
+          h: 'Who can book',
+          ul: [
+            'Free workshops: anyone with an account in the magazine (made by signing in with Google).',
+            'Workshops for members: La Rabia’s members book without paying — their fee already includes them. Non-members can book by paying the price of the place, if the workshop has one.',
+            'Children’s workshops are booked by an adult, who is responsible for the child.'
+          ]
+        },
+        {
+          h: 'Price and payment',
+          p: [
+            'The price shown on the workshop is the final price of the place, with no added charges. You pay by card or another method on Stripe’s secure page; we never see or keep your card details.',
+            'While you pay, your place is held for 30 minutes. The booking is made once the payment is complete, and Stripe e-mails you the receipt.'
+          ]
+        },
+        {
+          h: 'If you can’t come',
+          p: [
+            'Each workshop has a fixed date. For that reason, as the law provides for leisure activities on a specific date (article 103.l of the Spanish General Law for the Defence of Consumers and Users), there is no right of withdrawal: if you can’t come, what you paid isn’t refunded.',
+            'You can free your place from the workshop’s page («Free my place») so someone else can have it. If you want to come back later, you’ll have to book and pay again.',
+            'If you booked without paying (members or free workshops), you can cancel your booking whenever you like from the workshop’s page. Please do it as soon as you can, so someone else can take your place.'
+          ]
+        },
+        {
+          h: 'If La Rabia cancels the workshop or changes its date',
+          ul: [
+            'If we cancel the workshop, we refund everything you paid, without you having to ask.',
+            'If we change the date or time, we tell you by e-mail. Your place stays booked for the new date; if it doesn’t suit you, you can cancel it from the workshop’s page until it starts and we refund everything you paid.',
+            'If the workshop’s organisers cancel your place, we also refund what you paid.',
+            'Refunds go to the card or method you paid with and usually arrive in 5–10 days. We e-mail you when we make them.'
+          ]
+        },
+        {
+          h: 'During the workshop',
+          p: ['What each workshop includes (place, date, length, materials) is on its page. Please be on time and respectful to the other participants and to whoever runs the workshop.']
+        },
+        {
+          h: 'Contact',
+          p: ['For any question about your place or a payment: {email}.']
+        }
+      ]
     }
   },
 
@@ -419,7 +513,7 @@ export const LEGAL_TEXTS = {
           ul: [
             'Zure kontua: Googlerekin sartzean zure izena, posta elektronikoa, Googleko argazkia eta Googleko identifikatzaile bat jasotzen ditugu. Zure kontua sortu eta mantentzeko, sartzean zu ezagutzeko eta parte hartzen duzun tokietan zure izena eta argazkia erakusteko erabiltzen ditugu.',
             'Argitaratzen edo bidaltzen duzuna: argitalpenak, egile-profila, iruzkinak, «atsegin dut» markak, proposamenak (Espazio irekia, Proposatu jarduera bat), deialdietarako lanak eta haien fitxategiak, botoak, berriketa-mezuak eta akats-abisuak. Argitaratzeko, berrikusteko eta kudeatzeko.',
-            'Tailerrak: erreserbak, gonbidapenak eta plaza-eskaerak, plazak kudeatzeko. Tailerra ematen duenak parte-hartzaileen izenak ikusten ditu.',
+            'Tailerrak: erreserbak, gonbidapenak eta plaza-eskaerak, plazak kudeatzeko. Tailerra ematen duenak parte-hartzaileen izenak ikusten ditu. Plaza bat ordaintzen baduzu, zenbatekoa, datak, ordainketaren egoera (eta itzulketarena, baldin badago) eta Stripeko identifikatzaileak gordetzen ditugu; inoiz ez zure txartelaren datuak.',
             'Bazkide-kuota: ordainketa Striperen orrian egiten da, eta guk ez ditugu zure txartelaren datuak ikusten ezta gordetzen ere. Striperen bezero- eta kuota-identifikatzaileak, kuotaren egoera eta datak gordetzen ditugu, zure bazkide izaera kudeatzeko eta kontabilitate-betebeharrak betetzeko.',
             'Gomendioak (buletina): zure posta elektronikoa, bidaltzeko. Kontu berriak sortzean izena emanda geratzen dira (sartzean esaten dugu), eta klik batekin eman dezakezu baja edozein mezutatik edo «Recomendaciones» ataletik.',
             'Harremanetarako inprimakia: idazten diguzuna, erantzuteko.',
@@ -431,7 +525,7 @@ export const LEGAL_TEXTS = {
           ul: [
             'Zerbitzu bat eskatzen diguzulako: zure kontua, argitaratzea, tailerretan eta deialdietan parte hartzea, bazkide egitea (DBEOren 6.1.b artikulua).',
             'Interes legitimoagatik: aldizkariaren gomendioak kontua dutenei bidaltzea eta gunea babestea (6.1.f artikulua). Nahi duzunean egin diezaiokezu aurka.',
-            'Legezko betebeharragatik: kontabilitate- eta zerga-arauek eskatzen dituzten kuoten datuak gordetzea (6.1.c artikulua).'
+            'Legezko betebeharragatik: kontabilitate- eta zerga-arauek eskatzen dituzten kuoten eta ordainketen datuak gordetzea (6.1.c artikulua).'
           ]
         },
         {
@@ -439,7 +533,7 @@ export const LEGAL_TEXTS = {
           p: ['Ez ditugu zure datuak saltzen, ezta publizitaterako lagatzen ere. Guneak funtziona dezan hornitzaile hauek erabiltzen ditugu; gure kontura tratatzen dituzte datuak, edo zuri beren zerbitzua ematean:'],
           ul: [
             'Google: Googlerekin sartzea, mezuak bidaltzea eta webguneko letra-tipoak (Google Fonts).',
-            'Stripe Payments Europe Ltd. (Irlanda): kuoten kobrantza.',
+            'Stripe Payments Europe Ltd. (Irlanda): kuoten eta tailerretako plazen kobrantza.',
             '{hosting}: gunea ostatatzen duen zerbitzaria.',
             'OpenStreetMap: tailerren mapak (zure nabigatzaileak haien zerbitzariei eskatzen dizkie mapak).',
             'Argitalpen batzuetan txertatzen ditugun bideo- eta audio-plataformak (YouTube edo Vimeo, adibidez), haien edukia erreproduzitzen duzunean.'
@@ -451,7 +545,7 @@ export const LEGAL_TEXTS = {
         },
         {
           h: 'Zenbat denboraz gordetzen ditugun',
-          p: ['Zure kontua mantentzen duzun bitartean. Ezabatzeko eskatzen badiguzu, zure datuak ezabatzen ditugu, legeak gordetzera behartzen gaituenak izan ezik (adibidez, kuoten datuak, kontabilitate- eta zerga-arauek ezarritako epeetan, sei urte arte). Argitaratu duzuna argitaratuta geratzen da kentzeko eskatu arte. Zerbitzariaren erregistroak denbora mugatu baten ondoren ezabatzen dira.']
+          p: ['Zure kontua mantentzen duzun bitartean. Ezabatzeko eskatzen badiguzu, zure datuak ezabatzen ditugu, legeak gordetzera behartzen gaituenak izan ezik (adibidez, kuoten eta ordainketen datuak, kontabilitate- eta zerga-arauek ezarritako epeetan, sei urte arte). Argitaratu duzuna argitaratuta geratzen da kentzeko eskatu arte. Zerbitzariaren erregistroak denbora mugatu baten ondoren ezabatzen dira.']
         },
         {
           h: 'Zure nabigatzaileak gordetzen duena',
@@ -521,6 +615,52 @@ export const LEGAL_TEXTS = {
         {
           h: 'Harremana',
           p: ['Zure kuotari buruzko edozein zalantzatarako: {email}.']
+        }
+      ]
+    },
+    talleres: {
+      title: 'Tailerren baldintzak',
+      intro: '{name} elkarteak (IFZ {nif}) antolatzen ditu La Rabiaren tailerrak. Baldintza hauek plaza bat erreserbatzen duzunean aplikatzen dira, eta batez ere ordaintzen duzunean.',
+      sections: [
+        {
+          h: 'Nork erreserba dezake',
+          ul: [
+            'Doako tailerretan, aldizkarian kontua duen edonork (Googlerekin sartuta sortzen da).',
+            'Bazkideentzako tailerretan, La Rabiako bazkideek ordaindu gabe erreserbatzen dute: haien kuotak barne hartzen ditu. Bazkide ez denak plazaren prezioa ordainduta erreserba dezake, tailerrak preziorik badu.',
+            'Haurrentzako tailerretan heldu batek erreserbatzen du, eta hura da haurraren arduraduna.'
+          ]
+        },
+        {
+          h: 'Prezioa eta ordainketa',
+          p: [
+            'Tailerrean ikusten duzun prezioa plazaren azken prezioa da, gastu gehigarririk gabe. Txartelarekin edo beste bide batekin ordaintzen da Striperen orri seguruan; guk ez ditugu zure txartelaren datuak ikusten ez gordetzen.',
+            'Ordaintzen ari zaren bitartean, zure plaza 30 minutuz gordetzen da. Erreserba ordainketa osatzen denean egiten da, eta Stripek ordainagiria bidaltzen dizu posta elektronikoz.'
+          ]
+        },
+        {
+          h: 'Ezin baduzu etorri',
+          p: [
+            'Tailer bakoitzak data finkoa du. Horregatik, legeak data zehatzeko aisialdi-jardueretarako aurreikusten duen bezala (Kontsumitzaileen eta Erabiltzaileen Defentsarako Lege Orokorraren 103.l artikulua), ez dago atzera egiteko eskubiderik: ezin baduzu etorri, ordaindutakoa ez da itzultzen.',
+            'Zure plaza tailerraren orritik askatu dezakezu («Askatu nire plaza»), beste norbaitek aprobetxa dezan. Gero itzuli nahi baduzu, berriro erreserbatu eta ordaindu beharko duzu.',
+            'Ordaindu gabe erreserbatu bazenuen (bazkideak edo doako tailerrak), nahi duzunean utz dezakezu bertan behera zure erreserba tailerraren orritik. Egin ahalik eta lehenen, beste norbaitek zure plaza har dezan.'
+          ]
+        },
+        {
+          h: 'La Rabiak tailerra bertan behera uzten badu edo data aldatzen badu',
+          ul: [
+            'Tailerra bertan behera uzten badugu, ordaindu zenuen guztia itzuliko dizugu, eskatu beharrik gabe.',
+            'Data edo ordua aldatzen badugu, posta elektronikoz jakinaraziko dizugu. Zure plaza data berrirako gordeta geratzen da; ondo ez badatorkizu, tailerraren orritik bertan behera utz dezakezu hasi arte, eta ordaindu zenuen guztia itzuliko dizugu.',
+            'Tailerraren antolakuntzak zure plaza bertan behera uzten badu, ordaindutakoa ere itzuliko dizugu.',
+            'Itzulketak ordaintzeko erabili zenuen txartelera edo bidera doaz, eta normalean 5-10 egunetan iristen dira. Egiten ditugunean posta elektronikoz jakinaraziko dizugu.'
+          ]
+        },
+        {
+          h: 'Tailerrean',
+          p: ['Tailer bakoitzak zer dakarren (lekua, data, iraupena, materialak) haren orrian adierazten da. Puntualtasuna eta errespetua eskatzen dizugu, gainerako parte-hartzaileekiko eta tailerra ematen duenarekiko.']
+        },
+        {
+          h: 'Harremana',
+          p: ['Zure plazari edo ordainketa bati buruzko edozein zalantzatarako: {email}.']
         }
       ]
     }

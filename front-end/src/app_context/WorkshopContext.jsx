@@ -97,7 +97,11 @@ export const WorkshopProvider = ({ children }) => {
     try {
       const res = await axiosInstance.patch(`/magazine-workshop/update/${id}`, data, authHeader());
       if (res.data?.error) { showError(res.data.error); return { error: res.data.error }; }
-      showSuccess(res.data.success || i18n.t('messages.success.workshopUpdated', 'Taller actualizado'));
+      // A new date for a workshop with paid places: those people were told
+      // (and may cancel with a refund — conditions of the workshops).
+      showSuccess(res.data.refund_offers > 0
+        ? i18n.t('workshops.pay.dateChangedNotice', { count: res.data.refund_offers, defaultValue: 'Taller actualizado. Hemos avisado por correo de la nueva fecha a quienes pagaron su plaza ({{count}}): pueden cancelarla con devolución.' })
+        : (res.data.success || i18n.t('messages.success.workshopUpdated', 'Taller actualizado')));
       await fetchWorkshops();
       return { success: true, data: res.data.data };
     } catch (err) {
@@ -111,7 +115,9 @@ export const WorkshopProvider = ({ children }) => {
     try {
       const res = await axiosInstance.delete(`/magazine-workshop/remove-by-id/${id}`, authHeader());
       if (res.data?.error) { showError(res.data.error); return { error: res.data.error }; }
-      showSuccess(res.data.message || i18n.t('messages.success.workshopDeleted', 'Taller eliminado'));
+      showSuccess(res.data.refunded > 0
+        ? i18n.t('workshops.pay.deletedRefunded', { count: res.data.refunded, defaultValue: 'Taller eliminado. Se ha devuelto el dinero de las plazas pagadas ({{count}}) y se ha avisado por correo a esas personas.' })
+        : (res.data.message || i18n.t('messages.success.workshopDeleted', 'Taller eliminado')));
       await fetchWorkshops();
       return { success: true };
     } catch (err) {
@@ -153,9 +159,10 @@ export const WorkshopProvider = ({ children }) => {
     }
   }, [authHeader, showSuccess, showError]);
 
-  const cancelWorkshopReservation = useCallback(async (id) => {
+  // release: a paid place freed without a refund, once they've confirmed it.
+  const cancelWorkshopReservation = useCallback(async (id, { release = false } = {}) => {
     try {
-      const res = await axiosInstance.delete(`/magazine-workshop/reserve/${id}`, authHeader());
+      const res = await axiosInstance.delete(`/magazine-workshop/reserve/${id}${release ? '?release=1' : ''}`, authHeader());
       if (res.data?.error) { showError(res.data.error); return { error: res.data.error }; }
       showSuccess(res.data.success || i18n.t('messages.success.bookingCancelled', 'Reserva cancelada'));
       return { success: true, data: res.data.data };
