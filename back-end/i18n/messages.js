@@ -125,6 +125,7 @@ export const MESSAGES = {
     "El ID del taller es obligatorio": { en: "The workshop ID is required", eu: "Tailerraren IDa derrigorrezkoa da" },
     "El ID del usuario es obligatorio": { en: "The user ID is required", eu: "Erabiltzailearen IDa derrigorrezkoa da" },
     "El archivo es demasiado grande": { en: "The file is too large", eu: "Fitxategia handiegia da" },
+    "Ya has reservado los talleres de tu cuota para ese mes: puedes pagar esta plaza o subir de cuota": { en: "You've already booked your membership's workshops for that month: you can pay for this place or move up a level", eu: "Hilabete horretarako zure kuotaren tailerrak erreserbatu dituzu dagoeneko: plaza hau ordain dezakezu edo kuota igo" },
     "El archivo no es una imagen JPG, PNG, WebP o AVIF": { en: "The file isn't a JPG, PNG, WebP or AVIF image", eu: "Fitxategia ez da JPG, PNG, WebP edo AVIF irudi bat" },
     "El archivo es demasiado grande. Máximo 10MB permitido para procesamiento.": { en: "The file is too large. 10 MB at most can be processed.", eu: "Fitxategia handiegia da. Gehienez 10 MB prozesa daitezke." },
     "El archivo es demasiado grande. Máximo 10MB permitido.": { en: "The file is too large. 10 MB at most.", eu: "Fitxategia handiegia da. Gehienez 10 MB." },

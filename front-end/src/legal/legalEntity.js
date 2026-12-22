@@ -24,8 +24,9 @@ export const LEGAL_ENTITY = {
   // e.g. «Registro General de Asociaciones del País Vasco, n.º AS/B/…» (optional).
   registry: '',
   site: 'larabiamag.com',
-  // The monthly membership fee as written in the conditions.
-  fee: { es: '5 €', en: '€5', eu: '5 €' },
+  // The membership levels' monthly fees, as written in the conditions (back-end
+  // utils/membershipTiers.js: 3 €, 5 €, 10 € — 2, 5 or every workshop a month).
+  fee: { es: '3 €, 5 € o 10 €', en: '€3, €5 or €10', eu: '3 €, 5 € edo 10 €' },
   // Where the server runs (privacy policy).
   hosting: 'OVHcloud',
   // Last change to the legal texts (shown on the pages).

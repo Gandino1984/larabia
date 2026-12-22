@@ -27,7 +27,8 @@ import workshop_reservation_model from "../../models/workshop_reservation_model.
 import workshop_spot_request_model from "../../models/workshop_spot_request_model.js";
 import workshop_payment_model from "../../models/workshop_payment_model.js";
 import magazineWorkshopController, { isContest, priceOf } from "./magazine_workshop_controller.js";
-import { canJoinPaidWorkshops, paymentsOpenFor } from "./magazine_workshop_api_controller.js";
+import { paymentsOpenFor } from "./magazine_workshop_api_controller.js";
+import { allowanceOf, standingOn } from "./workshop_allowance.js";
 import { refundPayment, tellPlace, later } from "./workshop_refunds.js";
 
 // Stripe keeps a Checkout session open at least 30 minutes.
@@ -120,7 +121,9 @@ async function createCheckout(req, res) {
         const price = priceOf(workshop);
         if (workshop.free_workshop) return res.status(409).json({ error: 'Este taller es gratuito: reserva tu plaza sin pagar', code: 'free' });
         if (!price) return res.status(409).json({ error: 'Este taller no tiene precio para quien no es socio/a', code: 'no_price' });
-        if (await canJoinPaidWorkshops(user)) return res.status(409).json({ error: 'Eres socio/a: reserva tu plaza sin pagar', code: 'member' });
+        // A socio/a with workshops left that month books it without paying;
+        // past them (workshop_allowance.js), they can pay like anyone else.
+        if (standingOn(await allowanceOf(user), workshop).free) return res.status(409).json({ error: 'Eres socio/a: reserva tu plaza sin pagar', code: 'member' });
         if (await magazineWorkshopController.isBlocked(id, user.id_user)) return res.status(403).json({ error: 'No puedes reservar plaza en este taller', code: 'blocked' });
         if (await workshop_reservation_model.findOne({ where: { workshop_id: id, user_id: user.id_user } })) {
             return res.status(409).json({ error: 'Ya tienes una reserva en este taller', code: 'reserved' });

@@ -9,6 +9,7 @@ import workshop_payment_model from "../../models/workshop_payment_model.js";
 import user_model from "../../models/user_model.js";
 import { stripe, paymentsPublic } from "../../utils/stripeClient.js";
 import { priceOf } from "./magazine_workshop_controller.js";
+import { allowanceOf, standingOn } from "./workshop_allowance.js";
 import { hasStarted, sameStart, paidPlaceOf, refundPayment, refundPlaceOf, refundWorkshop, offerRefunds, tellPlace, unpaidBookers, tellBookers, later, REFUND_FAILED } from "./workshop_refunds.js";
 
 /**
@@ -100,25 +101,32 @@ async function canJoinPaidWorkshops(user) {
     return roleSnapshot(user).isSuperAdmin || await hasActiveSubscription(user.id_user);
 }
 
-async function workshopAccess(req, workshop) {
+// checkLimit: booking a place yourself — a socio/a's monthly workshops
+// (workshop_allowance.js). An invitation accepted isn't limited (the
+// organisers chose them), though it counts.
+async function workshopAccess(req, workshop, { checkLimit = false } = {}) {
     const user = await getRequestUser(req);
     if (!user) return { user: null, code: 'login_required' };
     if (workshop?.free_workshop) return { user, code: null };
-    if (await canJoinPaidWorkshops(user)) return { user, code: null };
-    return { user, code: 'subscription_required' };
+    if (!checkLimit) return (await canJoinPaidWorkshops(user)) ? { user, code: null } : { user, code: 'subscription_required' };
+    const standing = standingOn(await allowanceOf(user), workshop);
+    if (standing.free) return { user, code: null };
+    return { user, code: standing.member ? 'limit_reached' : 'subscription_required' };
 }
 
 /**
  * Booking gate. Sends a 403 with the `code` the front-end uses — never a 401,
  * which logs the reader out. Returns the user when they're allowed.
  */
-async function requireWorkshopAccess(req, res, workshop) {
-    const { user, code } = await workshopAccess(req, workshop);
+async function requireWorkshopAccess(req, res, workshop, options) {
+    const { user, code } = await workshopAccess(req, workshop, options);
     if (!code) return user;
     res.status(403).json({
         error: code === 'login_required'
             ? 'Inicia sesión para reservar plaza'
-            : 'Las reservas de los talleres son exclusivas para socios/as de la revista',
+            : code === 'limit_reached'
+                ? 'Ya has reservado los talleres de tu cuota para ese mes: puedes pagar esta plaza o subir de cuota'
+                : 'Las reservas de los talleres son exclusivas para socios/as de la revista',
         code
     });
     return null;
@@ -153,7 +161,7 @@ async function getAll(req, res) {
         if (error) return res.json({ error, data });
         const user = await getRequestUser(req);
         let list = user
-            ? await magazineWorkshopController.personalize(data, user.id_user, await canJoinPaidWorkshops(user), { paymentsOpen: paymentsOpenFor(user) })
+            ? await magazineWorkshopController.personalize(data, user.id_user, await allowanceOf(user), { paymentsOpen: paymentsOpenFor(user) })
             : data;
         if (user) {
             // Whoever runs a workshop doesn't ask for a place in it: they open
@@ -201,16 +209,18 @@ async function getById(req, res) {
             return res.status(404).json({ error: 'Convocatoria no encontrada' });
         }
         const participants = data.participants || [];
+        // Their standing: a socio/a's workshops of that month (workshop_allowance.js).
+        const allowance = await allowanceOf(user);
+        const standing = standingOn(allowance, data);
         let bookingCode = null;
         if (await magazineWorkshopController.isBlocked(id_workshop, user.id_user)) bookingCode = 'blocked';
-        else if (!data.free_workshop && !(await canJoinPaidWorkshops(user))) {
-            bookingCode = 'subscription_required';
-        }
+        else if (!standing.free) bookingCode = standing.member ? 'limit_reached' : 'subscription_required';
 
-        const isMember = await canJoinPaidWorkshops(user);
-        // Not a socio/a, a workshop for socios/as with a price, payments open
+        const isMember = allowance.member;
+        // Not booking it for free (not a socio/a, or past their workshops of
+        // that month), a workshop for socios/as with a price, payments open
         // to them: they can pay for a place (or ask for an extra one, paying).
-        const canPay = !isMember && paymentsOpenFor(user) && priceOf(data) > 0;
+        const canPay = !standing.free && paymentsOpenFor(user) && priceOf(data) > 0;
         const paid = await workshop_payment_model.findOne({
             where: { workshop_id: id_workshop, user_id: user.id_user, status: 'paid' },
             attributes: ['amount_cents', 'paid_at', 'refund_offer_at'],
@@ -235,6 +245,11 @@ async function getById(req, res) {
             canPay
         });
         out.can_pay = canPay && !out.reserved_by_me && bookingCode !== 'blocked';
+        // A socio/a with a monthly limit: how many workshops of that month
+        // they've booked and how many are left (not for open calls).
+        out.allowance = !isContest(data) && standing.member && standing.limit !== null && standing.month
+            ? { limit: standing.limit, used: standing.used, left: standing.left, month: standing.month }
+            : null;
         // Their booking was paid (not a socio/a): what, and when.
         // refund_offer: the date changed after they paid — cancelling gives
         // the money back until it starts (conditions of the workshops).
@@ -435,11 +450,12 @@ async function reserve(req, res) {
     try {
         const { id_workshop } = req.params;
         if (!id_workshop) return res.status(400).json({ error: 'El ID del taller es obligatorio' });
-        const workshop = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['id_workshop', 'free_workshop', 'kind_workshop'] });
-        // A contest: anyone signed in signs up.
+        const workshop = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['id_workshop', 'free_workshop', 'kind_workshop', 'date_workshop'] });
+        // A contest: anyone signed in signs up. A workshop: within the
+        // socio/a's workshops of that month (workshop_allowance.js).
         const user = isContest(workshop)
             ? await getRequestUser(req)
-            : await requireWorkshopAccess(req, res, workshop);
+            : await requireWorkshopAccess(req, res, workshop, { checkLimit: true });
         if (!user) {
             if (!res.headersSent) res.status(403).json({ error: 'Inicia sesión para inscribirte', code: 'login_required' });
             return;
@@ -599,16 +615,17 @@ async function respondSpotRequest(req, res) {
     try {
         const { id_workshop } = req.params;
         const user = await getRequestUser(req);
-        const workshop = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['id_workshop', 'author_id', 'free_workshop'] });
+        const workshop = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['id_workshop', 'author_id', 'free_workshop', 'date_workshop'] });
         if (!workshop) return res.status(404).json({ error: 'Taller no encontrado' });
         if (!answersSpotRequests(user)) {
             return res.status(403).json({ error: 'Solo el super-administrador puede responder a las solicitudes de plaza' });
         }
         const userId = targetUserId(req);
         if (!userId) return res.status(400).json({ error: 'Falta el usuario' });
-        // Not a socio/a in a workshop for socios/as: the place is theirs once paid.
+        // Not booking it for free (not a socio/a, or past their workshops of
+        // that month) in a workshop for socios/as: the place is theirs once paid.
         const requester = await user_model.findByPk(userId);
-        const requesterPays = !workshop.free_workshop && !(await canJoinPaidWorkshops(requester));
+        const requesterPays = !workshop.free_workshop && !standingOn(await allowanceOf(requester), workshop).free;
         const result = await magazineWorkshopController.respondSpotRequest(id_workshop, userId, user.id_user, req.body?.response, { requesterPays });
         if (result.error) return res.status(400).json(result);
         res.json(result);

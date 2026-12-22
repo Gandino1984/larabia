@@ -65,8 +65,12 @@ services:
       # Stripe (paid reader subscriptions) — empty = feature off
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+      # The membership levels' monthly prices (3 €, 5 €, 10 € — back-end
+      # utils/membershipTiers.js); STRIPE_PRICE_MONTHLY: the 5 € one from before.
+      - STRIPE_PRICE_M3=${STRIPE_PRICE_M3:-}
+      - STRIPE_PRICE_M5=${STRIPE_PRICE_M5:-}
+      - STRIPE_PRICE_M10=${STRIPE_PRICE_M10:-}
       - STRIPE_PRICE_MONTHLY=${STRIPE_PRICE_MONTHLY:-}
-      - STRIPE_PRICE_YEARLY=${STRIPE_PRICE_YEARLY:-}
       # The customer portal made by back-end/scripts/stripe-setup.js (optional)
       - STRIPE_PORTAL_CONFIGURATION=${STRIPE_PORTAL_CONFIGURATION:-}
       # 'true' opens «Hazte socio/a» to everyone; otherwise only admins (testing).

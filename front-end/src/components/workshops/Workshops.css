@@ -1224,3 +1224,24 @@
 .workshops-title-row h1 {
   min-width: 0;
 }
+
+/* A socio/a's workshops of the month (membership levels): what's left, and
+   once used up, the way to pay the place or move up a level — in the
+   membership's orange (--member-accent, SubscribeButton.css). */
+.workshop-allowance-note {
+  color: var(--member-accent, #c2410c);
+  font-weight: 600;
+}
+.workshop-allowance-note.is-used-up {
+  margin-bottom: 0.75rem;
+}
+.workshop-btn--upgrade {
+  margin-top: 0.75rem;
+  background: transparent;
+  color: var(--member-accent, #c2410c);
+  border: var(--border-w, 1px) solid var(--member-accent, #c2410c);
+}
+.workshop-btn--upgrade:hover:not(:disabled) {
+  background: var(--member-accent, #c2410c);
+  color: #ffffff;
+}

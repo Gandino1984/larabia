@@ -19,6 +19,9 @@ import './UserInfoCard.css';
 // imageUrl: the photo to show instead of the account image (an author's
 // profile photo — App, the author card). chatHost: an author one can ask to
 // chat («Charlar»); one's own card has «Mis charlas».
+// The membership levels' monthly fee (back-end utils/membershipTiers.js).
+const LEVEL_EUROS = { m3: '3 €', m5: '5 €', m10: '10 €', monthly: '5 €' };
+
 const UserInfoCard = ({ user, imageUrl: photoUrl, bioText, chatHost, onClose, isOwner, onLogout }) => {
   const { t } = useTranslation();
   const chat = useChat();
@@ -220,6 +223,21 @@ const UserInfoCard = ({ user, imageUrl: photoUrl, bioText, chatHost, onClose, is
                     return t('user.role.reader', 'Lector/a');
                   })()}
                 </p>
+                {/* Their level: «Cuota de 5 € al mes · 5 talleres al mes»
+                    (or complimentary: every workshop). */}
+                {isOwner && subscription?.mine?.active && (
+                  <p className="user-subscription-level">
+                    {subscription.mine.paid && LEVEL_EUROS[subscription.mine.plan]
+                      ? t('subscription.levelLine', {
+                        price: LEVEL_EUROS[subscription.mine.plan],
+                        benefit: subscription.mine.workshops === null
+                          ? t('subscription.level.all', 'Todos los talleres').toLowerCase()
+                          : t('subscription.level.count', { count: subscription.mine.workshops, defaultValue: '{{count}} talleres al mes' }),
+                        defaultValue: 'Cuota de {{price}} al mes · {{benefit}}'
+                      })
+                      : t('subscription.levelComplimentary', 'Socio/a de cortesía · todos los talleres')}
+                  </p>
+                )}
                 {isOwner && subscription?.mine?.status && (
                   <button
                     type="button"

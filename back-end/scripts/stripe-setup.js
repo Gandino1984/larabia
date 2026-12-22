@@ -2,22 +2,26 @@
 //
 // Sets up the Stripe account the server's STRIPE_SECRET_KEY belongs to (live
 // or test) for «Hazte socia/o», and can be run again safely:
-//   - the product «Cuota de socia/o» and its monthly price (5 € by default —
-//     the association's fee since going live, 2026-12-22;
-//     another amount makes a new price and moves the lookup key to it);
+//   - the product «Cuota de socia/o» and one monthly price per membership
+//     level (utils/membershipTiers.js: 3 €, 5 €, 10 € — 2, 5 or every
+//     workshop a month; 2026-12-22). A level's amount changed there makes a
+//     new price and archives the old one (socias/os on it keep paying it
+//     until they change); the one 5 € price from before the levels is reused;
 //   - the webhook endpoint <API>/subscription/webhook with the four events
 //     the server handles;
 //   - the customer portal: change card, see receipts, cancel at the end of
-//     the period paid; with links to the conditions and the privacy policy.
+//     the period paid; change level (Stripe prorates the difference on the
+//     next charge); with links to the conditions and the privacy policy.
 //
 // Run it where the API runs, so the keys never leave the server:
-//   docker exec larabia_back-end node back-end/scripts/stripe-setup.js [--amount 500] [--api https://api.larabiamag.com] [--site https://larabiamag.com] [--new-webhook-secret]
+//   docker exec larabia_back-end node back-end/scripts/stripe-setup.js [--api https://api.larabiamag.com] [--site https://larabiamag.com] [--new-webhook-secret]
 //
-// stdout: only the lines for .env (STRIPE_PRICE_MONTHLY, STRIPE_PORTAL_CONFIGURATION
+// stdout: only the lines for .env (STRIPE_PRICE_M3 / _M5 / _M10, STRIPE_PORTAL_CONFIGURATION
 // and, when the webhook endpoint is created, STRIPE_WEBHOOK_SECRET — Stripe
 // shows that secret only once). Everything else goes to stderr. Then restart
 // the back-end (`docker compose up -d back-end`) so it reads them.
 import Stripe from 'stripe';
+import { TIERS } from '../utils/membershipTiers.js';
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -33,9 +37,8 @@ if (!/^(sk|rk)_(live|test)_/.test(key)) {
     process.exit(1);
 }
 const mode = key.includes('_live_') ? 'LIVE' : 'TEST';
-const amount = Number(arg('amount', '500'));
-if (!Number.isInteger(amount) || amount < 50) {
-    say('--amount is in cents (500 = 5 €), at least 50.');
+if (args.includes('--amount')) {
+    say('--amount is gone: the amounts are the levels of utils/membershipTiers.js.');
     process.exit(1);
 }
 const site = String(arg('site', (process.env.FRONTEND_URL || 'https://larabiamag.com').split(',')[0])).trim().replace(/\/$/, '');
@@ -43,7 +46,9 @@ const api = String(arg('api', process.env.API_URL || site.replace('://', '://api
 
 const stripe = new Stripe(key);
 const TAG = { app: 'larabia', kind: 'membership' };
-const LOOKUP = 'larabia_socia_mensual';
+// The one 5 € price from before the levels (reused for m5).
+const OLD_LOOKUP = 'larabia_socia_mensual';
+const lookupOf = (plan) => `larabia_socia_${plan}`;
 // checkout.session.expired: a workshop place someone didn't pay in time goes
 // back at once (it also does when its 30 minutes pass, without the event).
 const EVENTS = ['checkout.session.completed', 'checkout.session.expired', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
@@ -68,26 +73,41 @@ if (!product) {
     say(`product created: ${product.id}`);
 } else say(`product: ${product.id}`);
 
-// 2. Monthly price
-const current = (await stripe.prices.list({ lookup_keys: [LOOKUP], active: true, limit: 1 })).data[0];
-let price = current;
-if (!current || current.unit_amount !== amount || current.currency !== 'eur' || current.recurring?.interval !== 'month' || current.product !== product.id) {
-    price = await stripe.prices.create({
-        product: product.id,
-        currency: 'eur',
-        unit_amount: amount,
-        recurring: { interval: 'month' },
-        lookup_key: LOOKUP,
-        transfer_lookup_key: true,
-        nickname: `Cuota mensual ${(amount / 100).toFixed(2)} €`,
-        metadata: TAG
-    });
-    say(`price created: ${price.id} (${(amount / 100).toFixed(2)} €/month)`);
-    if (current) {
-        await stripe.prices.update(current.id, { active: false });
-        say(`old price ${current.id} archived (existing socias/os keep paying it until they change)`);
+// 2. One monthly price per level
+const activePrice = async (lookup) => (await stripe.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0] || null;
+const fits = (p, amount) => !!p && p.unit_amount === amount && p.currency === 'eur' && p.recurring?.interval === 'month' && p.product === product.id;
+const levelPrices = [];
+for (const tier of TIERS) {
+    const lookup = lookupOf(tier.plan);
+    const nickname = `Cuota ${(tier.amount / 100).toFixed(2)} € — ${tier.workshops === null ? 'todos los talleres' : `${tier.workshops} talleres al mes`}`;
+    let current = await activePrice(lookup);
+    if (!current && tier.legacy) {
+        const old = await activePrice(OLD_LOOKUP);
+        if (fits(old, tier.amount)) {
+            current = await stripe.prices.update(old.id, { lookup_key: lookup, transfer_lookup_key: true, nickname, metadata: { ...TAG, plan: tier.plan } });
+            say(`price ${tier.plan}: ${current.id} (the 5 € one from before the levels)`);
+        }
     }
-} else say(`price: ${price.id} (${(amount / 100).toFixed(2)} €/month)`);
+    let price = current;
+    if (!fits(current, tier.amount)) {
+        price = await stripe.prices.create({
+            product: product.id,
+            currency: 'eur',
+            unit_amount: tier.amount,
+            recurring: { interval: 'month' },
+            lookup_key: lookup,
+            transfer_lookup_key: true,
+            nickname,
+            metadata: { ...TAG, plan: tier.plan }
+        });
+        say(`price ${tier.plan} created: ${price.id} (${(tier.amount / 100).toFixed(2)} €/month)`);
+        if (current) {
+            await stripe.prices.update(current.id, { active: false });
+            say(`old price ${current.id} archived (socias/os on it keep paying it until they change)`);
+        }
+    } else say(`price ${tier.plan}: ${price.id} (${(tier.amount / 100).toFixed(2)} €/month)`);
+    levelPrices.push({ tier, price });
+}
 
 // 3. Webhook endpoint
 const url = `${api}/subscription/webhook`;
@@ -128,7 +148,13 @@ const portalParams = {
             mode: 'at_period_end',
             cancellation_reason: { enabled: true, options: ['too_expensive', 'unused', 'other'] }
         },
-        subscription_update: { enabled: false }
+        // Moving between levels: the difference is prorated on the next charge.
+        subscription_update: {
+            enabled: true,
+            default_allowed_updates: ['price'],
+            products: [{ product: product.id, prices: levelPrices.map((l) => l.price.id) }],
+            proration_behavior: 'create_prorations'
+        }
     },
     metadata: TAG
 };
@@ -144,7 +170,7 @@ if (portal) {
 }
 
 // .env lines
-console.log(`STRIPE_PRICE_MONTHLY=${price.id}`);
+for (const { tier, price } of levelPrices) console.log(`${tier.env}=${price.id}`);
 console.log(`STRIPE_PORTAL_CONFIGURATION=${portal.id}`);
 if (webhookSecret) console.log(`STRIPE_WEBHOOK_SECRET=${webhookSecret}`);
 say(webhookSecret ? 'Add these lines to .env (they replace the old ones).' : 'Add these lines to .env (the webhook secret stays as it is).');

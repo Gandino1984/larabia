@@ -15,6 +15,7 @@ import { deleteFile } from "../../utils/file_cleanup.js";
 import contest_entry_model from "../../models/contest_entry_model.js";
 import { removeEntries } from "./contest_entry_store.js";
 import { entryArticles } from "./call_works.js";
+import { standingOn } from "./workshop_allowance.js";
 import magazine_article_model from "../../models/magazine_article_model.js";
 
 // The API's dates are UTC strings without a zone («2026-11-20 17:00:00»).
@@ -349,7 +350,9 @@ function canRequestSpot(w, { reserved, blocked, request, isMember, canPay = fals
 // The signed-in reader's standing on each workshop of a list (cards):
 // reserved_by_me, my_spot_request ({ status }, as on the workshop page) and
 // can_request_spot.
-async function personalize(list, userId, isMember, { paymentsOpen = false } = {}) {
+// allowance: the reader's workshops of each month (workshop_allowance.js).
+async function personalize(list, userId, allowance, { paymentsOpen = false } = {}) {
+    const isMember = !!allowance?.member;
     if (!userId || list.length === 0) return list;
     const ids = list.map((w) => w.id_workshop);
     const [reservations, blocks, requests] = await Promise.all([
@@ -362,9 +365,10 @@ async function personalize(list, userId, isMember, { paymentsOpen = false } = {}
     const requestOf = new Map(requests.map((r) => [r.workshop_id, r]));
     return list.map((w) => {
         const request = requestOf.get(w.id_workshop) || null;
-        // Not a socio/a, a workshop for socios/as with a price, payments open:
+        // Not booking it for free (not a socio/a, or past their workshops of
+        // that month), a workshop for socios/as with a price, payments open:
         // they can pay for a place.
-        const canPay = !isMember && paymentsOpen && priceOf(w) > 0;
+        const canPay = !standingOn(allowance, w).free && paymentsOpen && priceOf(w) > 0;
         const mine = {
             reserved: reserved.has(w.id_workshop),
             blocked: blocked.has(w.id_workshop),

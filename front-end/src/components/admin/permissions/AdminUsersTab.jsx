@@ -12,6 +12,9 @@ const ROLES = [
   { key: 'is_super_admin', i18n: 'superAdmin', label: 'Super admin', help: 'Control total. Concede con cuidado.' }
 ];
 
+// The membership levels' monthly fee (back-end utils/membershipTiers.js).
+const LEVEL_EUROS = { m3: '3 €', m5: '5 €', m10: '10 €', monthly: '5 €' };
+
 function AdminUsersTab() {
   const { t } = useTranslation();
   const { currentUser, setUser } = useAuth();
@@ -225,6 +228,7 @@ function AdminUsersTab() {
                 {subs[user.id_user]?.paid && (
                   <span className="admin-user-row__paid" title={t('admin.users.paidHelp', 'Paga su cuota con Stripe.')}>
                     {t('admin.users.paid', 'Socio/a de pago')}
+                    {LEVEL_EUROS[subs[user.id_user]?.plan] ? ` · ${LEVEL_EUROS[subs[user.id_user].plan]}` : ''}
                   </span>
                 )}
                 {(() => {

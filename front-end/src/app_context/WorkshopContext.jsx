@@ -159,6 +159,9 @@ export const WorkshopProvider = ({ children }) => {
     } catch (err) {
       const code = err.response?.status === 403 ? err.response?.data?.code : null;
       const msg = err.response?.data?.error || i18n.t('messages.error.booking', 'Error al reservar');
+      // Past their workshops of that month: say so (the page then offers
+      // paying the place or a higher level).
+      if (code === 'limit_reached') { showError(msg); return { error: msg, code }; }
       // Not allowed to book: the caller guides the reader (login / subscribe).
       if (code) return { error: msg, code };
       showError(msg);

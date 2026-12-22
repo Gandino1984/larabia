@@ -207,11 +207,37 @@
   line-height: 1.6;
 }
 
+/* The three levels (3 €, 5 €, 10 €): three columns that can shrink; on
+   phones, a list. */
 .subscribe-plans {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
   margin-bottom: 1.5rem;
+}
+.subscribe-plans .subscribe-plan {
+  min-width: 0;
+  padding: 1.7rem 0.6rem 1rem;
+}
+.subscribe-plans .subscribe-plan__price {
+  font-size: 1.4rem;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .subscribe-plans {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .subscribe-plans .subscribe-plan {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 1rem 2.6rem 1rem 1rem;
+    text-align: left;
+  }
+  .subscribe-plans .subscribe-plan__check {
+    top: 50%;
+    transform: translateY(-50%);
+  }
 }
 .subscribe-plan {
   /* Holds text, not a button label: no site-wide button caps. */

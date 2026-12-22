@@ -139,16 +139,38 @@ export const LEGAL_TEXTS = {
       intro: '{name} (NIF {nif}) es una asociación sin ánimo de lucro que edita la revista La Rabia. Hacerte socia/o es apoyarla con una cuota mensual. Tu relación con la asociación como socia/o se rige también por sus estatutos.',
       sections: [
         {
-          h: 'Precio y cobro',
+          h: 'Niveles y precio',
+          p: ['Hay tres niveles de cuota, que se pagan cada mes: {fee}. El nivel decide a cuántos talleres puedes apuntarte cada mes sin pagar la plaza:'],
+          ul: [
+            '3 € al mes: 2 talleres al mes.',
+            '5 € al mes: 5 talleres al mes.',
+            '10 € al mes: todos los talleres.'
+          ]
+        },
+        {
+          h: 'Cobro',
           p: [
-            'La cuota es de {fee} al mes. Se cobra al hacerte socia/o y después cada mes, el mismo día, con la tarjeta u otro medio de pago que elijas en la página segura de Stripe. Stripe te envía por correo el recibo de cada cobro.',
+            'Se cobra al hacerte socia/o y después cada mes, el mismo día, con la tarjeta u otro medio de pago que elijas en la página segura de Stripe. Stripe te envía por correo el recibo de cada cobro.',
             'Nosotros no vemos ni guardamos los datos de tu tarjeta.'
           ]
         },
         {
+          h: 'Cómo se cuentan los talleres',
+          ul: [
+            'Por el mes en que se celebra cada taller, no por cuándo lo reservas: con la cuota de 3 € puedes ir a 2 talleres en enero y a otros 2 en febrero, aunque los reserves todos a la vez.',
+            'Cuentan todas tus reservas de talleres, también las de los gratuitos. Los talleres gratuitos nunca se te cierran: están abiertos a cualquiera con cuenta.',
+            'No cuentan las plazas que pagas aparte, y si cancelas una reserva, su hueco queda libre.',
+            'Cuando has usado los talleres de tu nivel en un mes, puedes pagar la plaza de otro taller para socias/os, como quien no es socia/o, o subir de nivel.'
+          ]
+        },
+        {
+          h: 'Cambiar de nivel',
+          p: ['Puedes cambiar de nivel cuando quieras desde tu perfil, en «Gestionar mi cuota». El cambio vale desde ese momento, y Stripe ajusta la diferencia, en proporción a los días que quedan, en el siguiente cobro.']
+        },
+        {
           h: 'Qué incluye',
           ul: [
-            'Reservar plaza en los talleres para socias/os, mientras queden plazas.',
+            'Reservar plaza sin pagarla en los talleres, según tu nivel, mientras queden plazas.',
             'Pedir una charla con las autoras/es y artistas de la revista.',
             'La insignia de socia/o en tu perfil.',
             'Y, sobre todo, que La Rabia siga existiendo.'
@@ -172,11 +194,11 @@ export const LEGAL_TEXTS = {
         },
         {
           h: 'Cambios en la cuota',
-          p: ['Si cambia el importe, te lo diremos por correo al menos 30 días antes. Si no estás de acuerdo, puedes darte de baja antes de que se aplique.']
+          p: ['Si cambia el importe o lo que incluye tu nivel, te lo diremos por correo al menos 30 días antes. Si no estás de acuerdo, puedes cambiar de nivel o darte de baja antes de que se aplique.']
         },
         {
           h: 'Socias/os de cortesía',
-          p: ['La asociación puede dar la condición de socia/o sin cuota a personas que colaboran con ella. Tienen las mismas ventajas.']
+          p: ['La asociación puede dar la condición de socia/o sin cuota a personas que colaboran con ella. Tienen las mismas ventajas, y pueden ir a todos los talleres.']
         },
         {
           h: 'Contacto',
@@ -192,7 +214,7 @@ export const LEGAL_TEXTS = {
           h: 'Quién puede reservar',
           ul: [
             'En los talleres gratuitos, cualquier persona con cuenta en la revista (se crea entrando con Google).',
-            'En los talleres para socias/os, las socias/os de La Rabia reservan sin pagar: su cuota ya los incluye. Quien no es socia/o puede reservar pagando el precio de la plaza, si el taller lo tiene.',
+            'En los talleres para socias/os, las socias/os de La Rabia reservan sin pagar los talleres que incluye su nivel de cuota cada mes (2, 5 o todos; ver las condiciones de la cuota). Pasado ese número, o sin ser socia/o, se reserva pagando el precio de la plaza, si el taller lo tiene.',
             'En los talleres infantiles reserva una persona adulta, que se hace responsable de la niña o el niño.'
           ]
         },
@@ -357,16 +379,38 @@ export const LEGAL_TEXTS = {
       intro: '{name} (tax ID {nif}) is a non-profit association that publishes the magazine La Rabia. Becoming a member means supporting it with a monthly fee. Your relationship with the association as a member is also governed by its statutes.',
       sections: [
         {
-          h: 'Price and payment',
+          h: 'Levels and price',
+          p: ['There are three membership levels, paid every month: {fee}. The level sets how many workshops you can join each month without paying for the place:'],
+          ul: [
+            '€3 a month: 2 workshops a month.',
+            '€5 a month: 5 workshops a month.',
+            '€10 a month: all workshops.'
+          ]
+        },
+        {
+          h: 'Payment',
           p: [
-            'The fee is {fee} a month. It’s charged when you become a member and then every month on the same day, with the card or other payment method you choose on Stripe’s secure page. Stripe e-mails you a receipt for each payment.',
+            'It’s charged when you become a member and then every month on the same day, with the card or other payment method you choose on Stripe’s secure page. Stripe e-mails you a receipt for each payment.',
             'We never see or store your card details.'
           ]
         },
         {
+          h: 'How workshops are counted',
+          ul: [
+            'By the month each workshop takes place, not when you book it: with the €3 level you can go to 2 workshops in January and another 2 in February, even if you book them all at once.',
+            'All your workshop bookings count, free ones too. Free workshops are never closed to you: they’re open to anyone with an account.',
+            'Places you pay for separately don’t count, and if you cancel a booking, its slot is free again.',
+            'Once you’ve used your level’s workshops for a month, you can pay for a place in another members’ workshop, like non-members do, or move up a level.'
+          ]
+        },
+        {
+          h: 'Changing level',
+          p: ['You can change level whenever you like from your profile, in «Manage my membership». The change applies at once, and Stripe adjusts the difference, in proportion to the days left, on the next payment.']
+        },
+        {
           h: 'What it includes',
           ul: [
-            'Booking a place in the members’ workshops, while places last.',
+            'Booking a place in workshops without paying for it, according to your level, while places last.',
             'Asking the magazine’s authors and artists for a chat.',
             'The member badge on your profile.',
             'And above all, keeping La Rabia alive.'
@@ -390,11 +434,11 @@ export const LEGAL_TEXTS = {
         },
         {
           h: 'Changes to the fee',
-          p: ['If the amount changes, we’ll tell you by e-mail at least 30 days before. If you don’t agree, you can cancel before it applies.']
+          p: ['If the amount or what your level includes changes, we’ll tell you by e-mail at least 30 days before. If you don’t agree, you can change level or cancel before it applies.']
         },
         {
           h: 'Complimentary members',
-          p: ['The association can make people who collaborate with it members without a fee. They have the same benefits.']
+          p: ['The association can make people who collaborate with it members without a fee. They have the same benefits, and can go to all workshops.']
         },
         {
           h: 'Contact',
@@ -410,7 +454,7 @@ export const LEGAL_TEXTS = {
           h: 'Who can book',
           ul: [
             'Free workshops: anyone with an account in the magazine (made by signing in with Google).',
-            'Workshops for members: La Rabia’s members book without paying — their fee already includes them. Non-members can book by paying the price of the place, if the workshop has one.',
+            'Workshops for members: La Rabia’s members book without paying the workshops their membership level includes each month (2, 5 or all; see the membership conditions). Beyond that number, or without being a member, you book by paying the price of the place, if the workshop has one.',
             'Children’s workshops are booked by an adult, who is responsible for the child.'
           ]
         },
@@ -575,16 +619,38 @@ export const LEGAL_TEXTS = {
       intro: '{name} (IFZ {nif}) La Rabia aldizkaria argitaratzen duen irabazi-asmorik gabeko elkartea da. Bazkide egitea hileko kuota batekin babestea da. Elkartearekin bazkide gisa duzun harremana haren estatutuek ere arautzen dute.',
       sections: [
         {
-          h: 'Prezioa eta kobrantza',
+          h: 'Mailak eta prezioa',
+          p: ['Kuotak hiru maila ditu, eta hilero ordaintzen dira: {fee}. Mailak erabakitzen du hilean zenbat tailerretan eman dezakezun izena plaza ordaindu gabe:'],
+          ul: [
+            'Hilean 3 €: 2 tailer hilean.',
+            'Hilean 5 €: 5 tailer hilean.',
+            'Hilean 10 €: tailer guztiak.'
+          ]
+        },
+        {
+          h: 'Kobrantza',
           p: [
-            'Kuota hilean {fee} da. Bazkide egitean kobratzen da, eta gero hilero, egun berean, Striperen orri seguruan aukeratzen duzun txartelarekin edo beste ordainbide batekin. Stripek kobrantza bakoitzaren ordainagiria bidaltzen dizu posta elektronikoz.',
+            'Bazkide egitean kobratzen da, eta gero hilero, egun berean, Striperen orri seguruan aukeratzen duzun txartelarekin edo beste ordainbide batekin. Stripek kobrantza bakoitzaren ordainagiria bidaltzen dizu posta elektronikoz.',
             'Guk ez ditugu zure txartelaren datuak ikusten ezta gordetzen ere.'
           ]
         },
         {
+          h: 'Tailerrak nola zenbatzen diren',
+          ul: [
+            'Tailer bakoitza egiten den hilabetearen arabera, ez erreserbatzen duzun unearen arabera: 3 €-ko mailarekin 2 tailerretara joan zaitezke urtarrilean eta beste 2tara otsailean, guztiak batera erreserbatu arren.',
+            'Zure tailer-erreserba guztiak zenbatzen dira, doakoenak ere bai. Doako tailerrak ez zaizkizu inoiz ixten: kontua duen edonorentzat daude irekita.',
+            'Aparte ordaintzen dituzun plazak ez dira zenbatzen, eta erreserba bat bertan behera uzten baduzu, haren tokia libre geratzen da.',
+            'Hilabete batean zure mailako tailerrak erabili dituzunean, bazkideentzako beste tailer bateko plaza ordain dezakezu, bazkide ez direnek bezala, edo maila igo.'
+          ]
+        },
+        {
+          h: 'Maila aldatzea',
+          p: ['Nahi duzunean alda dezakezu maila zure profiletik, «Kudeatu nire kuota» atalean. Aldaketa unean bertan aplikatzen da, eta Stripek aldea doitzen du, geratzen diren egunen proportzioan, hurrengo kobrantzan.']
+        },
+        {
           h: 'Zer barne hartzen du',
           ul: [
-            'Bazkideentzako tailerretan plaza erreserbatzea, plazak dauden bitartean.',
+            'Tailerretan plaza erreserbatzea hura ordaindu gabe, zure mailaren arabera, plazak dauden bitartean.',
             'Aldizkariko egile eta artistei berriketaldi bat eskatzea.',
             'Bazkide-ikurra zure profilean.',
             'Eta, batez ere, La Rabiak bizirik jarraitzea.'
@@ -608,11 +674,11 @@ export const LEGAL_TEXTS = {
         },
         {
           h: 'Kuotaren aldaketak',
-          p: ['Zenbatekoa aldatzen bada, posta elektronikoz esango dizugu gutxienez 30 egun lehenago. Ados ez bazaude, aplikatu aurretik eman dezakezu baja.']
+          p: ['Zenbatekoa edo zure mailak barne hartzen duena aldatzen bada, posta elektronikoz esango dizugu gutxienez 30 egun lehenago. Ados ez bazaude, maila alda dezakezu edo baja eman aplikatu aurretik.']
         },
         {
           h: 'Doako bazkideak',
-          p: ['Elkarteak kuotarik gabe eman diezaieke bazkide izaera berarekin lankidetzan aritzen diren pertsonei. Abantaila berberak dituzte.']
+          p: ['Elkarteak kuotarik gabe eman diezaieke bazkide izaera berarekin lankidetzan aritzen diren pertsonei. Abantaila berberak dituzte, eta tailer guztietara joan daitezke.']
         },
         {
           h: 'Harremana',
@@ -628,7 +694,7 @@ export const LEGAL_TEXTS = {
           h: 'Nork erreserba dezake',
           ul: [
             'Doako tailerretan, aldizkarian kontua duen edonork (Googlerekin sartuta sortzen da).',
-            'Bazkideentzako tailerretan, La Rabiako bazkideek ordaindu gabe erreserbatzen dute: haien kuotak barne hartzen ditu. Bazkide ez denak plazaren prezioa ordainduta erreserba dezake, tailerrak preziorik badu.',
+            'Bazkideentzako tailerretan, La Rabiako bazkideek ordaindu gabe erreserbatzen dituzte haien kuota-mailak hilean barne hartzen dituen tailerrak (2, 5 edo guztiak; ikus kuotaren baldintzak). Kopuru horretatik aurrera, edo bazkide izan gabe, plazaren prezioa ordainduta erreserbatzen da, tailerrak preziorik badu.',
             'Haurrentzako tailerretan heldu batek erreserbatzen du, eta hura da haurraren arduraduna.'
           ]
         },

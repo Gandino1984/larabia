@@ -22,6 +22,7 @@ import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
 import { workshopPrice, formatPrice } from '../../utils/price';
 import WorkshopExtraSpot from './WorkshopExtraSpot';
 import LegalConsent from '../legal/LegalConsent';
+import { useSubscription } from '../../app_context/SubscriptionContext';
 import WorkshopKindTag, { WorkshopReviewTag, WorkshopFinishedTag } from './WorkshopKindTag';
 import { ContestDates, ContestAwards } from './ContestInfo';
 import ContestEntryModal from './ContestEntryModal';
@@ -80,7 +81,7 @@ function EntryReview({ entry, section, onOpen }) {
 }
 
 function WorkshopDetail() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { navigateToTalleres, navigateToArticle, showSuccess, showError } = useUI();
   const { fetchArticleById } = useMagazine();
   const sectionCatalog = useSectionCatalog();
@@ -102,6 +103,8 @@ function WorkshopDetail() {
   // Opening a workshop needs a signed-in account; booking, a subscription
   // (the magazine team books without one).
   const { guard } = useWorkshopAccess();
+  // Their membership (the level's portal, to move up when the month is used up).
+  const subscription = useSubscription();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -170,7 +173,7 @@ function WorkshopDetail() {
     if (bookingCode === 'login_required') { guard('login'); return; }
     if (bookingCode === 'subscription_required') { guard('subscribe'); return; }
     const res = await reserveWorkshop(id);
-    if (res.success) fetchWorkshopById(id);
+    if (res.success || res.code === 'limit_reached') fetchWorkshopById(id);
     else if (res.code) guard(res.code === 'login_required' ? 'login' : 'subscribe');
   };
 
@@ -212,6 +215,24 @@ function WorkshopDetail() {
   const price = workshopPrice(w);
   // An extra place opened for them, waiting for their payment.
   const openedForMe = w.my_spot_request?.status === 'accepted' && w.my_spot_request.awaiting_payment && !isReserved;
+
+  // A socio/a's workshops of a month (back-end workshop_allowance.js): its
+  // name, and what to show once they're used up.
+  const monthName = (ym) => {
+    const [y, m] = String(ym || '').split('-').map(Number);
+    if (!y || !m) return '';
+    return new Intl.DateTimeFormat(i18n.language || 'es', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15)));
+  };
+  const limitNote = w?.allowance ? (
+    <p className="workshop-booking-note workshop-allowance-note is-used-up">
+      {t('workshops.allowance.reached', { limit: w.allowance.limit, month: monthName(w.allowance.month), defaultValue: 'Ya has reservado los {{limit}} talleres de tu cuota en {{month}}. Puedes pagar esta plaza o subir de cuota.' })}
+    </p>
+  ) : null;
+  const upgradeButton = subscription?.mine?.status ? (
+    <button type="button" className="workshop-btn workshop-btn--upgrade" onClick={subscription.openPortal} disabled={subscription.busy}>
+      {t('workshops.allowance.upgrade', 'Subir de cuota')}
+    </button>
+  ) : null;
 
   const handleCancel = async () => {
     const res = await cancelWorkshopReservation(id);
@@ -456,27 +477,44 @@ function WorkshopDetail() {
           ) : w.is_full ? (
             <WorkshopExtraSpot workshop={w} />
           ) : w.can_pay && price > 0 ? (
-            // Not a socio/a: they pay the place online.
+            // Not a socio/a — or past their workshops of that month: they pay
+            // the place online (or move up a level).
             <>
+              {bookingCode === 'limit_reached' && limitNote}
               <button className="workshop-btn workshop-btn--reserve" onClick={handlePay} disabled={paying}>
                 <CreditCard size={16} aria-hidden="true" /> {t('workshops.pay.reserve', { price: formatPrice(price), defaultValue: 'Reservar plaza · {{price}}' })}
               </button>
               <p className="workshop-booking-note">
-                {t('workshops.pay.note', 'Pagas con tarjeta en la página segura de Stripe. Los socios/as de La Rabia reservan sin pagar.')}
+                {bookingCode === 'limit_reached'
+                  ? t('workshops.pay.noteMember', 'Pagas con tarjeta en la página segura de Stripe.')
+                  : t('workshops.pay.note', 'Pagas con tarjeta en la página segura de Stripe. Los socios/as de La Rabia reservan sin pagar.')}
               </p>
               <p className="workshop-booking-note">{t('workshops.pay.refundRule', 'Si no puedes venir, lo que pagas no se devuelve; si La Rabia cancela el taller o cambia su fecha, sí.')}</p>
               <LegalConsent i18nKey="workshops.pay.consent" defaultValue="Al pagar aceptas las {{talleres}}." docs={{ talleres: 'talleres' }} className="legal-consent workshop-booking-note" />
+              {bookingCode === 'limit_reached' && upgradeButton}
+            </>
+          ) : bookingCode === 'limit_reached' ? (
+            // Past their workshops of that month and this one can't be paid
+            // (no price, or payments not open yet): a higher level.
+            <>
+              {limitNote}
+              {upgradeButton}
             </>
           ) : (
             <>
               <button className="workshop-btn workshop-btn--reserve" onClick={handleReserve} disabled={loading}>
                 {t('workshops.reserve')}
               </button>
-              {bookingCode && (
+              {bookingCode ? (
                 <p className="workshop-booking-note">
                   {bookingCode === 'login_required'
                     ? t('workshops.bookingNote.login', 'Para reservar plaza, inicia sesión con tu cuenta de socio/a.')
                     : t('workshops.bookingNote.subscribe', 'Las reservas son exclusivas para socios/as de La Rabia.')}
+                </p>
+              ) : w.allowance && (
+                // A socio/a with a monthly limit: what's left for that month.
+                <p className="workshop-booking-note workshop-allowance-note">
+                  {t('workshops.allowance.left', { left: w.allowance.left, limit: w.allowance.limit, month: monthName(w.allowance.month), defaultValue: 'Con tu cuota te quedan {{left}} de {{limit}} talleres en {{month}}.' })}
                 </p>
               )}
             </>

@@ -642,6 +642,14 @@
   line-height: 1.4;
   white-space: nowrap;
 }
+/* Their membership level (3 €, 5 € or 10 € a month and its workshops). */
+.user-subscription-level {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--member-accent, #c2410c);
+  font-weight: 600;
+}
+
 .user-subscription-manage {
   display: block;
   margin-top: 0.6rem;

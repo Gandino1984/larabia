@@ -1,6 +1,7 @@
 // back-end/controllers/subscription/subscription_api_controller.js
 //
-// Paid reader subscriptions with Stripe (monthly / yearly). Payment happens on
+// Paid memberships with Stripe, in three levels (utils/membershipTiers.js:
+// 3 €, 5 € or 10 € a month — 2, 5 or every workshop). Payment happens on
 // Stripe's hosted Checkout page — card data never touches this server. Stripe
 // reports every change (created, renewed, cancelled, payment failed) through
 // the webhook, which keeps `reader_subscriptions` in sync.
@@ -8,8 +9,8 @@
 // Configuration (.env):
 //   STRIPE_SECRET_KEY       sk_test_… / sk_live_…
 //   STRIPE_WEBHOOK_SECRET   whsec_… (from the webhook endpoint in Stripe)
-//   STRIPE_PRICE_MONTHLY    price_… (recurring monthly price)
-//   STRIPE_PRICE_YEARLY     price_… (recurring yearly price; optional)
+//   STRIPE_PRICE_M3 / _M5 / _M10  price_… (the levels' recurring monthly
+//                           prices; STRIPE_PRICE_MONTHLY still counts as M5)
 //   STRIPE_PORTAL_CONFIGURATION  bpc_… (optional) the customer portal set up
 //                           by scripts/stripe-setup.js; else Stripe's default
 //   FRONTEND_URL            where Stripe sends the reader back
@@ -28,17 +29,14 @@ import { getRequestUser, roleSnapshot } from '../../utils/authHelper.js';
 import { stripe, frontendUrl, paymentsPublic, stripeLocale } from '../../utils/stripeClient.js';
 import { requestLang } from '../../i18n/translateResponses.js';
 import user_model from '../../models/user_model.js';
+import { TIERS, PLAN_KEYS, priceIdOf, planForPrice, tierOf, workshopLimitOfRow } from '../../utils/membershipTiers.js';
 import reader_subscription_model, {
     ACTIVE_STATUSES, isPaid, isLiveSubscription, liveSubscriptionWhere
 } from '../../models/reader_subscription_model.js';
 // The same webhook also confirms the workshop places paid by non-members.
 import { finalizeWorkshopPayment, expireWorkshopPayment } from '../magazine_workshop/workshop_payment_api_controller.js';
 
-const PLANS = {
-    monthly: process.env.STRIPE_PRICE_MONTHLY || '',
-    yearly: process.env.STRIPE_PRICE_YEARLY || ''
-};
-const isEnabled = () => !!stripe && (!!PLANS.monthly || !!PLANS.yearly);
+const isEnabled = () => !!stripe && TIERS.some((t) => priceIdOf(t.plan));
 const isPublic = paymentsPublic;
 // Under the pay button on Stripe's page: what is being paid for.
 const CHECKOUT_NOTE = {
@@ -46,7 +44,6 @@ const CHECKOUT_NOTE = {
     en: 'Membership fee of the Asociación Cultural La Rabia. No commitment: you can cancel whenever you like from your profile.',
     eu: 'La Rabia Kultur Elkartearen bazkide-kuota. Iraunkortasunik gabe: nahi duzunean eman dezakezu baja zure profiletik.'
 };
-const planForPrice = (priceId) => Object.keys(PLANS).find((k) => PLANS[k] && PLANS[k] === priceId) || null;
 
 // Price amounts are read from Stripe once and cached (they rarely change).
 let pricesCache = null;
@@ -54,13 +51,15 @@ let pricesCachedAt = 0;
 async function getPrices() {
     if (pricesCache && Date.now() - pricesCachedAt < 10 * 60 * 1000) return pricesCache;
     const result = {};
-    for (const [plan, priceId] of Object.entries(PLANS)) {
+    for (const tier of TIERS) {
+        const priceId = priceIdOf(tier.plan);
         if (!priceId) continue;
         const price = await stripe.prices.retrieve(priceId);
-        result[plan] = {
+        result[tier.plan] = {
             amount: price.unit_amount,      // in cents
             currency: price.currency,
-            interval: price.recurring?.interval || null
+            interval: price.recurring?.interval || null,
+            workshops: tier.workshops       // a month without paying; null = all
         };
     }
     pricesCache = result;
@@ -78,7 +77,9 @@ const serialize = (row) => {
         paid,
         complimentary,
         status: row?.status || null,
-        plan: row?.plan || null,
+        plan: paid ? (tierOf(row?.plan)?.plan || row?.plan || null) : null,
+        // Workshops a month without paying (null = all; 0 = not a socio/a).
+        workshops: isActive(row) ? workshopLimitOfRow(row) : 0,
         current_period_end: paid ? row?.current_period_end || null : null,
         cancel_at_period_end: !!row?.cancel_at_period_end,
         since: (!paid && complimentary ? row?.complimentary_at : null) || row?.created_at || null
@@ -246,7 +247,7 @@ async function createCheckout(req, res) {
         return res.status(403).json({ error: 'Hacerse socio/a todavía no está abierto', code: 'not_open' });
     }
     const plan = req.body?.plan;
-    const priceId = PLANS[plan];
+    const priceId = PLAN_KEYS.includes(plan) ? priceIdOf(plan) : '';
     if (!priceId) return res.status(400).json({ error: 'Plan no válido' });
 
     try {
@@ -363,7 +364,12 @@ async function getAdminList(req, res) {
         const rows = await reader_subscription_model.findAll();
         res.json({
             error: null,
-            data: rows.map((r) => ({ user_id: r.user_id, paid: isPaid(r), complimentary: !!r.complimentary }))
+            data: rows.map((r) => ({
+                user_id: r.user_id,
+                paid: isPaid(r),
+                complimentary: !!r.complimentary,
+                plan: isPaid(r) ? (tierOf(r.plan)?.plan || r.plan || null) : null
+            }))
         });
     } catch (err) {
         console.error('[subscription] admin list error:', err.message);

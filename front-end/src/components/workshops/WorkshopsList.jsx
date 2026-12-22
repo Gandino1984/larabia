@@ -175,7 +175,7 @@ function WorkshopsList() {
     setBookingId(w.id_workshop);
     const res = await reserveWorkshop(w.id_workshop);
     setBookingId(null);
-    if (res.success) fetchWorkshops({ quiet: true });
+    if (res.success || res.code === 'limit_reached') fetchWorkshops({ quiet: true });
     else if (res.code) guard(res.code === 'login_required' ? 'login' : 'subscribe');
   };
   // «Enviar mi propuesta»: the convocatoria's page, at its «Participar» box.

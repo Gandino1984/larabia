@@ -1,7 +1,8 @@
 // magazine-front/src/components/layout/SubscribeModal.jsx
 //
-// Plan picker for the paid subscription: monthly / yearly (prices from
-// Stripe), then "Continuar al pago" sends the reader to Stripe Checkout.
+// Level picker for the membership (back-end utils/membershipTiers.js): 3 €,
+// 5 € or 10 € a month — 2, 5 or every workshop a month (prices from Stripe),
+// then «Continuar al pago» sends the reader to Stripe Checkout.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -15,12 +16,15 @@ import './SubscribeButton.css';
 // Where the logo goes in the translated title.
 const LOGO_MARK = '\u0000';
 
+// The membership levels, cheapest first.
+const LEVELS = ['m3', 'm5', 'm10'];
+
 function SubscribeModal({ onClose }) {
   const { t, i18n } = useTranslation();
   const { enabled, prices, startCheckout, busy, modalReason } = useSubscription();
-  // Preview (Stripe not configured): both plans, without prices.
-  const plans = enabled ? ['monthly', 'yearly'].filter((p) => prices[p]) : ['monthly', 'yearly'];
-  const [plan, setPlan] = useState(plans.includes('yearly') ? 'yearly' : plans[0]);
+  // Preview (Stripe not configured): the three levels, without prices.
+  const plans = enabled ? LEVELS.filter((p) => prices[p]) : LEVELS;
+  const [plan, setPlan] = useState(plans.includes('m5') ? 'm5' : plans[0]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -39,15 +43,15 @@ function SubscribeModal({ onClose }) {
     minimumFractionDigits: p.amount % 100 === 0 ? 0 : 2
   }).format(p.amount / 100);
 
-  // Yearly saving vs. twelve monthly payments (when both exist).
-  const saving = prices.monthly && prices.yearly
-    ? Math.round((1 - prices.yearly.amount / (prices.monthly.amount * 12)) * 100)
-    : 0;
-
-  const PLAN_TEXT = {
-    monthly: { title: t('subscription.monthly', 'Mensual'), per: t('subscription.perMonth', '/mes') },
-    yearly: { title: t('subscription.yearly', 'Anual'), per: t('subscription.perYear', '/año') }
+  // What each level gives: workshops a month without paying (null = all).
+  const WORKSHOPS = { m3: 2, m5: 5, m10: null };
+  const benefit = (p) => {
+    const n = prices[p]?.workshops !== undefined ? prices[p].workshops : WORKSHOPS[p];
+    return n === null
+      ? t('subscription.level.all', 'Todos los talleres')
+      : t('subscription.level.count', { count: n, defaultValue: '{{count}} talleres al mes' });
   };
+  const FALLBACK_AMOUNT = { m3: 300, m5: 500, m10: 1000 };
 
   return createPortal(
     <div className="subscribe-modal-overlay" onClick={onClose}>
@@ -108,15 +112,10 @@ function SubscribeModal({ onClose }) {
               onClick={() => setPlan(p)}
             >
               <span className="subscribe-plan__check" aria-hidden="true">{plan === p && <Check size={14} />}</span>
-              <span className="subscribe-plan__title">{PLAN_TEXT[p].title}</span>
               <span className="subscribe-plan__price">
-                {prices[p] ? money(prices[p]) : '—'}<small>{PLAN_TEXT[p].per}</small>
+                {money(prices[p] || { amount: FALLBACK_AMOUNT[p], currency: 'eur' })}<small>{t('subscription.perMonth', '/mes')}</small>
               </span>
-              {p === 'yearly' && saving > 0 && (
-                <span className="subscribe-plan__saving">
-                  {t('subscription.saving', { percent: saving, defaultValue: 'Ahorras un {{percent}}%' })}
-                </span>
-              )}
+              <span className="subscribe-plan__title">{benefit(p)}</span>
             </button>
           ))}
         </div>
