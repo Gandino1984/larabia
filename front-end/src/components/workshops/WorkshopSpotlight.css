@@ -500,9 +500,33 @@
 .ws-spot__gray:focus-visible .roll__line {
   transform: translateY(-100%);
 }
-/* «Ver taller» and «Enviar mi propuesta» at the right end of their row. */
-.ws-spot__gray--end {
-  margin-left: auto;
+/* «Recomienda…» with «Ver taller» / «Enviar mi propuesta». On a narrow
+   card (phones) the buttons take the whole width, one under the other —
+   those two side by side when they fit; on a wide card they sit together at
+   the right end of the row. */
+.ws-spot__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex: 1 1 100%;
+}
+.ws-spot__actions > .ws-spot__cta,
+.ws-spot__more > button {
+  flex: 1 1 auto;
+}
+.ws-spot__actions > .ws-spot__cta {
+  flex-basis: 100%;
+}
+@container ws-spot (min-width: 560px) {
+  .ws-spot__more {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+  .ws-spot__actions > .ws-spot__cta,
+  .ws-spot__more > button {
+    flex: 0 1 auto;
+  }
 }
 
 /* ---- The time left of a card: its outline, drawn little by little

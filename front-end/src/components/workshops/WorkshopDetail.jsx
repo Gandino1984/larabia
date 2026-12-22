@@ -279,12 +279,14 @@ function WorkshopDetail() {
       <div className="workshops-container workshop-detail">
         <div className="workshop-detail-toolbar">
           {backButton}
-          {/* ⋯ options, like an article's: share (everyone), edit / delete
-              (its managers). project-options: the project header's look. */}
+          {/* «Recomienda el taller» (everyone, always in sight) and the ⋯
+              options of its managers: edit / delete. project-options: the
+              project header's look. */}
           <WorkshopOptions
             workshop={w}
             align="end"
             className="project-options"
+            shareClassName="workshop-share-btn workshop-share-btn--page"
             onDeleted={navigateToTalleres}
           />
         </div>

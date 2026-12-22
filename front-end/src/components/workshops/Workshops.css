@@ -339,8 +339,9 @@
   color: #3a3a3a;
 }
 
-/* Top of the workshop page: "Volver a talleres" (left) + the ⋯ options
-   (right; WorkshopOptions with the project header's look). */
+/* Top of the workshop page: "Volver a talleres" (left) + «Recomienda el
+   taller» and the ⋯ options (right — also when they wrap under it on a
+   phone; WorkshopOptions with the project header's look). */
 .workshop-detail-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -355,6 +356,67 @@
 .workshop-options {
   display: inline-flex;
   align-items: center;
+  gap: 0.5rem;
+}
+.workshop-detail-toolbar .workshop-options {
+  margin-left: auto;
+}
+/* The ⋯ of its managers keeps room for the two actions it reveals (edit,
+   delete: two buttons and the gap between them), so they never cover
+   «Recomienda el taller» or «Solicitar plaza». At the end of a row it sits
+   on the right of that room and opens leftward. */
+.workshop-options .engagement-options {
+  min-width: calc(2 * var(--slide-step, 42px) - 8px);
+}
+.workshop-options .engagement-options--end {
+  justify-content: flex-end;
+}
+/* A card's bar is narrow: there the revealed edit / delete don't widen to
+   show their word on hover (it would push delete out of the card); their
+   tooltip still names them. */
+@container (max-width: 520px) {
+  .workshop-card-bar .engagement-options.is-open .engagement-options-items .engagement-btn:hover .engagement-btn-label {
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+  }
+}
+
+/* «Recomienda el taller»: always in sight, for everyone (WorkshopShareButton).
+   On the cards' black bar: a light pill like the ⋯, with its words. */
+.workshop-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 34px;
+  padding: 0.35rem 0.85rem;
+  border: none;
+  border-radius: 999px;
+  background: lightgray;
+  color: #1a1a1a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.workshop-share-btn svg { flex-shrink: 0; }
+.workshop-share-btn:hover,
+.workshop-share-btn:focus-visible {
+  background: #7a7a7a;
+  color: #ffffff;
+}
+/* On the workshop page: as tall as the ⋯ beside it (40px); on white, it
+   turns black. */
+.workshop-share-btn--page {
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+}
+.workshop-share-btn--page:hover,
+.workshop-share-btn--page:focus-visible {
+  background: #000000;
+  color: #ffffff;
 }
 
 /* Under "Reservar plaza" when the reader can't book yet. */
@@ -683,9 +745,15 @@
 .workshop-meta--requests { color: #e3c25b; }
 .workshop-card-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+/* «Solicitar plaza» / «Pagar…»: on the right, also when it wraps under
+   «Recomienda el taller» on a narrow card. */
+.workshop-card-bar > .workshop-card-request {
+  margin-left: auto;
 }
 .workshop-card-request {
   display: inline-flex;

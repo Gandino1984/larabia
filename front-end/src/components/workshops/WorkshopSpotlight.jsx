@@ -8,7 +8,8 @@
 // socios/as» on its image, says whether places are left and books one
 // («Reservar plaza»; full: «Solicitar plaza» when the reader may ask for an
 // extra one). The convocatoria card gives its days and takes the reader to
-// where the works are sent — its page, at «Participar». The time left of a
+// where the works are sent — its page, at «Participar». Both have
+// «Recomienda el taller / la convocatoria» (copies its link), for everyone. The time left of a
 // card is its outline, drawn little by little; small dots switch cards, and
 // so does a swipe on phones. A mouse over it, the keyboard inside it or the
 // dialog to ask for a place hold the turns. With a single card, no turns.
@@ -28,6 +29,7 @@ import RollText from '../common/RollText';
 import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
 import { workshopPrice, formatPrice } from '../../utils/price';
 import { ContestDates } from './ContestInfo';
+import WorkshopShareButton from './WorkshopShareButton';
 import './WorkshopSpotlight.css';
 
 const TURN_MS = 13000;
@@ -166,9 +168,12 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
               : <><Ticket size={17} aria-hidden="true" /> {t('workshops.reserve', 'Reservar plaza')}</>}
           </button>
         )}
-        <button type="button" className="ws-spot__gray ws-spot__gray--end" onClick={() => onOpen(w)}>
-          <Eye size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.view', 'Ver taller')} />
-        </button>
+        <span className="ws-spot__more">
+          <WorkshopShareButton workshop={w} className="ws-spot__gray" roll size={17} />
+          <button type="button" className="ws-spot__gray" onClick={() => onOpen(w)}>
+            <Eye size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.view', 'Ver taller')} />
+          </button>
+        </span>
       </div>
     </>
   );
@@ -215,11 +220,14 @@ function CallSlide({ call: w, onParticipate }) {
         <span className="ws-spot__count"><Users size={14} aria-hidden="true" /> {t('contests.signedUp', { count: w.reservation_count || 0 })}</span>
       </div>
       <div className="ws-spot__actions">
-        <button type="button" className="ws-spot__gray ws-spot__gray--end" onClick={() => onParticipate(w)}>
-          {open
-            ? <><Send size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.send', 'Enviar mi propuesta')} /></>
-            : <><Eye size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.viewCall', 'Ver convocatoria')} /></>}
-        </button>
+        <span className="ws-spot__more">
+          <WorkshopShareButton workshop={w} className="ws-spot__gray" roll size={17} />
+          <button type="button" className="ws-spot__gray" onClick={() => onParticipate(w)}>
+            {open
+              ? <><Send size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.send', 'Enviar mi propuesta')} /></>
+              : <><Eye size={17} aria-hidden="true" /> <RollText text={t('workshops.spotlight.viewCall', 'Ver convocatoria')} /></>}
+          </button>
+        </span>
       </div>
     </>
   );

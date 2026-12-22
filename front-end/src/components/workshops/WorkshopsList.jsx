@@ -331,7 +331,8 @@ function WorkshopsList() {
             </div>
           )}
         </div>
-        {/* ⋯ options: share (everyone), edit / delete (its managers). */}
+        {/* «Recomienda el taller» (everyone, always in sight) and the ⋯
+            options of its managers: edit / delete. */}
         <div className="article-engagement-bar workshop-card-bar">
           <WorkshopOptions workshop={w} />
           {/* Full and not finished: ask for an extra place (socios/as;
