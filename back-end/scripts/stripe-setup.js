@@ -2,7 +2,7 @@
 //
 // Sets up the Stripe account the server's STRIPE_SECRET_KEY belongs to (live
 // or test) for «Hazte socia/o», and can be run again safely:
-//   - the product «Cuota de socia/o» and one monthly price per membership
+//   - one product «Cuota de socia/o N €/mes» and its monthly price per membership
 //     level (utils/membershipTiers.js: 3 €, 5 €, 10 € — 2, 5 or every
 //     workshop a month; 2026-12-22). A level's amount changed there makes a
 //     new price and archives the old one (socias/os on it keep paying it
@@ -62,34 +62,43 @@ async function listAll(lister, params = {}) {
 
 say(`Stripe ${mode} · site ${site} · API ${api}`);
 
-// 1. Product
-let product = (await listAll((p) => stripe.products.list(p), { limit: 100 })).find(isOurs);
-if (!product) {
-    product = await stripe.products.create({
-        name: 'Cuota de socia/o — Asociación Cultural La Rabia',
-        description: 'Cuota mensual de socia/o de la Asociación Cultural La Rabia (larabiamag.com).',
-        metadata: TAG
-    });
-    say(`product created: ${product.id}`);
-} else say(`product: ${product.id}`);
-
-// 2. One monthly price per level
+// 1–2. One product per level, each with its monthly price. (Stripe's
+// customer portal only lets people move between prices of DIFFERENT products
+// — one product can't hold three monthly prices — 2026-12-22.) The product
+// of the single 5 € fee from before the levels becomes m5's.
+const products = (await listAll((p) => stripe.products.list(p), { limit: 100 })).filter(isOurs);
 const activePrice = async (lookup) => (await stripe.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0] || null;
-const fits = (p, amount) => !!p && p.unit_amount === amount && p.currency === 'eur' && p.recurring?.interval === 'month' && p.product === product.id;
 const levelPrices = [];
 for (const tier of TIERS) {
+    const euros = (tier.amount / 100).toFixed(0);
+    const benefit = tier.workshops === null ? 'todos los talleres' : `${tier.workshops} talleres al mes`;
+    const productInfo = {
+        name: `Cuota de socia/o ${euros} €/mes — Asociación Cultural La Rabia`,
+        description: `Cuota mensual de socia/o de la Asociación Cultural La Rabia (larabiamag.com): ${benefit}.`
+    };
+    let product = products.find((p) => p.metadata?.plan === tier.plan && p.active)
+        || (tier.legacy ? products.find((p) => !p.metadata?.plan && p.active) : null);
+    if (!product) {
+        product = await stripe.products.create({ ...productInfo, metadata: { ...TAG, plan: tier.plan } });
+        say(`product ${tier.plan} created: ${product.id}`);
+    } else if (product.name !== productInfo.name || product.metadata?.plan !== tier.plan) {
+        product = await stripe.products.update(product.id, { ...productInfo, metadata: { ...TAG, plan: tier.plan } });
+        say(`product ${tier.plan}: ${product.id} (updated)`);
+    } else say(`product ${tier.plan}: ${product.id}`);
+
     const lookup = lookupOf(tier.plan);
-    const nickname = `Cuota ${(tier.amount / 100).toFixed(2)} € — ${tier.workshops === null ? 'todos los talleres' : `${tier.workshops} talleres al mes`}`;
+    const nickname = `Cuota ${euros} € — ${benefit}`;
+    const fits = (pr) => !!pr && pr.unit_amount === tier.amount && pr.currency === 'eur' && pr.recurring?.interval === 'month' && pr.product === product.id;
     let current = await activePrice(lookup);
     if (!current && tier.legacy) {
         const old = await activePrice(OLD_LOOKUP);
-        if (fits(old, tier.amount)) {
+        if (fits(old)) {
             current = await stripe.prices.update(old.id, { lookup_key: lookup, transfer_lookup_key: true, nickname, metadata: { ...TAG, plan: tier.plan } });
             say(`price ${tier.plan}: ${current.id} (the 5 € one from before the levels)`);
         }
     }
     let price = current;
-    if (!fits(current, tier.amount)) {
+    if (!fits(current)) {
         price = await stripe.prices.create({
             product: product.id,
             currency: 'eur',
@@ -100,13 +109,20 @@ for (const tier of TIERS) {
             nickname,
             metadata: { ...TAG, plan: tier.plan }
         });
-        say(`price ${tier.plan} created: ${price.id} (${(tier.amount / 100).toFixed(2)} €/month)`);
+        say(`price ${tier.plan} created: ${price.id} (${euros} €/month)`);
         if (current) {
             await stripe.prices.update(current.id, { active: false });
             say(`old price ${current.id} archived (socias/os on it keep paying it until they change)`);
         }
-    } else say(`price ${tier.plan}: ${price.id} (${(tier.amount / 100).toFixed(2)} €/month)`);
-    levelPrices.push({ tier, price });
+    } else say(`price ${tier.plan}: ${price.id} (${euros} €/month)`);
+    // No other active price on the level's product (the portal needs one per product).
+    for await (const other of stripe.prices.list({ product: product.id, active: true, limit: 100 })) {
+        if (other.id !== price.id) {
+            await stripe.prices.update(other.id, { active: false });
+            say(`price ${other.id} on ${product.id} archived (one price per level's product)`);
+        }
+    }
+    levelPrices.push({ tier, product, price });
 }
 
 // 3. Webhook endpoint
@@ -152,7 +168,7 @@ const portalParams = {
         subscription_update: {
             enabled: true,
             default_allowed_updates: ['price'],
-            products: [{ product: product.id, prices: levelPrices.map((l) => l.price.id) }],
+            products: levelPrices.map((l) => ({ product: l.product.id, prices: [l.price.id] })),
             proration_behavior: 'create_prorations'
         }
     },
