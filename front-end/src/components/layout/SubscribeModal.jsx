@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, Lock, Check, Flame } from 'lucide-react';
+import StripeLogo from '../common/StripeLogo';
 import { useSubscription } from '../../app_context/SubscriptionContext';
 import LegalConsent from '../legal/LegalConsent';
 import './SubscribeButton.css';
@@ -117,10 +118,16 @@ function SubscribeModal({ onClose }) {
         >
           {busy ? t('subscription.redirecting', 'Abriendo el pago…') : t('subscription.continue', 'Continuar al pago')}
         </button>
-        <p className="subscribe-modal__note">
-          <Lock size={14} />
-          {t('subscription.secure', 'Pago seguro con Stripe. Puedes darte de baja cuando quieras.')}
-        </p>
+        {/* «Pago seguro con» + Stripe's logo (in place of its name: in
+            Basque the name takes a suffix, so the sentence is split). */}
+        <div className="subscribe-modal__note">
+          <p className="subscribe-modal__secure">
+            <Lock size={14} aria-hidden="true" />
+            <span>{t('subscription.securePrefix', 'Pago seguro con')}</span>
+            <StripeLogo height={17} className="subscribe-modal__stripe" />
+          </p>
+          <p className="subscribe-modal__cancel">{t('subscription.cancelAnytime', 'Puedes darte de baja cuando quieras.')}</p>
+        </div>
         <LegalConsent
           i18nKey="subscription.consent"
           defaultValue="Al continuar aceptas las {{terms}} y la {{privacy}}."
