@@ -1275,3 +1275,39 @@
   color: #777777;
   font-size: 0.8rem;
 }
+
+/* A workshop for socios/as, someone who isn't one: pay this place «o» join
+   (WorkshopDetail joinOption) — the membership's orange. */
+.workshop-join-option {
+  margin-top: 1rem;
+}
+.workshop-join-option__or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  color: #777777;
+  font-size: 0.85rem;
+}
+.workshop-join-option__or::before,
+.workshop-join-option__or::after {
+  content: '';
+  flex: 1;
+  border-top: var(--border-w, 1px) solid #dddddd;
+}
+.workshop-join-option__text {
+  margin: 0 0 0.75rem;
+  color: #2a2a2a;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.workshop-btn--join {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--member-accent, #c2410c);
+  color: #ffffff;
+}
+.workshop-btn--join:hover:not(:disabled) {
+  background: var(--member-accent-strong, #9a3412);
+}

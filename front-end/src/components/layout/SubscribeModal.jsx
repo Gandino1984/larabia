@@ -88,7 +88,7 @@ function SubscribeModal({ onClose }) {
         )}
         {modalReason === 'workshops' && (
           <p className="subscribe-modal__reason">
-            {t('subscription.reasonWorkshops', 'Reservar plaza en los talleres es exclusivo para socios/as. Hazte socio/a para apuntarte a los talleres y a los talleres infantiles.')}
+            {t('subscription.reasonWorkshops', 'Con la cuota de La Rabia reservas plaza en los talleres para socios/as sin pagarla: 2, 5 o todos los talleres al mes, según tu cuota.')}
           </p>
         )}
         <p className="subscribe-modal__lead">

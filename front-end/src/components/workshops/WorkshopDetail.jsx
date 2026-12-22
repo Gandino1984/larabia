@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../utils/locale';
-import { ArrowLeft, Calendar, MapPin, Users, Send, Pencil, Undo2, Paperclip, BookOpen, Hourglass, CheckCircle2, XCircle, CreditCard } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Users, Send, Pencil, Undo2, Paperclip, BookOpen, Hourglass, CheckCircle2, XCircle, CreditCard, Flame } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
@@ -234,6 +234,19 @@ function WorkshopDetail() {
     <p className="workshop-booking-note workshop-allowance-note is-used-up">
       {t('workshops.allowance.reached', { limit: w.allowance.limit, month: monthName(w.allowance.month), defaultValue: 'Ya has reservado los {{limit}} talleres de tu cuota en {{month}}. Puedes pagar esta plaza o subir de cuota.' })}
     </p>
+  ) : null;
+  // Not a socio/a, a workshop for socios/as: paying this place, or joining
+  // (with the membership they book places without paying them).
+  const joinOption = subscription?.canJoin ? (
+    <div className="workshop-join-option">
+      <p className="workshop-join-option__or" aria-hidden="true"><span>{t('workshops.join.or', 'o')}</span></p>
+      <p className="workshop-join-option__text">
+        {t('workshops.join.text', 'Hazte socio/a de La Rabia y reserva plaza sin pagarla: con la cuota de 3 € al mes, 2 talleres al mes; con la de 5 €, 5; con la de 10 €, todos.')}
+      </p>
+      <button type="button" className="workshop-btn workshop-btn--join" onClick={() => subscription.openModal('workshops')}>
+        <Flame size={16} aria-hidden="true" /> {t('subscription.button', 'Hazte socio/a')}
+      </button>
+    </div>
   ) : null;
   const upgradeButton = subscription?.mine?.status ? (
     <button type="button" className="workshop-btn workshop-btn--upgrade" onClick={subscription.openPortal} disabled={subscription.busy}>
@@ -492,13 +505,14 @@ function WorkshopDetail() {
                 <CreditCard size={16} aria-hidden="true" /> {t('workshops.pay.reserve', { price: formatPrice(price), defaultValue: 'Reservar plaza · {{price}}' })}
               </button>
               <p className="workshop-booking-note">
-                {bookingCode === 'limit_reached'
+                {bookingCode === 'limit_reached' || (bookingCode === 'subscription_required' && joinOption)
                   ? t('workshops.pay.noteMember', 'Pagas con tarjeta en la página segura de Stripe.')
                   : t('workshops.pay.note', 'Pagas con tarjeta en la página segura de Stripe. Los socios/as de La Rabia reservan sin pagar.')}
               </p>
               <p className="workshop-booking-note">{t('workshops.pay.refundRule', 'Si no puedes venir, lo que pagas no se devuelve; si La Rabia cancela el taller o cambia su fecha, sí.')}</p>
               <LegalConsent i18nKey="workshops.pay.consent" defaultValue="Al pagar aceptas las {{talleres}}." docs={{ talleres: 'talleres' }} className="legal-consent workshop-booking-note" />
               {bookingCode === 'limit_reached' && upgradeButton}
+              {bookingCode === 'subscription_required' && joinOption}
             </>
           ) : bookingCode === 'limit_reached' ? (
             // Past their workshops of that month and this one can't be paid
@@ -513,11 +527,14 @@ function WorkshopDetail() {
                 {t('workshops.reserve')}
               </button>
               {bookingCode ? (
-                <p className="workshop-booking-note">
-                  {bookingCode === 'login_required'
-                    ? t('workshops.bookingNote.login', 'Para reservar plaza, inicia sesión con tu cuenta de socio/a.')
-                    : t('workshops.bookingNote.subscribe', 'Las reservas son exclusivas para socios/as de La Rabia.')}
-                </p>
+                <>
+                  <p className="workshop-booking-note">
+                    {bookingCode === 'login_required'
+                      ? t('workshops.bookingNote.login', 'Para reservar plaza, inicia sesión con tu cuenta de socio/a.')
+                      : t('workshops.bookingNote.subscribe', 'Las reservas son exclusivas para socios/as de La Rabia.')}
+                  </p>
+                  {bookingCode === 'subscription_required' && joinOption}
+                </>
               ) : w.allowance && (
                 // A socio/a with a monthly limit: what's left for that month.
                 <p className="workshop-booking-note workshop-allowance-note">
