@@ -1245,3 +1245,33 @@
   background: var(--member-accent, #c2410c);
   color: #ffffff;
 }
+
+/* «Probar el pago» (super admins): a discreet way to pay a place for real,
+   to try the payments — not a reader's button. */
+.workshop-test-pay {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: var(--border-w, 1px) dashed #cfcfcf;
+}
+.workshop-test-pay__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border: var(--border-w, 1px) dashed var(--member-accent, #c2410c);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--member-accent, #c2410c);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.workshop-test-pay__btn:hover:not(:disabled) {
+  background: var(--member-accent-wash, #fff7ed);
+}
+.workshop-test-pay__note {
+  margin: 0.4rem 0 0;
+  color: #777777;
+  font-size: 0.8rem;
+}

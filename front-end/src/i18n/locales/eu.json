@@ -2285,6 +2285,8 @@
   "workshops.allowance.upgrade": "Igo kuota",
   "workshops.pay.note": "Txartelez ordaintzen duzu Striperen orri seguruan. La Rabiako bazkideek ordaindu gabe erreserbatzen dute.",
   "workshops.pay.noteMember": "Txartelarekin ordaintzen duzu Striperen orri seguruan.",
+  "workshops.pay.test": "Probatu ordainketa · {{price}}",
+  "workshops.pay.testNote": "Super adminentzat bakarrik: ordaindu plaza hau benetan zure txartelarekin, ordainketak probatzeko. Tailerra ezabatzen baduzu, itzuli egingo zaizu.",
   "workshops.pay.payOpened": "Ordaindu {{price}} eta erreserbatu",
   "workshops.pay.openedForYou": "Plaza bat ireki da zuretzat. Ordaindu ({{price}}) baieztatzeko: zure izenean gordeta dago.",
   "workshops.pay.paidNote": "{{price}} ordaindu duzu: zure plaza erreserbatuta dago.",

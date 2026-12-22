@@ -19,7 +19,7 @@
 // Until MEMBERSHIP_PUBLIC is 'true', only admins and super admins can pay
 // (Stripe may still be in test mode).
 import sequelize from "../../config/sequelize.js";
-import { getRequestUser } from "../../utils/authHelper.js";
+import { getRequestUser, roleSnapshot } from "../../utils/authHelper.js";
 import { requestLang } from "../../i18n/translateResponses.js";
 import { stripe, frontendUrl, stripeLocale } from "../../utils/stripeClient.js";
 import magazine_workshop_model from "../../models/magazine_workshop_model.js";
@@ -123,7 +123,10 @@ async function createCheckout(req, res) {
         if (!price) return res.status(409).json({ error: 'Este taller no tiene precio para quien no es socio/a', code: 'no_price' });
         // A socio/a with workshops left that month books it without paying;
         // past them (workshop_allowance.js), they can pay like anyone else.
-        if (standingOn(await allowanceOf(user), workshop).free) return res.status(409).json({ error: 'Eres socio/a: reserva tu plaza sin pagar', code: 'member' });
+        // A super admin can pay it anyway, to try the payments for real
+        // («Probar el pago», body { test: true } — 2026-12-22).
+        const testPayment = req.body?.test === true && roleSnapshot(user).isSuperAdmin;
+        if (!testPayment && standingOn(await allowanceOf(user), workshop).free) return res.status(409).json({ error: 'Eres socio/a: reserva tu plaza sin pagar', code: 'member' });
         if (await magazineWorkshopController.isBlocked(id, user.id_user)) return res.status(403).json({ error: 'No puedes reservar plaza en este taller', code: 'blocked' });
         if (await workshop_reservation_model.findOne({ where: { workshop_id: id, user_id: user.id_user } })) {
             return res.status(409).json({ error: 'Ya tienes una reserva en este taller', code: 'reserved' });
@@ -172,10 +175,10 @@ async function createCheckout(req, res) {
                     }
                 }
             }],
-            metadata: { kind: 'workshop', workshop_id: String(id), user_id: String(user.id_user) },
+            metadata: { kind: 'workshop', workshop_id: String(id), user_id: String(user.id_user), ...(testPayment ? { test: 'true' } : {}) },
             payment_intent_data: {
-                description: `Taller ${id}: ${workshop.title_workshop}`.slice(0, 1000),
-                metadata: { kind: 'workshop', workshop_id: String(id), user_id: String(user.id_user) }
+                description: `${testPayment ? 'PRUEBA · ' : ''}Taller ${id}: ${workshop.title_workshop}`.slice(0, 1000),
+                metadata: { kind: 'workshop', workshop_id: String(id), user_id: String(user.id_user), ...(testPayment ? { test: 'true' } : {}) }
             },
             expires_at: expiresAt,
             locale: stripeLocale(req),
@@ -194,7 +197,7 @@ async function createCheckout(req, res) {
             expires_at: new Date(expiresAt * 1000),
             lang_payment: ['es', 'en', 'eu'].includes(lang) ? lang : 'es'
         });
-        console.log(`[workshop-payment] checkout ${session.id} workshop ${id} user ${user.id_user}`);
+        console.log(`[workshop-payment] checkout ${session.id} workshop ${id} user ${user.id_user}${testPayment ? ' (super admin test)' : ''}`);
         res.json({ error: null, data: { url: session.url } });
     } catch (err) {
         console.error('[workshop-payment] checkout error:', err.message);

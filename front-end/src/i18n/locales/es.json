@@ -2285,6 +2285,8 @@
   "workshops.allowance.upgrade": "Subir de cuota",
   "workshops.pay.note": "Pagas con tarjeta en la página segura de Stripe. Los socios/as de La Rabia reservan sin pagar.",
   "workshops.pay.noteMember": "Pagas con tarjeta en la página segura de Stripe.",
+  "workshops.pay.test": "Probar el pago · {{price}}",
+  "workshops.pay.testNote": "Solo super admins: paga esta plaza de verdad con tu tarjeta, para probar los pagos. Se te devuelve si borras el taller.",
   "workshops.pay.payOpened": "Pagar {{price}} y reservar",
   "workshops.pay.openedForYou": "Se ha abierto una plaza para ti. Págala ({{price}}) para confirmarla: está guardada a tu nombre.",
   "workshops.pay.paidNote": "Has pagado {{price}}: tu plaza está reservada.",

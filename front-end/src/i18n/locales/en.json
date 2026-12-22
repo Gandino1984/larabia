@@ -2285,6 +2285,8 @@
   "workshops.allowance.upgrade": "Move up a level",
   "workshops.pay.note": "You pay by card on Stripe's secure page. La Rabia's members book without paying.",
   "workshops.pay.noteMember": "You pay by card on Stripe's secure page.",
+  "workshops.pay.test": "Try the payment · {{price}}",
+  "workshops.pay.testNote": "Super admins only: pay for this place for real with your card, to try the payments. It's refunded if you delete the workshop.",
   "workshops.pay.payOpened": "Pay {{price}} and book",
   "workshops.pay.openedForYou": "A place has been opened for you. Pay for it ({{price}}) to confirm it: it's held in your name.",
   "workshops.pay.paidNote": "You paid {{price}}: your place is booked.",

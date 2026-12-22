@@ -205,6 +205,13 @@ function WorkshopDetail() {
   };
 
   // Not a socio/a: pay the place on Stripe (it's held while they pay).
+  // «Probar el pago»: a super admin pays a place for real (they'd book it
+  // free), to try the payments end to end.
+  const handleTestPay = async () => {
+    setPaying(true);
+    const res = await startWorkshopCheckout(id, { test: true });
+    if (!res.redirecting) setPaying(false);
+  };
   const handlePay = async () => {
     setPaying(true);
     const res = await startWorkshopCheckout(id);
@@ -516,6 +523,16 @@ function WorkshopDetail() {
                 <p className="workshop-booking-note workshop-allowance-note">
                   {t('workshops.allowance.left', { left: w.allowance.left, limit: w.allowance.limit, month: monthName(w.allowance.month), defaultValue: 'Con tu cuota te quedan {{left}} de {{limit}} talleres en {{month}}.' })}
                 </p>
+              )}
+              {/* Super admins book it free; this pays it for real, to try
+                  the payments (refunded by deleting the workshop). */}
+              {isSuperAdmin && price > 0 && subscription?.enabled && (
+                <div className="workshop-test-pay">
+                  <button type="button" className="workshop-test-pay__btn" onClick={handleTestPay} disabled={paying}>
+                    <CreditCard size={15} aria-hidden="true" /> {t('workshops.pay.test', { price: formatPrice(price), defaultValue: 'Probar el pago · {{price}}' })}
+                  </button>
+                  <p className="workshop-test-pay__note">{t('workshops.pay.testNote', 'Solo super admins: paga esta plaza de verdad con tu tarjeta, para probar los pagos. Se te devuelve si borras el taller.')}</p>
+                </div>
               )}
             </>
           )}

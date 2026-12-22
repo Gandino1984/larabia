@@ -265,9 +265,10 @@ export const WorkshopProvider = ({ children }) => {
 
   // Opens Stripe's Checkout page (the place is held while they pay). Returns
   // { code } when they can't (sign in, a socio/a already, full…).
-  const startWorkshopCheckout = useCallback(async (id) => {
+  // test: a super admin paying a place for real, to try the payments.
+  const startWorkshopCheckout = useCallback(async (id, { test = false } = {}) => {
     try {
-      const res = await axiosInstance.post(`/magazine-workshop/checkout/${id}`, {}, authHeader());
+      const res = await axiosInstance.post(`/magazine-workshop/checkout/${id}`, test ? { test: true } : {}, authHeader());
       if (res.data?.data?.url) { window.location.assign(res.data.data.url); return { success: true, redirecting: true }; }
       if (res.data?.data?.status === 'paid') {
         showSuccess(res.data.success || i18n.t('workshops.pay.done', 'Pago recibido: tu plaza está reservada'));
