@@ -2,7 +2,8 @@
 //
 // Sets up the Stripe account the server's STRIPE_SECRET_KEY belongs to (live
 // or test) for «Hazte socia/o», and can be run again safely:
-//   - the product «Cuota de socia/o» and its monthly price (3 € by default;
+//   - the product «Cuota de socia/o» and its monthly price (5 € by default —
+//     the association's fee since going live, 2026-12-22;
 //     another amount makes a new price and moves the lookup key to it);
 //   - the webhook endpoint <API>/subscription/webhook with the four events
 //     the server handles;
@@ -10,7 +11,7 @@
 //     the period paid; with links to the conditions and the privacy policy.
 //
 // Run it where the API runs, so the keys never leave the server:
-//   docker exec larabia_back-end node back-end/scripts/stripe-setup.js [--amount 300] [--api https://api.larabiamag.com] [--site https://larabiamag.com] [--new-webhook-secret]
+//   docker exec larabia_back-end node back-end/scripts/stripe-setup.js [--amount 500] [--api https://api.larabiamag.com] [--site https://larabiamag.com] [--new-webhook-secret]
 //
 // stdout: only the lines for .env (STRIPE_PRICE_MONTHLY, STRIPE_PORTAL_CONFIGURATION
 // and, when the webhook endpoint is created, STRIPE_WEBHOOK_SECRET — Stripe
@@ -32,9 +33,9 @@ if (!/^(sk|rk)_(live|test)_/.test(key)) {
     process.exit(1);
 }
 const mode = key.includes('_live_') ? 'LIVE' : 'TEST';
-const amount = Number(arg('amount', '300'));
+const amount = Number(arg('amount', '500'));
 if (!Number.isInteger(amount) || amount < 50) {
-    say('--amount is in cents (300 = 3 €), at least 50.');
+    say('--amount is in cents (500 = 5 €), at least 50.');
     process.exit(1);
 }
 const site = String(arg('site', (process.env.FRONTEND_URL || 'https://larabiamag.com').split(',')[0])).trim().replace(/\/$/, '');

@@ -100,7 +100,7 @@ Ver [Idiomas (i18n)](#idiomas-i18n).
 - apariencia (temas, colores, animaciones);
 - el **constructor del menú** de la barra superior (etiquetas en ES / EN / EU, quién ve cada botón, qué abre y, si se quiere, un segundo texto con el que el botón se alterna cada 3 s).
 
-**Hazte socio/a:** La Rabia es una asociación cultural (*Asociación Cultural La Rabia*); las lectoras y lectores se hacen socias/os de pago con **Stripe**, con una cuota mensual (3 €; un precio anual es opcional). La interfaz dice «socio/a» («Hazte socio/a», la insignia «Socio/a»); el código y las tablas lo siguen llamando *subscription*.
+**Hazte socio/a:** La Rabia es una asociación cultural (*Asociación Cultural La Rabia*); las lectoras y lectores se hacen socias/os de pago con **Stripe**, con una cuota mensual (5 €, cobrada de verdad desde el 2026-12-22 — Stripe en modo real, con una clave restringida; un precio anual es opcional). La interfaz dice «socio/a» («Hazte socio/a», la insignia «Socio/a»); el código y las tablas lo siguen llamando *subscription*.
 
 - Las socias/os reciben una insignia, reservan plaza en los talleres para socios/as y pueden pedir charlar con autoras/es y artistas. La página de Stripe se abre en el idioma de cada persona (euskera → castellano) y dice qué se paga; «Gestionar mi cuota» abre el portal de Stripe (tarjeta, recibos, baja al terminar el mes pagado).
 - **Configurar Stripe** (real o de prueba), sin que las claves salgan del servidor:

@@ -100,7 +100,7 @@ See [Languages (i18n)](#languages-i18n).
 - appearance (theme presets, colours, animations);
 - the top-bar **menu builder** (labels in ES / EN / EU, who sees each button, what it opens, and an optional second text a button alternates with every 3 s).
 
-**Membership** (*hacerse socio/a*): La Rabia is a cultural association (*Asociación Cultural La Rabia*); readers become paying members — *socias/os* — through **Stripe**, with a monthly fee (3 €; a yearly price is optional). The interface says «socio/a» («Hazte socio/a», the «Socio/a» badge); the code and the tables still call it *subscription*.
+**Membership** (*hacerse socio/a*): La Rabia is a cultural association (*Asociación Cultural La Rabia*); readers become paying members — *socias/os* — through **Stripe**, with a monthly fee (5 €, charged for real since 2026-12-22 — Stripe live mode, a restricted key; a yearly price is optional). The interface says «socio/a» («Hazte socio/a», the «Socio/a» badge); the code and the tables still call it *subscription*.
 
 - Members get a badge, book the workshops for socios/as and can ask authors and artists to chat. Stripe's page opens in the reader's language (Basque → Spanish) and says what is being paid for; «Gestionar mi cuota» opens Stripe's customer portal (card, receipts, cancel at the end of the month paid).
 - **Setting up Stripe** (live or test), so the keys never leave the server:

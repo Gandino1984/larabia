@@ -25,7 +25,7 @@ export const LEGAL_ENTITY = {
   registry: '',
   site: 'larabiamag.com',
   // The monthly membership fee as written in the conditions.
-  fee: { es: '3 €', en: '€3', eu: '3 €' },
+  fee: { es: '5 €', en: '€5', eu: '5 €' },
   // Where the server runs (privacy policy).
   hosting: 'OVHcloud',
   // Last change to the legal texts (shown on the pages).
