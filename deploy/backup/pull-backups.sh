@@ -25,6 +25,14 @@ SSH="ssh -o BatchMode=yes -o ConnectTimeout=20"
 
 mkdir -p "$DEST/db" "$DEST/files" "$DEST/files-changed"
 
+# A laptop that just woke up may not be online yet: wait for the VPS (up to
+# 5 minutes) before giving up (2026-12-21 a run failed «Network is unreachable»).
+for attempt in $(seq 1 10); do
+    $SSH "$HOST" true 2>/dev/null && break
+    [ "$attempt" -eq 10 ] && { echo "$(date -Is) the VPS can't be reached: no backup this time" >&2; exit 1; }
+    sleep 30
+done
+
 # 1. Database dumps (never deleted here when the VPS rotates them).
 rsync -a --timeout=300 -e "$SSH" "$HOST:larabia-backups/daily/" "$DEST/db/"
 
