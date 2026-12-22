@@ -10,7 +10,6 @@ import { usePreloader } from './hooks/usePreloader';
 import axiosInstance from './utils/axiosConfig';
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
-import FloatingLanguage from './components/layout/FloatingLanguage';
 import SubscribeButton from './components/layout/SubscribeButton';
 import AnimatedView from './components/layout/AnimatedView';
 import HomePage from './components/magazine/HomePage';
@@ -332,11 +331,8 @@ function App() {
 
       <div className={appClassName}>
         {!isPreview && !showEditor && !showAuthorEditor && !showWorkshopEditor && !isFullscreen && <Header ready={appReady} />}
-        {/* The language picker, outside the bar at the top left (computers and
-            tablets) — also on an article, where the bar hides. */}
-        {!isPreview && !showEditor && !showAuthorEditor && !showWorkshopEditor && !isFullscreen && (
-          <FloatingLanguage ready={appReady} cornered={showArticleDetail} />
-        )}
+        {/* The language and «Reportar un error» are in the bar's «Más» (and the
+            phone menu) since 2026-12-22, not pills outside it. */}
         {!isPreview && <SubscribeButton ready={appReady} />}
         {!isPreview && <CardDisplay />}
         <main className="main-content">

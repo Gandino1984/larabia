@@ -124,3 +124,45 @@
     font-size: 13px;
   }
 }
+
+/* The language at the end of «Más» (Header, desktop): ES · EN · EU. It was a
+   pill outside the bar until 2026-12-22. */
+.more-dropdown-lang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 12px;
+  margin-top: 4px;
+  border-top: var(--border-w, 1px) solid rgba(255, 255, 255, 0.15);
+}
+.more-dropdown-lang__label {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+}
+.more-dropdown-lang__options {
+  display: flex;
+  gap: 4px;
+}
+.more-dropdown-lang__option {
+  min-width: 40px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: var(--border-w, 1px) solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: transparent;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.more-dropdown-lang__option:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.more-dropdown-lang__option.is-active {
+  background: white;
+  border-color: white;
+  color: #1a1a1a;
+}

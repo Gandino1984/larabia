@@ -17,6 +17,12 @@ import { navLabel, navCycleLabel, canSeeNavItem } from '../../app_context/navCon
 import { User, LogOut, Menu, X, Trash2, Plus, FolderPlus, Search, ChevronDown, Globe, Shield, Bell, ArrowLeft, Edit } from 'lucide-react';
 import UserInfoCard from '../user/UserInfoCard';
 import NavGroupDropdown from './NavGroupDropdown';
+
+const LANGUAGES = [
+  { code: 'es', label: 'Español' },
+  { code: 'en', label: 'English' },
+  { code: 'eu', label: 'Euskara' }
+];
 import SpringDropdown from './SpringDropdown';
 import RollText, { CycleText } from '../common/RollText';
 import AnimatedLogo from './AnimatedLogo';
@@ -230,6 +236,13 @@ function Header({ ready = true }) {
     navigateToAdmin();
     setIsMobileMenuOpen(false);
   };
+
+  // On computers the language is chosen at the end of «Más» (the group with
+  // id 'more', else the last group); on phones, at the end of the menu.
+  // (Until 2026-12-22 it was a pill outside the bar, with «Reportar un
+  // error» — which is in «Más» too — under it.)
+  const languageGroupId = (visibleNavItems.find((i) => i.kind === 'group' && i.id === 'more')
+    || [...visibleNavItems].reverse().find((i) => i.kind === 'group'))?.id;
 
   const handleLanguageChange = (langCode) => {
     changeLanguage(langCode);
@@ -700,6 +713,25 @@ function Header({ ready = true }) {
                   lang={currentLanguage}
                   roles={roleFlags}
                   onSelect={handleNavItemSelect}
+                  footer={item.id === languageGroupId ? (close) => (
+                    <div className="more-dropdown-lang" role="group" aria-label={t('header.language', 'Idioma')}>
+                      <span className="more-dropdown-lang__label">{t('header.language', 'Idioma')}</span>
+                      <div className="more-dropdown-lang__options">
+                        {LANGUAGES.map((l) => (
+                          <button
+                            key={l.code}
+                            type="button"
+                            className={`more-dropdown-lang__option ${currentLanguage === l.code ? 'is-active' : ''}`}
+                            aria-pressed={currentLanguage === l.code}
+                            title={l.label}
+                            onClick={() => { handleLanguageChange(l.code); close(); }}
+                          >
+                            {l.code.toUpperCase()}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 />
               );
             }
@@ -970,11 +1002,7 @@ function Header({ ready = true }) {
 
             {/* Language: single 3-option toggle on one line — at the very bottom */}
             <div className="mobile-lang-toggle" role="group" aria-label={t('header.language', 'Idioma')}>
-              {[
-                { code: 'es', label: 'Español' },
-                { code: 'en', label: 'English' },
-                { code: 'eu', label: 'Euskara' }
-              ].map(lang => (
+              {LANGUAGES.map(lang => (
                 <button
                   key={lang.code}
                   className={`mobile-lang-option ${currentLanguage === lang.code ? 'active' : ''}`}

@@ -10,7 +10,9 @@ import SpringDropdown from './SpringDropdown';
 import RollText from '../common/RollText';
 import './MoreDropdown.css';
 
-function NavGroupDropdown({ item, lang, roles, onSelect }) {
+// footer(close): something after the group's items — the language row of
+// «Más» (Header) — given a way to close the menu.
+function NavGroupDropdown({ item, lang, roles, onSelect, footer = null }) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -60,6 +62,7 @@ function NavGroupDropdown({ item, lang, roles, onSelect }) {
             </button>
           )
         )}
+        {footer && footer(() => setIsOpen(false))}
       </SpringDropdown>
     </div>
   );

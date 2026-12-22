@@ -1,3 +1,13 @@
+/* «Hazte socio/a» and its payment window: orange, not red — red read as an
+   error (user, 2026-12-22). #C2410C keeps white text legible (5.2:1). */
+:root {
+  --member-accent: #c2410c;
+  --member-accent-strong: #9a3412;
+  --member-accent-glow: rgba(194, 65, 12, 0.55);
+  --member-accent-soft: #ffedd5;
+  --member-accent-wash: #fff7ed;
+}
+
 /* "Suscríbete" — red button flanking the header bar on the LEFT, right under
    the small language picker (FloatingLanguage.css — --floating-lang-space,
    only from 768px): below the bar (left edges flush) up to 1409px, beside it from
@@ -17,7 +27,7 @@
   padding: 0 16px;
   border: none;
   border-radius: 999px;
-  background: #dc2626;
+  background: var(--member-accent);
   color: #ffffff;
   font-family: 'Source Code Pro', monospace;
   font-weight: 700;
@@ -33,7 +43,7 @@
 }
 .subscribe-btn:hover,
 .subscribe-btn:focus-visible {
-  background: #b91c1c;
+  background: var(--member-accent-strong);
 }
 .subscribe-btn:focus-visible {
   outline: 3px solid #ffffff;
@@ -54,7 +64,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
+  box-shadow: 0 0 0 0 var(--member-accent-glow);
   animation: subscribe-pulse 3.2s ease-out infinite;
   animation-delay: 2s;
   pointer-events: none;
@@ -63,9 +73,9 @@
   animation: none;
 }
 @keyframes subscribe-pulse {
-  0%   { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
-  45%  { box-shadow: 0 0 0 16px rgba(220, 38, 38, 0); }
-  100% { box-shadow: 0 0 0 16px rgba(220, 38, 38, 0); }
+  0%   { box-shadow: 0 0 0 0 var(--member-accent-glow); }
+  45%  { box-shadow: 0 0 0 16px rgba(194, 65, 12, 0); }
+  100% { box-shadow: 0 0 0 16px rgba(194, 65, 12, 0); }
 }
 
 .subscribe-btn svg {
@@ -168,8 +178,8 @@
   height: 56px;
   margin-bottom: 1rem;
   border-radius: 50%;
-  background: #fde8e8;
-  color: #dc2626;
+  background: var(--member-accent-soft);
+  color: var(--member-accent);
 }
 .subscribe-modal h2 {
   margin: 0 0 0.75rem;
@@ -224,8 +234,8 @@
   border-color: #1a1a1a;
 }
 .subscribe-plan.is-selected {
-  border-color: #dc2626;
-  background: #fff5f5;
+  border-color: var(--member-accent);
+  background: var(--member-accent-wash);
 }
 .subscribe-plan__check {
   position: absolute;
@@ -242,8 +252,8 @@
   color: #ffffff;
 }
 .subscribe-plan.is-selected .subscribe-plan__check {
-  border-color: #dc2626;
-  background: #dc2626;
+  border-color: var(--member-accent);
+  background: var(--member-accent);
 }
 .subscribe-plan__title {
   font-family: 'Source Code Pro', monospace;
@@ -266,7 +276,7 @@
 .subscribe-plan__saving {
   padding: 0.15rem 0.5rem;
   border-radius: 4px;
-  background: #dc2626;
+  background: var(--member-accent);
   color: #ffffff;
   font-family: 'Source Code Pro', monospace;
   font-size: 0.72rem;
@@ -278,7 +288,7 @@
   padding: 0.95rem 1.25rem;
   border: none;
   border-radius: 6px;
-  background: #dc2626;
+  background: var(--member-accent);
   color: #ffffff;
   font-family: 'Source Code Pro', monospace;
   font-size: 1rem;
@@ -287,7 +297,7 @@
   transition: background 0.2s ease;
 }
 .subscribe-modal__cta:hover:not(:disabled) {
-  background: #b91c1c;
+  background: var(--member-accent-strong);
 }
 .subscribe-modal__cta:disabled {
   opacity: 0.6;
