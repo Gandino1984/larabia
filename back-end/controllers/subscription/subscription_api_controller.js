@@ -421,7 +421,9 @@ async function handleWebhook(req, res) {
                     );
                 } else if (session.mode === 'payment' && session.metadata?.kind === 'workshop') {
                     // A place in a workshop for socios/as, paid by someone who isn't one.
-                    await finalizeWorkshopPayment(session);
+                    // Read back from Stripe, not taken from the event: only what
+                    // Stripe itself says is paid books a place (2026-12-22).
+                    await finalizeWorkshopPayment(await stripe.checkout.sessions.retrieve(session.id));
                 }
                 break;
             }

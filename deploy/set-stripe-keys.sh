@@ -9,7 +9,9 @@
 # rk_…) and the webhook signing secret (whsec_…); Enter keeps the one there
 # is. Backs up .env (.env.bak-before-stripe-keys-<date>), keeps its
 # permissions, restarts the back-end and checks that Stripe accepts the key
-# (reads the membership price; nothing is created or charged).
+# (reads the account), then whether the membership price is there in that
+# mode — when going live it isn't yet: back-end/scripts/stripe-setup.js
+# makes it. Nothing is created or charged.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,13 +45,21 @@ docker compose up -d back-end >/dev/null 2>&1
 sleep 5
 docker exec larabia_back-end node -e '
 import("stripe").then(async ({ default: Stripe }) => {
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  const key = process.env.STRIPE_SECRET_KEY || "";
+  const stripe = new Stripe(key);
+  const mode = key.includes("_live_") ? "modo REAL" : "modo de prueba";
   try {
-    const price = await stripe.prices.retrieve(process.env.STRIPE_PRICE_MONTHLY);
-    console.log(`Stripe acepta la clave — ${price.livemode ? "modo REAL" : "modo de prueba"} — cuota ${price.unit_amount / 100} ${price.currency.toUpperCase()}`);
+    await stripe.accounts.retrieve();
   } catch (err) {
     console.log("Stripe NO acepta la clave:", err.message);
     console.log("Para volver a la anterior: cp -p ~/larabia/BACKUP ~/larabia/.env && cd ~/larabia && docker compose up -d back-end".replace("BACKUP", process.argv[1]));
     process.exit(1);
+  }
+  console.log(`Stripe acepta la clave — ${mode}.`);
+  try {
+    const price = await stripe.prices.retrieve(process.env.STRIPE_PRICE_MONTHLY);
+    console.log(`Cuota: ${price.unit_amount / 100} ${price.currency.toUpperCase()} al mes.`);
+  } catch {
+    console.log("La cuota de socia/o todavía no existe en este modo (normal al pasar a modo real): se crea con back-end/scripts/stripe-setup.js.");
   }
 });' "$BACKUP"
