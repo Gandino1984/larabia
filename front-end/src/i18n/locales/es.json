@@ -568,7 +568,7 @@
   "filters.noResults": "Ninguna publicación coincide con los filtros.",
   "subscription.button": "Hazte socio/a",
   "subscription.loginFirst": "Inicia sesión para hacerte socio/a de la revista",
-  "subscription.title": "Hazte socio/a de La Rabia",
+  "subscription.titleWithLogo": "Hazte socio/a de {{logo}}",
   "subscription.lead": "La Rabia se sostiene gracias a sus lectoras y lectores. Haciéndote socio/a apoyas el periodismo independiente y la creación de la revista, y luces la insignia de socio/a en tu perfil.",
   "subscription.choosePlan": "Elige tu plan",
   "subscription.monthly": "Mensual",

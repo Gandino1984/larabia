@@ -568,7 +568,7 @@
   "filters.noResults": "Ez dago iragazkiekin bat datorren argitalpenik.",
   "subscription.button": "Egin zaitez bazkide",
   "subscription.loginFirst": "Hasi saioa aldizkariko bazkide egiteko",
-  "subscription.title": "Egin zaitez La Rabiako bazkide",
+  "subscription.titleWithLogo": "Egin zaitez {{logo}} elkarteko bazkide",
   "subscription.lead": "La Rabia bere irakurleei esker eusten da. Bazkide eginda kazetaritza independentea eta aldizkariaren sorkuntza babesten dituzu, eta bazkidearen ikurra erakutsiko duzu zure profilean.",
   "subscription.choosePlan": "Aukeratu zure plana",
   "subscription.monthly": "Hilerokoa",

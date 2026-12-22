@@ -177,6 +177,19 @@
   font-size: 1.7rem;
   line-height: 1.2;
 }
+/* «Hazte socio/a de [logo]»: the words and the logo on one line when they
+   fit, centred; the logo goes to the next line when they don't. */
+.subscribe-modal__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.35em;
+  row-gap: 0.1em;
+}
+.subscribe-modal__logo {
+  height: 2.2em;
+}
 .subscribe-modal__lead {
   margin: 0 0 1.75rem;
   color: #555555;

@@ -1,0 +1,20 @@
+/* front-end/src/components/common/BrandLogo.css — sizes come from where it's
+   used (a height); the width follows the shape. */
+.brand-logo {
+  display: block;
+  flex: none;
+  width: auto;
+  user-select: none;
+}
+
+/* A square logo with its lettering across the middle: only that band. */
+.brand-logo--square {
+  aspect-ratio: 1.75 / 1;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* A wide logo: whole. */
+.brand-logo--wide {
+  object-fit: contain;
+}

@@ -568,7 +568,7 @@
   "filters.noResults": "No publication matches the filters.",
   "subscription.button": "Become a member",
   "subscription.loginFirst": "Sign in to become a member of the magazine",
-  "subscription.title": "Become a member of La Rabia",
+  "subscription.titleWithLogo": "Become a member of {{logo}}",
   "subscription.lead": "La Rabia is sustained by its readers. Becoming a member supports independent journalism and the making of the magazine, and you get the member badge on your profile.",
   "subscription.choosePlan": "Choose your plan",
   "subscription.monthly": "Monthly",

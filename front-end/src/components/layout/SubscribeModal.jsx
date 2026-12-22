@@ -7,9 +7,13 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, Lock, Check, Flame } from 'lucide-react';
 import StripeLogo from '../common/StripeLogo';
+import BrandLogo from '../common/BrandLogo';
 import { useSubscription } from '../../app_context/SubscriptionContext';
 import LegalConsent from '../legal/LegalConsent';
 import './SubscribeButton.css';
+
+// Where the logo goes in the translated title.
+const LOGO_MARK = '\u0000';
 
 function SubscribeModal({ onClose }) {
   const { t, i18n } = useTranslation();
@@ -65,7 +69,14 @@ function SubscribeModal({ onClose }) {
         </button>
 
         <span className="subscribe-modal__icon" aria-hidden="true"><Flame size={28} /></span>
-        <h2 id="subscribe-modal-title">{t('subscription.title', 'Hazte socio/a de La Rabia')}</h2>
+        {/* «Hazte socio/a de [logo]»: the magazine's logo in place of its
+            name ({{logo}} — in Basque it sits mid-sentence). */}
+        <h2 id="subscribe-modal-title" className="subscribe-modal__title">
+          {String(t('subscription.titleWithLogo', { logo: LOGO_MARK, defaultValue: 'Hazte socio/a de {{logo}}' }))
+            .split(LOGO_MARK)
+            .flatMap((part, i) => (i === 0 ? [part] : [<BrandLogo key="logo" variant="dark" className="subscribe-modal__logo" />, part]))
+            .map((part, i) => (typeof part === 'string' ? (part.trim() ? <span key={i}>{part.trim()}</span> : null) : part))}
+        </h2>
         {modalReason === 'chat' && (
           <p className="subscribe-modal__reason">
             {t('subscription.reasonChat', 'Charlar con las autoras/es y artistas de la revista es exclusivo para socios/as. Hazte socio/a para pedirles una charla.')}
