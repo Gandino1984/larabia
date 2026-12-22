@@ -13,8 +13,9 @@ export const LEGAL_ENTITY = {
   name: 'Asociación Cultural La Rabia',
   nif: 'G32541559',
   nifProvisional: true,
-  // Domicilio social (street, number, postcode, town).
-  address: '',
+  // Domicilio social (street, number, postcode, town): written the same way in
+  // the three languages (user, 2026-12-22).
+  address: 'Matiko 17, 48007 Bilbao (Bizkaia)',
   // An e-mail address of the association that someone reads: the legal pages
   // give it for questions, data-protection requests and refunds. For now the
   // personal one of a person in charge (user, 2026-12-20): change it when
@@ -28,7 +29,7 @@ export const LEGAL_ENTITY = {
   // Where the server runs (privacy policy).
   hosting: 'OVHcloud',
   // Last change to the legal texts (shown on the pages).
-  updated: '2026-12-20'
+  updated: '2026-12-22'
 };
 
 export const LEGAL_DOCS = ['aviso', 'privacidad', 'cuota', 'talleres'];
