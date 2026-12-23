@@ -26,7 +26,7 @@ import { workshopDay, dayKey } from '../../utils/workshopCalendar';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sectionLabel } from '../../utils/sections';
 import RollText from '../common/RollText';
-import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
+import WorkshopAccessTag from './WorkshopAccessTag';
 import { workshopPrice, formatPrice } from '../../utils/price';
 import { ContestDates } from './ContestInfo';
 import WorkshopShareButton from './WorkshopShareButton';
@@ -140,11 +140,9 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
         {date && <li><Calendar size={16} aria-hidden="true" /><span>{date}</span></li>}
         <li><MapPin size={16} aria-hidden="true" /><span>{w.location_workshop || t('workshops.map.defaultPlace', 'Matiko, Uribarri')}</span></li>
       </ul>
-      {/* Its price for non-members (when they can pay it). Who teaches it is
+      {/* No price here (the association's decision, 2026-12-23): it's on the
+          workshop's page, and on Stripe's before paying. Who teaches it is
           on the workshop's own card. */}
-      <div className="ws-spot__tags">
-        <WorkshopPriceTag workshop={w} />
-      </div>
       <Spots workshop={w} />
       <div className="ws-spot__actions">
         {w.reserved_by_me ? (
@@ -163,9 +161,9 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
           ) : null
         ) : (
           <button type="button" className="ws-spot__cta" onClick={() => onBook(w)} disabled={busy}>
-            {pays
-              ? <><CreditCard size={17} aria-hidden="true" /> {t('workshops.pay.reserve', { price: formatPrice(price), defaultValue: 'Reservar plaza · {{price}}' })}</>
-              : <><Ticket size={17} aria-hidden="true" /> {t('workshops.reserve', 'Reservar plaza')}</>}
+            {/* Paid (not a socio/a): the card icon says so; the amount is
+                on Stripe's page before paying. */}
+            {pays ? <CreditCard size={17} aria-hidden="true" /> : <Ticket size={17} aria-hidden="true" />} {t('workshops.reserve', 'Reservar plaza')}
           </button>
         )}
         <span className="ws-spot__more">
