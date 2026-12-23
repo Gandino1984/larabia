@@ -17,7 +17,7 @@ import { useWorkshop } from '../../app_context/WorkshopContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useWorkshopAccess, canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import WorkshopOptions from './WorkshopOptions';
-import WorkshopAccessTag, { WorkshopPriceTag } from './WorkshopAccessTag';
+import WorkshopAccessTag from './WorkshopAccessTag';
 import { workshopPrice, formatPrice } from '../../utils/price';
 import WorkshopKindTag, { WorkshopReviewTag } from './WorkshopKindTag';
 import { ContestDates, ContestAwards } from './ContestInfo';
@@ -272,11 +272,12 @@ function WorkshopsList() {
         </div>
         <div className="workshop-card-body">
           {/* Workshop or contest; who books a workshop; a contest's review
-              (only its managers see it before it's published). */}
+              (only its managers see it before it's published). No price on
+              the cards (the association's decision, 2026-12-23): it's on the
+              workshop's page and in the spotlight. */}
           <div className="workshop-card-tags">
             <WorkshopKindTag workshop={w} />
             {!contest && <WorkshopAccessTag workshop={w} />}
-            {!contest && <WorkshopPriceTag workshop={w} />}
             <WorkshopReviewTag workshop={w} />
           </div>
           <h3 className="workshop-card-title">{w.title_workshop}</h3>

@@ -446,8 +446,8 @@ function WorkshopEditor() {
         <legend>{t('workshops.editor.access', 'Quién puede reservar plaza')}</legend>
         <div className="pub-choice-grid">
           {[
-            { free: false, Icon: Lock, title: t('workshops.access.members', 'Para socios/as'), desc: t('workshops.editor.membersDesc', 'Solo reservan plaza los socios/as de la revista (y el equipo).') },
-            { free: true, Icon: Gift, title: t('workshops.access.free', 'Gratuito'), desc: t('workshops.editor.freeDesc', 'Cualquier persona con cuenta en la revista puede reservar plaza, sin ser socio/a.') }
+            { free: false, Icon: Lock, title: t('workshops.access.members', 'Gratis para socios/as'), desc: t('workshops.editor.membersDesc', 'Solo reservan plaza los socios/as de la revista (y el equipo).') },
+            { free: true, Icon: Gift, title: t('workshops.access.free', 'Gratis'), desc: t('workshops.editor.freeDesc', 'Cualquier persona con cuenta en la revista puede reservar plaza, sin ser socio/a.') }
           ].map(({ free, Icon, title, desc }) => (
             <button
               key={String(free)}
@@ -746,7 +746,7 @@ function WorkshopEditor() {
         <dt>{t('workshops.form.audience', 'Tipo de taller')}</dt>
         <dd>{audienceLabel(form.audience_workshop)} {change(1)}</dd>
         <dt>{t('workshops.editor.access', 'Quién puede reservar plaza')}</dt>
-        <dd>{form.free_workshop ? t('workshops.access.free', 'Gratuito') : t('workshops.access.members', 'Para socios/as')} {change(1)}</dd>
+        <dd>{form.free_workshop ? t('workshops.access.free', 'Gratis') : t('workshops.access.members', 'Gratis para socios/as')} {change(1)}</dd>
         {!form.free_workshop && (<>
           <dt>{t('workshops.editor.priceShort', 'Precio sin ser socio/a')}</dt>
           <dd>{form.price_workshop ? formatPrice(form.price_workshop) : '—'} {change(1)}</dd>

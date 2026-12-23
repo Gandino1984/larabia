@@ -31,10 +31,10 @@ function WorkshopsIntro({ open = false }) {
         <h2 className="ws-intro__title"><Users size={18} aria-hidden="true" /> {t('workshops.tabGeneral', 'Talleres')}</h2>
         <ul className="ws-intro__list">
           <li>{t('workshops.intro.book', 'Las plazas son limitadas: para ir, reserva la tuya entrando con tu cuenta de Google.')}</li>
-          <li><strong>{t('workshops.access.free', 'Gratuito')}:</strong> {t('workshops.intro.free', 'puede reservar cualquier persona con cuenta en la revista.')}</li>
+          <li><strong>{t('workshops.access.free', 'Gratis')}:</strong> {t('workshops.intro.free', 'puede reservar cualquier persona con cuenta en la revista.')}</li>
           <li>
-            <strong>{t('workshops.access.members', 'Para socios/as')}:</strong> {t('workshops.intro.members', 'los socios/as de La Rabia reservan sin pagar, según su cuota: 2 talleres al mes con la de 3 €, 5 con la de 5 € y todos con la de 10 €.')}
-            {paymentsOpen && <> {t('workshops.intro.membersPay', 'Si no lo eres, puedes pagar tu plaza online (el precio está en la tarjeta) o hacerte socio/a.')}</>}
+            <strong>{t('workshops.access.members', 'Gratis para socios/as')}:</strong> {t('workshops.intro.members', 'los socios/as de La Rabia reservan sin pagar, según su cuota: 2 talleres al mes con la de 3 €, 5 con la de 5 € y todos con la de 10 €.')}
+            {paymentsOpen && <> {t('workshops.intro.membersPay', 'Si no lo eres, puedes pagar tu plaza online (el precio está en la página del taller) o hacerte socio/a.')}</>}
           </li>
           <li>{t('workshops.intro.full', '¿Está completo? Pide una plaza extra (una sola vez por taller) y el equipo decidirá si abre más plazas.')}</li>
         </ul>

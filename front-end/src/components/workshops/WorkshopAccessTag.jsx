@@ -1,7 +1,8 @@
 // magazine-front/src/components/workshops/WorkshopAccessTag.jsx
 //
-// Who can book a workshop: «Gratuito» (anyone signed in) or «Para socios/as»
-// (`free_workshop`, set in the workshop editor). On the cards, the workshop
+// Who can book a workshop: «Gratis» (anyone signed in) or «Gratis para
+// socios/as» (`free_workshop`, set in the workshop editor; the words are the
+// association's, 2026-12-23). On the cards, the workshop
 // page, «Mis talleres» and Admin › Talleres.
 import { useTranslation } from 'react-i18next';
 import { Gift, Lock, Ticket } from 'lucide-react';
@@ -17,7 +18,7 @@ function WorkshopAccessTag({ workshop }) {
   return (
     <span className={`workshop-access workshop-access--${free ? 'free' : 'members'}`}>
       {free ? <Gift size={13} aria-hidden="true" /> : <Lock size={13} aria-hidden="true" />}
-      {free ? t('workshops.access.free', 'Gratuito') : t('workshops.access.members', 'Para socios/as')}
+      {free ? t('workshops.access.free', 'Gratis') : t('workshops.access.members', 'Gratis para socios/as')}
     </span>
   );
 }

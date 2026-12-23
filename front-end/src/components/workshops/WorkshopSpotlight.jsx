@@ -4,8 +4,8 @@
 // next convocatoria (utils/workshopSpotlight.js), each on its own card, taking
 // turns every 13 seconds with a cross-fade. What each card is («Próximo
 // taller», «Convocatoria abierta») is written upwards on its left, fading in
-// half a second after the card. The workshop card shows «Gratuito» / «Para
-// socios/as» on its image, says whether places are left and books one
+// half a second after the card. The workshop card shows «Gratis» / «Gratis
+// para socios/as» on its image, says whether places are left and books one
 // («Reservar plaza»; full: «Solicitar plaza» when the reader may ask for an
 // extra one). The convocatoria card gives its days and takes the reader to
 // where the works are sent — its page, at «Participar». Both have
@@ -55,7 +55,7 @@ const slideLabel = (item, t) => {
 
 /** The cover: the poster whole, over a blurred copy filling the frame (the
  *  slide's --cover, which also tints the whole card); on wide cards, a
- *  workshop's «Gratuito» / «Para socios/as» on its top left. */
+ *  workshop's «Gratis» / «Gratis para socios/as» on its top left. */
 function SlideMedia({ item, cover }) {
   const [broken, setBroken] = useState(false);
   const Icon = isContest(item) ? Megaphone : Users;
