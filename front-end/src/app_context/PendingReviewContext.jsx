@@ -15,8 +15,8 @@ const PendingReviewContext = createContext(null);
 export const PendingReviewProvider = ({ children }) => {
   const { currentUser, isSuperAdmin, isAdmin } = useAuth();
   const [pendingArticles, setPendingArticles] = useState([]);
-  // Editorials waiting for review: EVERY super admin approves them (each one
-  // says who has — editorial_review; back-end utils/editorialReview.js).
+  // Editorials waiting for review (each item says which super admins have
+  // approved it — review_state; back-end utils/review.js).
   const [pendingEditorials, setPendingEditorials] = useState([]);
   const [pendingProjects, setPendingProjects] = useState([]);
   // Contests (Talleres) by admins, waiting for a super admin.
@@ -134,9 +134,11 @@ export const PendingReviewProvider = ({ children }) => {
     return () => { clearInterval(timer); window.removeEventListener('focus', refreshActivityProposals); };
   }, [reviewsActivities, refreshActivityProposals]);
 
-  // An editorial counts for the super admins who haven't approved it yet.
-  const editorialsForMe = pendingEditorials.filter((e) => !e.editorial_review?.approved_by_me).length;
-  const totalPending = pendingArticles.length + pendingProjects.length + pendingContests.length
+  // Everything waiting for review needs EVERY super admin: an item counts for
+  // those who haven't approved it yet.
+  const forMe = (list) => list.filter((x) => !x.review_state?.approved_by_me).length;
+  const editorialsForMe = forMe(pendingEditorials);
+  const totalPending = forMe(pendingArticles) + forMe(pendingProjects) + forMe(pendingContests)
     + sectionRequestArticles.length + sectionRequestProjects.length + editorialsForMe;
   // Everything waiting for the super admin (the Admin badge in the header).
   const totalAttention = totalPending + newProposals + galleryPending + newReports + (isSuperAdmin ? newActivityProposals : 0);

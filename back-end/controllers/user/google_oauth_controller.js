@@ -49,6 +49,7 @@ function sanitizeUserData(user) {
         is_editor: user.is_editor,
         is_admin: user.is_admin,
         is_super_admin: user.is_super_admin,
+        is_president: user.is_president,
         is_premium_reader: user.is_premium_reader,
         is_artist: user.is_artist,
         receives_newsletter: user.receives_newsletter,

@@ -7,6 +7,7 @@ import project_author_model from "../../models/project_author_model.js";
 import { Op } from "sequelize";
 import mysql from 'mysql2/promise';
 import { normalizeSections, sectionsUpdate, sectionsOnApproval } from '../../utils/sections.js';
+import * as review from '../../utils/review.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -920,7 +921,7 @@ async function deactivate(id_project) {
 /**
  * Author/admin flow: move a draft project into the super-admin review queue.
  */
-async function submitForApproval(id_project, roleCtx) {
+async function submitForApproval(id_project, roleCtx, user = null) {
     try {
         const project = await magazine_project_model.findByPk(id_project);
         if (!project) return { error: 'Proyecto no encontrado' };
@@ -941,10 +942,12 @@ async function submitForApproval(id_project, roleCtx) {
             return { error: `No se puede enviar para aprobación un proyecto en estado '${project.status_project}'` };
         }
 
-        await project.update({ status_project: 'pending_approval', rejection_reason: null });
+        // Every super admin approves it (utils/review.js): a super admin
+        // sending it approves it; the president publishes it at once.
+        const { published } = await review.submit('project', project, user);
         return {
-            success: 'Proyecto enviado para aprobación',
-            data: { id_project: project.id_project, status_project: 'pending_approval' }
+            success: published ? 'Proyecto publicado' : 'Proyecto enviado a revisión: se publicará cuando lo aprueben todos los super admins',
+            data: { id_project: project.id_project, status_project: project.status_project }
         };
     } catch (err) {
         console.error('-> submitForApproval() - Error =', err);
@@ -955,7 +958,7 @@ async function submitForApproval(id_project, roleCtx) {
 /**
  * Super-admin flow: approve a pending project → published.
  */
-async function approveProject(id_project, chosenSections) {
+async function approveProject(id_project, chosenSections, user = null, { now = false } = {}) {
     try {
         const project = await magazine_project_model.findByPk(id_project);
         if (!project) return { error: 'Proyecto no encontrado' };
@@ -964,18 +967,15 @@ async function approveProject(id_project, chosenSections) {
             return { error: `Solo se pueden aprobar proyectos en estado 'pending_approval' (estado actual: ${project.status_project})` };
         }
 
-        // The sections it asked for — or the ones the approver picked.
-        const updates = {
-            status_project: 'published',
-            rejection_reason: null,
-            ...sectionsOnApproval('project', project, chosenSections)
-        };
-        if (!project.date_published) updates.date_published = new Date();
-
-        await project.update(updates);
+        // This super admin's approval: published once they all have approved
+        // it — or now, by the president («Publicar ya»). The sections: the
+        // approver's choice, if they made one, else what was asked for.
+        const extra = chosenSections !== undefined ? (item) => sectionsOnApproval('project', item, chosenSections) : null;
+        const result = await review.approve('project', project, user, { now, extra });
+        if (result.error) return { error: 'Solo la presidencia puede publicar sin esperar a los demás super admins', code: result.error };
         return {
-            success: 'Proyecto aprobado y publicado',
-            data: { id_project: project.id_project, status_project: 'published' }
+            success: result.published ? 'Proyecto aprobado y publicado' : 'Proyecto aprobado: falta que lo aprueben los demás super admins',
+            data: { id_project: project.id_project, status_project: project.status_project, published: result.published }
         };
     } catch (err) {
         console.error('-> approveProject() - Error =', err);
@@ -996,7 +996,7 @@ async function rejectProject(id_project, reason = null) {
         }
 
         const cleanReason = typeof reason === 'string' && reason.trim() ? reason.trim() : null;
-        await project.update({ status_project: 'draft', rejection_reason: cleanReason });
+        await review.returnItem('project', project, cleanReason);
         return {
             success: 'Proyecto devuelto al autor',
             data: { id_project: project.id_project, status_project: 'draft', rejection_reason: cleanReason }
@@ -1010,7 +1010,7 @@ async function rejectProject(id_project, reason = null) {
 /**
  * Super-admin flow: list every project currently awaiting approval.
  */
-async function getPending() {
+async function getPending(viewerId = null) {
     try {
         const projects = await magazine_project_model.findAll({
             where: { status_project: 'pending_approval', active_project: true },
@@ -1033,7 +1033,8 @@ async function getPending() {
         if (!projects || projects.length === 0) {
             return { data: [], sectionRequests, message: 'No hay proyectos pendientes' };
         }
-        return { data: await withAuthors(projects), sectionRequests };
+        // Each with who has approved it (utils/review.js).
+        return { data: await review.withReviewStates('project', await withAuthors(projects), viewerId), sectionRequests };
     } catch (err) {
         console.error('-> getPending() - Error =', err);
         return { error: 'Error al obtener proyectos pendientes' };

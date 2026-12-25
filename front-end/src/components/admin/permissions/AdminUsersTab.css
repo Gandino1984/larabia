@@ -175,3 +175,19 @@
   height: 1px;
   pointer-events: none;
 }
+
+/* The association's presidency (a status, not a button: its case kept). */
+.admin-user-row__president {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.5rem;
+  padding: 2px 10px;
+  border: var(--border-w, 1px) solid #9fd3ad;
+  border-radius: 999px;
+  background: #e9f7ee;
+  color: #1e6b37;
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+  text-transform: none;
+}

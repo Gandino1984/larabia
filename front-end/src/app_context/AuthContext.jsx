@@ -17,7 +17,7 @@ import axiosInstance, { SESSION_ENDED_EVENT } from '../utils/axiosConfig';
 const AuthContext = createContext();
 
 // What the session takes from the server when it refreshes (roles, name, photo).
-const SESSION_FIELDS = ['is_editor', 'is_admin', 'is_super_admin', 'is_premium_reader', 'is_artist', 'receives_newsletter', 'name_user', 'image_user'];
+const SESSION_FIELDS = ['is_editor', 'is_admin', 'is_super_admin', 'is_president', 'is_premium_reader', 'is_artist', 'receives_newsletter', 'name_user', 'image_user'];
 // Flags come as true/false or 1/0.
 const sameValue = (field, a, b) => (field.startsWith('is_') || field === 'receives_newsletter' ? !!a === !!b : a === b);
 
@@ -131,6 +131,8 @@ export const AuthProvider = ({ children }) => {
   const isSuperAdmin = flag(currentUser?.is_super_admin);
   const isPremiumReader = flag(currentUser?.is_premium_reader);
   const isArtist = flag(currentUser?.is_artist);
+  // The association's presidency (back-end utils/review.js): a super admin.
+  const isPresident = isSuperAdmin && flag(currentUser?.is_president);
 
   const value = {
     currentUser,
@@ -146,10 +148,11 @@ export const AuthProvider = ({ children }) => {
     isSuperAdmin,
     isPremiumReader,
     isArtist,
+    isPresident,
     // True if this user can publish without going through the approval flow.
-    // Only super admins publish directly; editors AND admins must submit for
-    // super-admin review before content goes public.
-    canPublishDirectly: isSuperAdmin,
+    // Everything published needs the approval of EVERY super admin — except
+    // what the president publishes (back-end utils/review.js, 2026-12-25).
+    canPublishDirectly: isPresident,
     // True if this user can create articles at all (admin, editor, or super admin).
     canCreateContent: isEditor || isAdmin || isSuperAdmin,
     // A profile in Autoras/es: the team, and the Galería's visual artists

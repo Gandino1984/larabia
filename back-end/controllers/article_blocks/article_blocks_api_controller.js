@@ -4,7 +4,8 @@ import article_block_model from "../../models/article_block_model.js";
 import multer from 'multer';
 import { requireOwnerOrSuperAdmin, requireCreator } from "../../utils/authHelper.js";
 import magazine_article_model from "../../models/magazine_article_model.js";
-import { isEditorial, EDITORIAL_BLOCKS, reopenAfterEdit } from "../../utils/editorialReview.js";
+import { isEditorial, EDITORIAL_BLOCKS } from "../../utils/editorialReview.js";
+import { reopenAfterEdit } from "../../utils/review.js";
 
 // An editorial has text, image and multimedia blocks only
 // (utils/editorialReview.js): true when this block type can't go in it.
@@ -94,8 +95,8 @@ async function create(req, res) {
         if (error) {
             return res.status(400).json({ error });
         }
-        // An editorial in review or published: back to review.
-        await reopenAfterEdit(blockData.article_id, user);
+        // An article in review or published: back to review (utils/review.js).
+        await reopenAfterEdit('article', blockData.article_id, user);
 
         res.status(201).json({ error, data });
     } catch (err) {
@@ -129,7 +130,7 @@ async function update(req, res) {
         if (error) {
             return res.status(400).json({ error });
         }
-        await reopenAfterEdit(articleId, user);
+        await reopenAfterEdit('article', articleId, user);
 
         res.json({ error, data });
     } catch (err) {
@@ -160,7 +161,7 @@ async function deleteBlock(req, res) {
         if (error) {
             return res.status(404).json({ error });
         }
-        await reopenAfterEdit(articleId, user);
+        await reopenAfterEdit('article', articleId, user);
 
         res.json({ error, data });
     } catch (err) {
@@ -196,7 +197,7 @@ async function reorderBlocks(req, res) {
         if (error) {
             return res.status(400).json({ error });
         }
-        await reopenAfterEdit(article_id, user);
+        await reopenAfterEdit('article', article_id, user);
 
         res.json({ error, data });
     } catch (err) {

@@ -100,6 +100,15 @@ const user_model = sequelize.define("user", {
         defaultValue: false,
         comment: 'Subscriber-tier reader: can access articles with is_premium=1'
     },
+    // The association's presidency (2026-12-25, migration 050): the only one
+    // who publishes without the approval of every super admin — their own
+    // and other people's (utils/review.js). Counts only with is_super_admin.
+    // One person; passed on by whoever holds it (/user/grant-role).
+    is_president: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+    },
     // The newsletter («Recomendaciones»): everyone who makes an account gets
     // it (opt-out: «Darme de baja» in every e-mail). Accounts a super admin
     // prepares for an invited author or artist start without it and get it

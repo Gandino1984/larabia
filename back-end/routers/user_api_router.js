@@ -11,7 +11,7 @@ import { Op } from 'sequelize';
 import { PHOTO_CHOICES, photoOptions, syncUserPhoto } from '../utils/userPhoto.js';
 import { saveOwnPhoto } from '../utils/userPhotoFiles.js';
 import crypto from 'node:crypto';
-import { settleAllPending } from '../utils/editorialReview.js';
+import { settleAllPending } from '../utils/review.js';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -91,7 +91,7 @@ router.get('/list', async (req, res) => {
             where,
             attributes: [
                 'id_user', 'name_user', 'email_user', 'image_user',
-                'is_editor', 'is_admin', 'is_super_admin', 'is_premium_reader', 'is_artist',
+                'is_editor', 'is_admin', 'is_super_admin', 'is_president', 'is_premium_reader', 'is_artist',
                 'receives_newsletter', 'email_verified', 'auth_provider'
             ],
             order: [['id_user', 'ASC']],
@@ -106,18 +106,21 @@ router.get('/list', async (req, res) => {
 });
 
 // Grant or revoke a role on a user. Body: { id_user, role, value }
-// role ∈ { 'is_editor', 'is_admin', 'is_super_admin', 'is_premium_reader', 'is_artist' }
+// role ∈ { 'is_editor', 'is_admin', 'is_super_admin', 'is_premium_reader', 'is_artist', 'is_president' }
 // Safety rules:
 //   - Cannot modify your own super_admin status (no self-demotion footgun)
 //   - Cannot revoke is_super_admin from any account whose email is in SUPER_ADMIN_EMAILS
 //     (it'd be re-granted on next login anyway, but we error early so the UI is honest)
+//   - The presidency (is_president, utils/review.js) is one person's: only
+//     whoever holds it passes it on, to another super admin (and loses it);
+//     the president doesn't stop being a super admin without passing it on.
 router.patch('/grant-role', async (req, res) => {
     try {
         const admin = await requireSuperAdmin(req, res);
         if (!admin) return;
 
         const { id_user, role, value } = req.body || {};
-        const ALLOWED_ROLES = ['is_editor', 'is_admin', 'is_super_admin', 'is_premium_reader', 'is_artist'];
+        const ALLOWED_ROLES = ['is_editor', 'is_admin', 'is_super_admin', 'is_premium_reader', 'is_artist', 'is_president'];
 
         if (!id_user || !role || typeof value === 'undefined') {
             return res.status(400).json({ error: 'Faltan campos: id_user, role, value' });
@@ -129,7 +132,30 @@ router.patch('/grant-role', async (req, res) => {
         const target = await user_model.findByPk(id_user);
         if (!target) return res.status(404).json({ error: 'Usuario no encontrado' });
 
+        if (role === 'is_president') {
+            if (!roleSnapshot(admin).isPresident) {
+                return res.status(403).json({ error: 'Solo la presidencia puede pasar la presidencia a otra persona', code: 'president_only' });
+            }
+            if (!value || parseInt(target.id_user) === parseInt(admin.id_user)) {
+                return res.status(400).json({ error: 'La presidencia no se quita: pásala a otra persona', code: 'president_transfer' });
+            }
+            if (!roleSnapshot(target).isSuperAdmin) {
+                return res.status(400).json({ error: 'La presidencia solo puede tenerla un super admin', code: 'president_super_admin' });
+            }
+            // One person: whoever passes it on stops holding it.
+            await user_model.update({ is_president: false }, { where: { is_president: true } });
+            await target.update({ is_president: true });
+            return res.json({
+                error: null,
+                success: `${target.name_user} tiene ahora la presidencia`,
+                data: { id_user: target.id_user, name_user: target.name_user, is_president: true }
+            });
+        }
+
         if (role === 'is_super_admin') {
+            if (!value && (target.is_president === true || target.is_president === 1)) {
+                return res.status(400).json({ error: 'Es la presidencia: antes de quitarle super admin, tiene que pasar la presidencia a otra persona', code: 'president_keeps_super_admin' });
+            }
             if (parseInt(target.id_user) === parseInt(admin.id_user)) {
                 return res.status(400).json({ error: 'No puedes modificar tu propio estado de super-admin' });
             }
@@ -141,8 +167,8 @@ router.patch('/grant-role', async (req, res) => {
         }
 
         await target.update({ [role]: !!value });
-        // One super admin less: the editorials she was holding may be approved
-        // by all now (one more: they wait for her too — counted when decided).
+        // One super admin less: what they were holding may be approved by all
+        // now (one more: everything pending waits for them too — utils/review.js).
         if (role === 'is_super_admin' && !value) await settleAllPending();
 
         res.json({
@@ -155,6 +181,7 @@ router.patch('/grant-role', async (req, res) => {
                 is_editor: target.is_editor,
                 is_admin: target.is_admin,
                 is_super_admin: target.is_super_admin,
+                is_president: target.is_president,
                 is_premium_reader: target.is_premium_reader,
                 is_artist: target.is_artist
             }

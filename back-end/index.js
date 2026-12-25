@@ -38,7 +38,7 @@ import openSpaceProposalModel from './models/open_space_proposal_model.js';
 import bugReportModel from './models/bug_report_model.js';
 import contestEntryModel from './models/contest_entry_model.js';
 import callVoteModel from './models/call_vote_model.js';
-import editorialApprovalModel from './models/editorial_approval_model.js';
+import contentApprovalModel from './models/content_approval_model.js';
 import userModelForPhotos from './models/user_model.js';
 import { syncUserPhoto } from './utils/userPhoto.js';
 import userNotificationModel from './models/user_notification_model.js';
@@ -287,6 +287,11 @@ Promise.all([
             await qi.addColumn('user', 'session_version_user', { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 });
             console.log('>>> Added user.session_version_user');
         }
+        // The association's presidency (migration 050, utils/review.js).
+        if (!users.is_president) {
+            await qi.addColumn('user', 'is_president', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false });
+            console.log('>>> Added user.is_president');
+        }
         // Visual artists for the Galería, and their invitation (migration 027).
         if (!users.is_artist) {
             await qi.addColumn('user', 'is_artist', { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false });
@@ -404,8 +409,17 @@ Promise.all([
         await userNotificationModel.sync();
         // «Propón una actividad» (migration 041).
         await activityProposalModel.sync();
-        // «Editorial»: who approved each one (migration 049).
-        await editorialApprovalModel.sync();
+        // The review: who approved each thing waiting for it (migration 050,
+        // utils/review.js). It replaces editorial_approvals (049): its rows
+        // move here and the table goes.
+        await contentApprovalModel.sync();
+        const [oldApprovals] = await sequelize.query("SHOW TABLES LIKE 'editorial_approvals'");
+        if (oldApprovals.length) {
+            await sequelize.query(`INSERT IGNORE INTO content_approvals (kind, item_id, user_id, created_at)
+                SELECT 'article', article_id, user_id, created_at FROM editorial_approvals`);
+            await sequelize.query('DROP TABLE editorial_approvals');
+            console.log('>>> Moved editorial_approvals into content_approvals');
+        }
     } catch (err) {
         console.error('Error ensuring added columns:', err.message);
     }

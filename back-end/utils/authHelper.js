@@ -46,6 +46,8 @@ export function roleSnapshot(user) {
             // Convenience: can publish without approval. Super admin only —
             // everyone below must submit for super-admin review.
             canPublishDirectly: false,
+            // The association's presidency (user.is_president).
+            isPresident: false,
             userId: null
         };
     }
@@ -53,6 +55,8 @@ export function roleSnapshot(user) {
     const isAdmin = truthy(user.is_admin);
     const isSuperAdmin = truthy(user.is_super_admin);
     const isArtist = truthy(user.is_artist);
+    // The presidency counts only for a super admin (utils/review.js).
+    const isPresident = isSuperAdmin && truthy(user.is_president);
     return {
         isAuthenticated: true,
         isEditor,
@@ -62,9 +66,11 @@ export function roleSnapshot(user) {
         isArtist,
         canCreateContent: isEditor || isAdmin || isSuperAdmin,
         canHaveAuthorProfile: isEditor || isAdmin || isSuperAdmin || isArtist,
-        // Only super admins publish without review. Editors AND admins must
-        // submit content for super-admin validation before it goes public.
-        canPublishDirectly: isSuperAdmin,
+        isPresident,
+        // Everything published needs the approval of EVERY super admin
+        // (utils/review.js; the association's decision, 2026-12-25) — except
+        // what the president publishes.
+        canPublishDirectly: isPresident,
         userId: user.id_user
     };
 }

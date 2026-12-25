@@ -246,3 +246,12 @@
   font-weight: 600;
   text-transform: none;
 }
+/* The president's «Publicar ya»: without waiting for the other super admins. */
+.admin-pending-card__btn--now {
+  background: #1e6b37;
+  color: #ffffff;
+}
+/* Room for «Aprobar» + «Publicar ya» on narrow cards. */
+.admin-pending-card__actions {
+  flex-wrap: wrap;
+}

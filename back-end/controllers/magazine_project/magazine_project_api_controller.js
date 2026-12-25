@@ -4,6 +4,7 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import magazineProjectController from "./magazine_project_controller.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator, positiveId } from "../../utils/authHelper.js";
+import { reopenAfterEdit } from "../../utils/review.js";
 import { isPrivateUploadPath } from "../open_space/proposal_store.js";
 import { isProjectAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
@@ -264,7 +265,12 @@ async function update(req, res) {
             return res.status(400).json({ error });
         }
 
-        res.json({ error, data, success });
+        // In review or published: back to review — except the president's
+        // changes to a published one (utils/review.js).
+        const reviewed = await reopenAfterEdit('project', id_project, callerUser);
+        if (reviewed?.reopened && data) data.status_project = 'pending_approval';
+
+        res.json({ error, data, success, ...(reviewed?.reopened ? { review: reviewed } : {}) });
     } catch (err) {
         console.error("-> magazine_project_api_controller.js - update() - Error =", err);
         res.status(500).json({
@@ -348,6 +354,7 @@ async function uploadCoverImage(req, res) {
         if (error) {
             return res.status(400).json({ error });
         }
+        await reopenAfterEdit('project', id_project, await getRequestUser(req));
 
         res.json({ error, data, message });
     } catch (err) {
@@ -375,6 +382,7 @@ async function removeCoverImage(req, res) {
         if (error) {
             return res.status(400).json({ error });
         }
+        await reopenAfterEdit('project', id_project, await getRequestUser(req));
 
         res.json({ error, data, message });
     } catch (err) {
@@ -425,7 +433,7 @@ async function submitForApproval(req, res) {
         const callerUser = await getRequestUser(req);
         if (!callerUser) return res.status(401).json({ error: 'Autenticación requerida' });
 
-        const result = await magazineProjectController.submitForApproval(id_project, roleSnapshot(callerUser));
+        const result = await magazineProjectController.submitForApproval(id_project, roleSnapshot(callerUser), callerUser);
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {
@@ -441,7 +449,10 @@ async function approveProject(req, res) {
         const { id_project } = req.params;
         if (!id_project) return res.status(400).json({ error: 'El ID del proyecto es obligatorio' });
         // Optional: the sections the approver settled on (else the requested ones).
-        const result = await magazineProjectController.approveProject(id_project, req.body?.sections);
+        // This super admin's approval (utils/review.js); { now: true }: the
+        // president publishes it without waiting for the rest.
+        const result = await magazineProjectController.approveProject(id_project, req.body?.sections, admin, { now: req.body?.now === true });
+        if (result.code === 'president_only') return res.status(403).json(result);
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {
@@ -486,7 +497,7 @@ async function getPending(req, res) {
     try {
         const admin = await requireSuperAdmin(req, res);
         if (!admin) return;
-        const result = await magazineProjectController.getPending();
+        const result = await magazineProjectController.getPending(admin.id_user);
         res.json({ error: null, ...result });
     } catch (err) {
         console.error('-> getPending API - Error =', err);

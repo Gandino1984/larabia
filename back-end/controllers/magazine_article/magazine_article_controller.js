@@ -15,10 +15,8 @@ import { deleteFile, cleanupArticleImages, cleanupBlockImages } from '../../util
 import { normalizeSections, sectionsUpdate, sectionsOnApproval } from '../../utils/sections.js';
 import { gallery_exhibition_model } from '../../models/gallery_models.js';
 import { exhibitionCards } from '../gallery/gallery_api_controller.js';
-import {
-    isEditorial, EDITORIAL, notEditorial, withReviewStates,
-    submitEditorial, approveEditorial, rejectEditorial, forgetApprovals
-} from '../../utils/editorialReview.js';
+import { isEditorial, EDITORIAL, notEditorial } from '../../utils/editorialReview.js';
+import * as review from '../../utils/review.js';
 
 const EMPTY_ROLE_CTX = Object.freeze({
     userId: null,
@@ -279,8 +277,8 @@ async function getAll(filters = {}, roleCtx = EMPTY_ROLE_CTX) {
 
         console.log("-> magazine_article_controller.js - getAll() - Artículos encontrados =", articlesWithDetails.length);
 
-        // Editorials in review: how many super admins have approved them.
-        return { data: await withReviewStates(articlesWithDetails, roleCtx.userId) };
+        // In review: which super admins have approved them (utils/review.js).
+        return { data: await review.withReviewStates('article', articlesWithDetails, roleCtx.userId) };
     } catch (err) {
         console.error("-> magazine_article_controller.js - getAll() - Error =", err);
         return { error: "Error al obtener artículos" };
@@ -1109,7 +1107,7 @@ async function revertToDraft(id_article, roleCtx) {
         }
 
         await article.update({ status_article: 'draft' });
-        if (isEditorial(article)) await forgetApprovals(article.id_article);
+        await review.forgetApprovals('article', article.id_article);
         return {
             success: 'Artículo devuelto a borrador',
             data: { id_article: article.id_article, status_article: 'draft' }
@@ -1142,21 +1140,15 @@ async function submitForApproval(id_article, roleCtx, user = null) {
             return { error: `No se puede enviar para aprobación un artículo en estado '${article.status_article}'` };
         }
 
-        // An editorial: every super admin approves it (a super admin sending
-        // it approves it — alone, she publishes it).
-        if (isEditorial(article)) {
-            const { published } = await submitEditorial(article, user);
-            return {
-                success: published ? 'Editorial publicada' : 'Editorial enviada a revisión: se publicará cuando la aprueben todos los super admins',
-                data: { id_article: article.id_article, status_article: article.status_article }
-            };
-        }
-
-        // Fresh submission: clear any prior rejection feedback.
-        await article.update({ status_article: 'pending_approval', rejection_reason: null });
+        // Every super admin approves it (utils/review.js): a super admin
+        // sending it approves it; the president publishes it at once.
+        const { published } = await review.submit('article', article, user);
+        const editorial = isEditorial(article);
         return {
-            success: 'Artículo enviado para aprobación',
-            data: { id_article: article.id_article, status_article: 'pending_approval' }
+            success: published
+                ? (editorial ? 'Editorial publicada' : 'Artículo publicado')
+                : (editorial ? 'Editorial enviada a revisión: se publicará cuando la aprueben todos los super admins' : 'Artículo enviado a revisión: se publicará cuando lo aprueben todos los super admins'),
+            data: { id_article: article.id_article, status_article: article.status_article }
         };
     } catch (err) {
         console.error('-> submitForApproval() - Error =', err);
@@ -1167,7 +1159,7 @@ async function submitForApproval(id_article, roleCtx, user = null) {
 /**
  * Super-admin flow: approve a pending article → published.
  */
-async function approveArticle(id_article, chosenSections, user = null) {
+async function approveArticle(id_article, chosenSections, user = null, { now = false } = {}) {
     try {
         const article = await magazine_article_model.findByPk(id_article);
         if (!article) return { error: 'Artículo no encontrado' };
@@ -1176,28 +1168,18 @@ async function approveArticle(id_article, chosenSections, user = null) {
             return { error: `Solo se pueden aprobar artículos en estado 'pending_approval' (estado actual: ${article.status_article})` };
         }
 
-        // An editorial: this super admin's approval; published once they all
-        // have approved it.
-        if (isEditorial(article)) {
-            const { published } = await approveEditorial(article, user);
-            return {
-                success: published ? 'Editorial aprobada y publicada' : 'Editorial aprobada: falta que la aprueben los demás super admins',
-                data: { id_article: article.id_article, status_article: article.status_article, published }
-            };
-        }
-
-        // The sections it asked for — or the ones the approver picked.
-        const updates = {
-            status_article: 'published',
-            rejection_reason: null,
-            ...sectionsOnApproval('article', article, chosenSections)
-        };
-        if (!article.date_published) updates.date_published = new Date();
-
-        await article.update(updates);
+        // This super admin's approval: published once they all have approved
+        // it — or now, by the president («Publicar ya»). The sections: the
+        // approver's choice, if they made one, else what was asked for.
+        const extra = chosenSections !== undefined ? (item) => sectionsOnApproval('article', item, chosenSections) : null;
+        const result = await review.approve('article', article, user, { now, extra });
+        if (result.error) return { error: 'Solo la presidencia puede publicar sin esperar a los demás super admins', code: result.error };
+        const editorial = isEditorial(article);
         return {
-            success: 'Artículo aprobado y publicado',
-            data: { id_article: article.id_article, status_article: 'published' }
+            success: result.published
+                ? (editorial ? 'Editorial aprobada y publicada' : 'Artículo aprobado y publicado')
+                : (editorial ? 'Editorial aprobada: falta que la aprueben los demás super admins' : 'Artículo aprobado: falta que lo aprueben los demás super admins'),
+            data: { id_article: article.id_article, status_article: article.status_article, published: result.published }
         };
     } catch (err) {
         console.error('-> approveArticle() - Error =', err);
@@ -1219,8 +1201,7 @@ async function rejectArticle(id_article, reason = null) {
         }
 
         const cleanReason = typeof reason === 'string' && reason.trim() ? reason.trim() : null;
-        if (isEditorial(article)) await rejectEditorial(article, cleanReason);
-        else await article.update({ status_article: 'draft', rejection_reason: cleanReason });
+        await review.returnItem('article', article, cleanReason);
         return {
             success: 'Artículo devuelto al autor',
             data: { id_article: article.id_article, status_article: 'draft', rejection_reason: cleanReason }
@@ -1240,9 +1221,11 @@ async function getPending(viewerId = null) {
             where: { status_article: 'pending_approval', active_article: true },
             order: [['updated_at', 'DESC']]
         });
-        // Editorials apart: each super admin approves them (who has, who not).
-        const articles = pendingAll.filter((a) => !isEditorial(a));
-        const editorials = await withReviewStates(await withAuthors(pendingAll.filter((a) => isEditorial(a))), viewerId);
+        // Each with who has approved it (utils/review.js); editorials apart.
+        const states = await review.reviewStates('article', pendingAll.map((a) => a.id_article), viewerId);
+        const withState = (list) => list.map((a) => ({ ...a, review_state: states.get(a.id_article) }));
+        const articles = withState(await withAuthors(pendingAll.filter((a) => !isEditorial(a))));
+        const editorials = withState(await withAuthors(pendingAll.filter((a) => isEditorial(a))));
         // Published articles whose author asked to change their sections.
         const requests = await magazine_article_model.findAll({
             where: { status_article: 'published', active_article: true, sections_requested_article: { [Op.ne]: null } },
@@ -1252,7 +1235,7 @@ async function getPending(viewerId = null) {
         if (!articles || articles.length === 0) {
             return { data: [], sectionRequests, editorials, message: 'No hay artículos pendientes' };
         }
-        return { data: await withAuthors(articles), sectionRequests, editorials };
+        return { data: articles, sectionRequests, editorials };
     } catch (err) {
         console.error('-> getPending() - Error =', err);
         return { error: 'Error al obtener artículos pendientes' };

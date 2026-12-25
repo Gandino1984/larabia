@@ -8,19 +8,15 @@ import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdm
 import { isArticleAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
 import { normalizeTranslations } from "../../utils/translations.js";
-import { isEditorial, reopenAfterEdit } from "../../utils/editorialReview.js";
+import { isEditorial } from "../../utils/editorialReview.js";
+import { reopenAfterEdit } from "../../utils/review.js";
 
-// An editorial is never published directly, is in no project and in no
-// section, and only super admins put it in the hero, from Admin › Portada
-// (utils/editorialReview.js): the fields that would do otherwise, out.
+// An editorial is in no project and in no section, and only super admins
+// put it in the hero, from Admin › Portada (utils/editorialReview.js): the
+// fields that would do otherwise, out. (Who publishes it: utils/review.js.)
 function editorialFields(data, { creating = false } = {}) {
-    if (creating) {
-        data.status_article = 'draft';
-        data.featured_article = false;
-    } else {
-        delete data.status_article;
-        delete data.featured_article;
-    }
+    if (creating) data.featured_article = false;
+    else delete data.featured_article;
     data.project_id = null;
     data.is_premium = false;
     delete data.sections;
@@ -236,8 +232,8 @@ async function create(req, res) {
             translations_article: normalizeTranslations('article', translations_article) ?? null
         };
 
-        // An editorial starts as a draft, whoever writes it: every super admin
-        // approves it before it's published.
+        // An editorial: no project, no sections (the review: utils/review.js —
+        // only the president creates anything already published).
         if (isEditorial(articleData.category_article)) editorialFields(articleData, { creating: true });
 
         // The magazine team creates; outside super admins (who publish on
@@ -323,9 +319,9 @@ async function update(req, res) {
         if (translations_article !== undefined) updateData.translations_article = normalizeTranslations('article', translations_article);
 
         // Editorials (utils/editorialReview.js): once in review or published,
-        // an article doesn't become one, nor stops being one; their status
-        // only changes through the review; editing one in review or published
-        // sends it (back) to review.
+        // an article doesn't become one, nor stops being one. Editing ANY
+        // article in review or published sends it (back) to review — except
+        // the president's changes to a published one (utils/review.js).
         const current = await magazine_article_model.findByPk(id_article, { attributes: ['id_article', 'category_article', 'status_article'] });
         if (!current) return res.status(404).json({ error: 'Artículo no encontrado' });
         const wasEditorial = isEditorial(current);
@@ -342,13 +338,11 @@ async function update(req, res) {
             return res.status(400).json({ error });
         }
 
-        if (willBeEditorial) {
-            const review = await reopenAfterEdit(id_article, callerUser);
-            if (review?.reopened) {
-                const fresh = await magazine_article_model.findByPk(id_article, { attributes: ['status_article', 'date_published'] });
-                Object.assign(data, { status_article: fresh.status_article, date_published: fresh.date_published });
-                return res.json({ error, data, success, editorial_review: review });
-            }
+        const reviewed = await reopenAfterEdit('article', id_article, callerUser);
+        if (reviewed?.reopened) {
+            const fresh = await magazine_article_model.findByPk(id_article, { attributes: ['status_article', 'date_published'] });
+            Object.assign(data, { status_article: fresh.status_article, date_published: fresh.date_published });
+            return res.json({ error, data, success, review: reviewed });
         }
 
         res.json({ error, data, success });
@@ -454,8 +448,8 @@ async function uploadCoverImage(req, res) {
         if (error) {
             return res.status(500).json({ error });
         }
-        // A new cover of an editorial in review or published: back to review.
-        await reopenAfterEdit(articleId, await getRequestUser(req));
+        // A new cover of an article in review or published: back to review.
+        await reopenAfterEdit('article', articleId, await getRequestUser(req));
 
         res.json({ error: null, data, message });
     } catch (err) {
@@ -483,7 +477,7 @@ async function removeCoverImage(req, res) {
         if (error) {
             return res.status(400).json({ error });
         }
-        await reopenAfterEdit(id_article, await getRequestUser(req));
+        await reopenAfterEdit('article', id_article, await getRequestUser(req));
 
         res.json({ error: null, data, message });
     } catch (err) {
@@ -748,8 +742,10 @@ async function approveArticle(req, res) {
         const { id_article } = req.params;
         if (!id_article) return res.status(400).json({ error: 'El ID del artículo es obligatorio' });
         // Optional: the sections the approver settled on (else the requested ones).
-        // An editorial: this super admin's approval (utils/editorialReview.js).
-        const result = await magazineArticleController.approveArticle(id_article, req.body?.sections, admin);
+        // This super admin's approval (utils/review.js); { now: true }: the
+        // president publishes it without waiting for the rest.
+        const result = await magazineArticleController.approveArticle(id_article, req.body?.sections, admin, { now: req.body?.now === true });
+        if (result.code === 'president_only') return res.status(403).json(result);
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {

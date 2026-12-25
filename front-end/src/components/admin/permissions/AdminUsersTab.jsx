@@ -17,7 +17,7 @@ const LEVEL_EUROS = { m3: '3 €', m5: '5 €', m10: '10 €', monthly: '5 €' 
 
 function AdminUsersTab() {
   const { t } = useTranslation();
-  const { currentUser, setUser } = useAuth();
+  const { currentUser, setUser, isPresident } = useAuth();
   const { showSuccess, showError } = useUI();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -107,6 +107,35 @@ function AdminUsersTab() {
     }
   };
 
+  // The presidency (back-end utils/review.js): whoever holds it passes it on
+  // to another super admin — and stops holding it.
+  const handlePassPresidency = async (user) => {
+    if (!window.confirm(t('admin.users.passPresidencyConfirm', {
+      name: user.name_user,
+      defaultValue: '¿Pasar la presidencia a {{name}}? Dejarás de poder publicar sin las aprobaciones de los demás super admins.'
+    }))) return;
+    const key = `${user.id_user}:is_president`;
+    setSavingByKey((prev) => ({ ...prev, [key]: true }));
+    try {
+      const res = await axiosInstance.patch('/user/grant-role', { id_user: user.id_user, role: 'is_president', value: true }, buildAuthHeader());
+      if (res.data.error) {
+        showError(res.data.error);
+      } else {
+        setUsers((prev) => prev.map((u) => ({ ...u, is_president: u.id_user === user.id_user })));
+        setUser({ ...currentUser, is_president: false });
+        showSuccess(res.data.success);
+      }
+    } catch (err) {
+      showError(err.response?.data?.error || t('admin.users.roleError', 'Error al actualizar el rol'));
+    } finally {
+      setSavingByKey((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     fetchUsers(query.trim());
@@ -179,7 +208,15 @@ function AdminUsersTab() {
           {users.map((user) => (
             <article key={user.id_user} className="admin-user-row" role="listitem">
               <header className="admin-user-row__head">
-                <h3>{user.name_user}</h3>
+                <h3>
+                  {user.name_user}
+                  {/* The association's presidency: publishes without the other super admins' approvals. */}
+                  {flagOn(user.is_president) && flagOn(user.is_super_admin) && (
+                    <span className="admin-user-row__president" title={t('admin.users.presidencyHelp', 'Publica sin esperar las aprobaciones de los demás super admins.')}>
+                      {t('admin.users.presidency', 'Presidencia')}
+                    </span>
+                  )}
+                </h3>
                 <p className="admin-user-row__email">{user.email_user}</p>
                 <p className="admin-user-row__meta">
                   id #{user.id_user} · {user.auth_provider}
@@ -216,6 +253,17 @@ function AdminUsersTab() {
               </div>
 
               <div className="admin-user-row__subscription">
+                {isPresident && flagOn(user.is_super_admin) && !flagOn(user.is_president) && (
+                  <button
+                    type="button"
+                    className="admin-user-row__sessions"
+                    onClick={() => handlePassPresidency(user)}
+                    disabled={!!savingByKey[`${user.id_user}:is_president`]}
+                    title={t('admin.users.passPresidencyHelp', 'Solo puede tenerla una persona: al pasarla, dejas de tenerla.')}
+                  >
+                    {t('admin.users.passPresidency', 'Pasarle la presidencia')}{savingByKey[`${user.id_user}:is_president`] ? '…' : ''}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="admin-user-row__sessions"

@@ -123,7 +123,7 @@ function ArticleEditorBlocks() {
   // approved sections.
   const startingSections = (pub) => {
     const asked = requestedSectionsOf(pub);
-    return !canPublishDirectly && asked !== null ? asked : sectionsOf(pub);
+    return !isSuperAdmin && asked !== null ? asked : sectionsOf(pub);
   };
   const sameSections = (a, b) => a.length === b.length && a.every((k) => b.some((x) => sameKey(x, k)));
   // Under a section picker: who decides, and what readers see meanwhile.
@@ -132,7 +132,9 @@ function ArticleEditorBlocks() {
     const asked = pub ? requestedSectionsOf(pub) : null;
     const published = !!pub && (pub.status_article ?? pub.status_project) === 'published';
     const none = t('sections.none', 'ninguna');
-    if (canPublishDirectly) {
+    // Super admins place it in sections directly (the content itself goes
+    // through the review of every super admin).
+    if (isSuperAdmin) {
       return asked !== null ? (
         <p className="pub-step-note">
           {t('sections.editor.requestedBy', {
@@ -444,16 +446,23 @@ function ArticleEditorBlocks() {
     setProjectCoverFile(null);
   };
 
+  // The status of the project the modal last saved (to know whether it still
+  // has to be sent to review).
+  const lastProjectStatus = useRef(null);
   const persistProject = async (statusOverride) => {
     const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
     const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
     const payload = buildProjectPayload();
     if (editingProjectId) {
       if (statusOverride) payload.status_project = statusOverride;
-      await axios.patch(`${apiUrl}/magazine-project/update/${editingProjectId}`, payload, authHeader);
+      const res = await axios.patch(`${apiUrl}/magazine-project/update/${editingProjectId}`, payload, authHeader);
       await uploadProjectCover(editingProjectId);
+      // What it is now (a published one edited goes back to review — back-end
+      // utils/review.js).
+      lastProjectStatus.current = res.data?.data?.status_project || null;
       return editingProjectId;
     }
+    lastProjectStatus.current = 'draft';
     payload.status_project = statusOverride || 'draft';
     const response = await axios.post(`${apiUrl}/magazine-project/create`, payload, authHeader);
     const id = response.data?.data?.id_project;
@@ -600,13 +609,20 @@ function ArticleEditorBlocks() {
     try {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
       const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
-      // Super admins publish now; everyone else persists (new = draft) then submits.
+      // The president publishes now; everyone else persists (new = draft) then
+      // submits (every super admin approves it — back-end utils/review.js).
       const id = await persistProject(canPublishDirectly ? 'published' : undefined);
       if (!id) throw new Error('No project id returned');
 
       if (!canPublishDirectly) {
-        await axios.post(`${apiUrl}/magazine-project/submit-for-approval/${id}`, {}, authHeader);
-        showSuccess(t('editor.project.submittedForReview'));
+        // A draft is sent to review; one already in review or published that
+        // was edited went back to review by itself.
+        if (!lastProjectStatus.current || lastProjectStatus.current === 'draft') {
+          await axios.post(`${apiUrl}/magazine-project/submit-for-approval/${id}`, {}, authHeader);
+          showSuccess(t('editor.project.submittedForReview'));
+        } else {
+          showInfo(t('review.editor.backInReview', 'Guardado. Vuelve a revisión: se publicará cuando lo aprueben todos los super admins.'));
+        }
       } else {
         showSuccess(t('messages.success.projectCreated'));
       }
@@ -1062,11 +1078,14 @@ function ArticleEditorBlocks() {
     try {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
       const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
-      // An editorial is never published directly: every super admin approves
-      // it (a super admin sending it approves it by doing so).
+      // Every super admin approves what's published (a super admin sending it
+      // approves it by doing so); only the president publishes directly
+      // (back-end utils/review.js). Saving changes to something in review or
+      // published sends it (back) to review — not the president's.
       const editorial = articleContentType === 'editorial';
-      const publishNow = intent === 'publish' && canPublishDirectly && !editorial;
-      const submitForReview = intent === 'publish' && (!canPublishDirectly || editorial);
+      const publishNow = intent === 'publish' && canPublishDirectly;
+      const submitForReview = intent === 'publish' && !canPublishDirectly;
+      const backToReview = intent === 'update' && !canPublishDirectly;
 
       // New project: create it first (published along with the publication by
       // a super admin; otherwise a draft, submitted for review with it).
@@ -1130,7 +1149,7 @@ function ArticleEditorBlocks() {
             console.error('Error submitting the new project for review:', error);
           }
         }
-      } else if (failedCount === 0 && !(editorial && intent === 'update')) {
+      } else if (failedCount === 0 && !backToReview) {
         showSuccess(
           intent === 'draft'
             ? t('editor.wizard.draftSaved', 'Borrador guardado')
@@ -1141,11 +1160,13 @@ function ArticleEditorBlocks() {
       }
       await Promise.all([fetchArticles(), fetchEditorArticles()]);
 
-      if (intent === 'publish' || (editorial && intent === 'update')) {
-        // Done: back to the author's list, where the new status shows. (An
-        // editorial in review or published that was edited is back in review.)
-        if (editorial && intent === 'update' && failedCount === 0) {
-          showInfo(t('editorial.editor.backInReview', 'Guardada. La editorial vuelve a revisión: se publicará cuando la aprueben todos los super admins.'));
+      if (intent === 'publish' || backToReview) {
+        // Done: back to the author's list, where the new status shows.
+        // (Something in review or published that was edited is in review.)
+        if (backToReview && failedCount === 0) {
+          showInfo(editorial
+            ? t('editorial.editor.backInReview', 'Guardada. La editorial vuelve a revisión: se publicará cuando la aprueben todos los super admins.')
+            : t('review.editor.backInReview', 'Guardado. Vuelve a revisión: se publicará cuando lo aprueben todos los super admins.'));
         }
         resetForm();
         setView('mine');
@@ -2161,13 +2182,13 @@ function ArticleEditorBlocks() {
     : articleContentType === 'paisaje'
     ? (completeBlocks ? t('editor.wizard.review.paisaje', 'Paisaje sonoro listo') : '—')
     : t('editor.wizard.review.blocks', { count: completeBlocks, defaultValue: 'Bloques: {{count}}' });
-  const publishLabel = canPublishDirectly && !isEditorialType
+  const publishLabel = canPublishDirectly
     ? t('editor.wizard.publish', 'Publicar')
     : t('editor.wizard.submitReview', 'Enviar a revisión');
-  // An editorial in review: which super admins have approved it (from
-  // «Mis publicaciones»; back-end utils/editorialReview.js).
-  const editorialReview = isEditorialType && status === 'pending_approval'
-    ? (editorArticles.find((a) => a.id_article === editingArticle?.id_article)?.editorial_review || editingArticle?.editorial_review || null)
+  // In review: which super admins have approved it (from «Mis
+  // publicaciones»; back-end utils/review.js).
+  const reviewState = status === 'pending_approval'
+    ? (editorArticles.find((a) => a.id_article === editingArticle?.id_article)?.review_state || editingArticle?.review_state || null)
     : null;
 
   const stepReview = (
@@ -2189,7 +2210,7 @@ function ArticleEditorBlocks() {
         ) : (
         <dd>
           {sectionList(formData.sections, sectionCatalog, t('sections.review.none', 'Solo «Artículos»'))}
-          {!canPublishDirectly && formData.sections.length > 0 && !sameSections(formData.sections, editingArticle ? sectionsOf(editingArticle) : []) && (
+          {!isSuperAdmin && formData.sections.length > 0 && !sameSections(formData.sections, editingArticle ? sectionsOf(editingArticle) : []) && (
             <> · {t('sections.review.pending', 'pendiente de aprobación')}</>
           )}
           <button type="button" className="pub-link" onClick={() => setStep(2)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
@@ -2224,11 +2245,11 @@ function ArticleEditorBlocks() {
         <dt>{t('editor.status.label')}</dt>
         <dd>
           <span className={`status status-${status}`}>{statusLabel(status)}</span>
-          {editorialReview && (
+          {reviewState && (
             <span className="pub-review__approvals">
-              {t('editorial.review.progress', { count: editorialReview.count, total: editorialReview.total, defaultValue: 'Aprobada por {{count}} de {{total}} super admins' })}
-              {editorialReview.approvers?.length > 0 && (
-                <> · {editorialReview.approvers.map((a) => `${a.name_user}${a.approved ? ' ✓' : ''}`).join(', ')}</>
+              {t('review.progress', { count: reviewState.count, total: reviewState.total, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })}
+              {reviewState.approvers?.length > 0 && (
+                <> · {reviewState.approvers.map((a) => `${a.name_user}${a.approved ? ' ✓' : ''}`).join(', ')}</>
               )}
             </span>
           )}
@@ -2259,15 +2280,17 @@ function ArticleEditorBlocks() {
       </label>
       )}
 
-      {isEditorialType && (
-        <p className="pub-step-note">
-          {status === 'published'
-            ? t('editorial.editor.notePublished', 'Si guardas cambios, la editorial vuelve a revisión y deja de verse hasta que la aprueben de nuevo todos los super admins.')
-            : status === 'pending_approval'
-            ? t('editorial.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarla de nuevo.')
-            : t('editorial.editor.noteDraft', 'Las editoriales se publican cuando las aprueban todos los super admins.')}
-        </p>
-      )}
+      {/* Who publishes it (back-end utils/review.js): every super admin
+          approves it — the president publishes directly. */}
+      <p className="pub-step-note">
+        {canPublishDirectly
+          ? t('review.editor.notePresident', 'Como presidencia, lo que publicas sale directamente, sin esperar a los demás super admins.')
+          : status === 'published'
+          ? t('review.editor.notePublished', 'Si guardas cambios, vuelve a revisión y deja de verse hasta que lo aprueben de nuevo todos los super admins.')
+          : status === 'pending_approval'
+          ? t('review.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarlo de nuevo.')
+          : t('review.editor.noteDraft', 'Todo lo que se publica en la revista lo aprueban antes todos los super admins.')}
+      </p>
 
       {status === 'draft' && (
         <p className="pub-step-note">{t('editor.wizard.review.draftNote', 'La publicación se guarda como borrador hasta que la publiques.')}</p>
@@ -2314,7 +2337,7 @@ function ArticleEditorBlocks() {
                   : t('editor.mine.revert', 'Pasar a borrador')}
               </span>
             </button>
-            {status === 'pending_approval' && canPublishDirectly && !isEditorialType && (
+            {status === 'pending_approval' && canPublishDirectly && (
               <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('publish')} disabled={saving || publishIssues.length > 0}>
                 <Send size={18} />
                 <span>{t('editor.wizard.publish', 'Publicar')}</span>
@@ -2327,7 +2350,7 @@ function ArticleEditorBlocks() {
               disabled={saving || publishIssues.length > 0}
             >
               <Save size={18} />
-              <span>{saving ? t('editor.saving') : isEditorialType
+              <span>{saving ? t('editor.saving') : !canPublishDirectly
                 ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')
                 : t('editor.wizard.saveChanges', 'Guardar cambios')}</span>
             </button>
@@ -2545,10 +2568,10 @@ function ArticleEditorBlocks() {
                         <span className={`status status-${article.status_article}`}>{statusLabel(article.status_article)}</span>
                         <span className="category-badge">{categoryName(article.category_article, t)}</span>
                       </p>
-                      {/* An editorial in review: how many super admins have approved it. */}
-                      {article.status_article === 'pending_approval' && article.editorial_review && (
+                      {/* In review: how many super admins have approved it. */}
+                      {article.status_article === 'pending_approval' && article.review_state && (
                         <p className="pub-mine__approvals">
-                          {t('editorial.review.progress', { count: article.editorial_review.count, total: article.editorial_review.total, defaultValue: 'Aprobada por {{count}} de {{total}} super admins' })}
+                          {t('review.progress', { count: article.review_state.count, total: article.review_state.total, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })}
                         </p>
                       )}
                       <p className="article-author">

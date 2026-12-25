@@ -9,7 +9,8 @@
 //                         admin (null = nothing pending; [] = "take it out of
 //                         every section"). The approver keeps, changes or
 //                         rejects it.
-// Super admins (canPublishDirectly) set the approved sections directly.
+// Super admins set the approved sections directly (the content itself goes
+// through the review — utils/review.js).
 
 const MAX_SECTIONS = 12;
 const MAX_KEY_LENGTH = 100;
@@ -58,7 +59,7 @@ export function sectionsUpdate(kind, sent, current, roleCtx) {
     if (sent === undefined) return {};
     const [live, request] = COLUMNS[kind];
     const wanted = normalizeSections(sent);
-    if (roleCtx?.canPublishDirectly) {
+    if (roleCtx?.isSuperAdmin) {
         if (sameSections(wanted, current)) return {};
         return { [live]: wanted.length ? wanted : null, [request]: null };
     }
