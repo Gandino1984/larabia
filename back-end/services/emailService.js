@@ -549,7 +549,7 @@ export const sendActivityProposalEmail = async ({ senderName, senderEmail, kindL
               ${esc(description).replace(/\n/g, '<br>')}
             </div>
             ${details ? `<p><strong>Detalles:</strong><br>${esc(details).replace(/\n/g, '<br>')}</p>` : ''}
-            <p>Apruébala o descártala en Barrio › Propón una actividad (o en Administración › Propuestas). Al aprobarla, le escribimos para decirle que la estamos considerando.</p>
+            <p>Apruébala o descártala en Distrito 02 › Propón una actividad (o en Administración › Propuestas). Al aprobarla, le escribimos para decirle que la estamos considerando.</p>
             <div style="text-align: center;"><a href="${magazineUrl}" class="button">Ir a ${BRAND}</a></div>
           </div>
         </div>
@@ -560,7 +560,7 @@ export const sendActivityProposalEmail = async ({ senderName, senderEmail, kindL
       to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER,
       replyTo: senderEmail,
       subject: `Propuesta de ${kindLabel.toLowerCase()}: «${title}», de ${senderName}`,
-      text: `De: ${senderName} (${senderEmail})\nTipo: ${kindLabel}\nTítulo: ${title}\n\n${description}${details ? `\n\nDetalles:\n${details}` : ''}\n\nApruébala o descártala en Barrio › Propón una actividad: ${magazineUrl}`,
+      text: `De: ${senderName} (${senderEmail})\nTipo: ${kindLabel}\nTítulo: ${title}\n\n${description}${details ? `\n\nDetalles:\n${details}` : ''}\n\nApruébala o descártala en Distrito 02 › Propón una actividad: ${magazineUrl}`,
       html
     });
     return true;

@@ -834,7 +834,11 @@ const handleWorkshopImageUpload = async (req, res, next) => {
           const processedFile = await processUploadedImage(req.file);
           const workshopId = idFrom(req.headers['x-workshop-id']);
           if (workshopId) {
-            const finalFilename = `workshop_${workshopId}.webp`;
+            // A new name each time: with the same one (workshop_<id>.webp)
+            // the browser kept showing the old cover — in the editor and on
+            // the cards — until the page was reloaded. The old file is
+            // deleted when the new path is saved (uploadCoverImage).
+            const finalFilename = `workshop_${workshopId}_${Date.now()}.webp`;
             const finalPath = path.join(path.dirname(processedFile.path), finalFilename);
             try { await fs.unlink(finalPath); } catch { /* not there */ }
             await fs.rename(processedFile.path, finalPath);

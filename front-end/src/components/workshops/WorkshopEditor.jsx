@@ -114,7 +114,8 @@ function WorkshopEditor() {
         setEditing(res.data);
         setForm((f) => (dirty ? f : toForm(res.data)));
         setAuthors((a) => (dirty ? a : toAuthors(res.data, currentUser)));
-        if (!dirty) setCoverPreview(resolveCover(res.data.cover_image_workshop));
+        // A cover picked while it loaded (a blob: preview) stays.
+        if (!dirty) setCoverPreview((p) => (p?.startsWith('blob:') ? p : resolveCover(res.data.cover_image_workshop)));
       }
     });
     return () => { alive = false; };

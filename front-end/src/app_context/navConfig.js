@@ -35,7 +35,7 @@ export const DEFAULT_NAV = [
       { id: 'ficcion', kind: 'link', visible: true, min_role: 'all',
         label: { es: 'Ficción', en: 'Fiction', eu: 'Fikzioa' }, action: { type: 'category', value: 'ficcion' } },
       { id: 'barrio', kind: 'group', visible: true, min_role: 'all',
-        label: { es: 'Barrio', en: 'Neighbourhood', eu: 'Auzoa' },
+        label: { es: 'Distrito 02', en: 'District 02', eu: '02 Barrutia' },
         children: [
           { id: 'microperfiles', kind: 'link', visible: true, min_role: 'all',
             label: { es: 'Micro-perfiles', en: 'Micro-profiles', eu: 'Mikro-profilak' }, action: { type: 'section', value: 'microperfiles' } },
