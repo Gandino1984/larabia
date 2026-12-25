@@ -18,6 +18,7 @@ const SECTION_NAV = {
   gallery: 'navigateToGallery',
   proposals: 'navigateToActivityProposals',
   about: 'navigateToAbout',
+  editorial: 'navigateToEditorial',
   projects: 'navigateToProjectsList'
 };
 

@@ -2356,3 +2356,23 @@
   font-size: 0.8rem;
   text-align: right;
 }
+
+/* ---- Editorials (back-end utils/editorialReview.js) ---- */
+/* Which super admins have approved it (review step, «Mis publicaciones»):
+   a status — its case kept. */
+.pub-review__approvals,
+.pub-mine__approvals {
+  display: block;
+  margin-top: 0.35rem;
+  color: #555555;
+  font-size: 0.85rem;
+  text-transform: none;
+}
+.pub-mine__approvals {
+  margin: 0.25rem 0 0;
+}
+/* A type it can't switch to while in review / published. */
+.pub-choice:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

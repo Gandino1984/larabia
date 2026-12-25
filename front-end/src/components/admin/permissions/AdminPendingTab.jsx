@@ -20,7 +20,7 @@ function AdminPendingTab() {
   const { showSuccess, showError, navigateToProjectDetail, navigateToArticle, navigateToWorkshopDetail } = useUI();
   const { fetchArticleById, setSelectedProject } = useMagazine?.() || {};
   const { setSelectedWorkshop } = useWorkshop();
-  const { pendingArticles, pendingProjects, pendingContests, sectionRequestArticles, sectionRequestProjects, loading, refresh } = usePendingReview();
+  const { pendingArticles, pendingEditorials, pendingProjects, pendingContests, sectionRequestArticles, sectionRequestProjects, loading, refresh } = usePendingReview();
   const [actingId, setActingId] = useState(null);
   // Magazine sections (utils/sections.js): what the approver settles on for
   // each publication — by default what its author asked for.
@@ -141,8 +141,68 @@ function AdminPendingTab() {
       ? item.authors.map((a) => a.name_user).join(', ')
       : (item.author_name || t('admin.pending.unknownAuthor', 'Autor desconocido'));
 
-  const total = pendingArticles.length + pendingProjects.length + pendingContests.length
+  const total = pendingArticles.length + pendingEditorials.length + pendingProjects.length + pendingContests.length
     + sectionRequestArticles.length + sectionRequestProjects.length;
+
+  // An editorial waiting for review: every super admin approves it (back-end
+  // utils/editorialReview.js) — who has, who not; mine, or «Ya la has aprobado».
+  const editorialCard = (article) => {
+    const isActing = actingId === article.id_article;
+    const review = article.editorial_review || { count: 0, total: 0, approved_by_me: false, approvers: [] };
+    return (
+      <li key={`e-${article.id_article}`} className="admin-pending-card admin-pending-card--editorial">
+        <div className="admin-pending-card__body">
+          <h3 className="admin-pending-card__title">{article.title_article}</h3>
+          <p className="admin-pending-card__author">{t('article.detail.by', 'Por')} {authorLabelOf(article)}</p>
+          {article.excerpt_article && (
+            <p className="admin-pending-card__excerpt">{article.excerpt_article}</p>
+          )}
+          <p className="admin-pending-card__note">
+            {t('editorial.review.progress', { count: review.count, total: review.total, defaultValue: 'Aprobada por {{count}} de {{total}} super admins' })}
+          </p>
+          <ul className="admin-pending-approvers" aria-label={t('editorial.review.approversLabel', 'Super admins')}>
+            {review.approvers.map((a) => (
+              <li key={a.id_user} className={`admin-pending-approver ${a.approved ? 'is-approved' : ''}`}>
+                <span aria-hidden="true">{a.approved ? '✓' : '·'}</span>
+                {a.name_user}
+                <span className="admin-pending-approver__state">
+                  {a.approved ? t('editorial.review.approved', 'ha aprobado') : t('editorial.review.waiting', 'falta')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="admin-pending-card__actions">
+          <button
+            className="admin-pending-card__btn admin-pending-card__btn--preview"
+            onClick={() => handlePreview(article)}
+          >
+            {t('admin.pending.preview', 'Vista previa')}
+          </button>
+          <button
+            className="admin-pending-card__btn admin-pending-card__btn--reject"
+            disabled={isActing}
+            onClick={() => setRejectTarget({ kind: 'article', id: article.id_article, title: article.title_article })}
+          >
+            {t('editorial.review.return', 'Devolver a sus autoras/es')}
+          </button>
+          {review.approved_by_me ? (
+            <span className="admin-pending-card__done" role="status">{t('editorial.review.youApproved', 'Ya la has aprobado')}</span>
+          ) : (
+            <button
+              className="admin-pending-card__btn admin-pending-card__btn--approve"
+              disabled={isActing}
+              onClick={() => handleApprove('article', article)}
+            >
+              {review.total - review.count <= 1
+                ? t('editorial.review.approvePublish', 'Aprobar y publicar')
+                : t('editorial.review.approve', 'Aprobar')}
+            </button>
+          )}
+        </div>
+      </li>
+    );
+  };
 
   // The sections block of a pending card.
   const sectionsBlock = (kind, item) => (
@@ -219,6 +279,19 @@ function AdminPendingTab() {
         <p className="admin-pending__empty">{t('admin.pending.emptyAll', 'No hay contenido pendiente de revisión.')}</p>
       ) : (
         <>
+          {/* Editorials: only while there's some (every super admin approves them). */}
+          {pendingEditorials.length > 0 && (
+            <>
+              <h3 className="admin-pending__section-title">
+                {t('editorial.review.title', 'Editoriales')} <span className="admin-pending__count">{pendingEditorials.length}</span>
+              </h3>
+              <p className="admin-pending__hint">{t('editorial.review.hint', 'Una editorial se publica cuando la aprueban todos los super admins.')}</p>
+              <ul className="admin-pending__list">
+                {pendingEditorials.map(editorialCard)}
+              </ul>
+            </>
+          )}
+
           <h3 className="admin-pending__section-title">
             {t('admin.pending.articles', 'Artículos')} <span className="admin-pending__count">{pendingArticles.length}</span>
           </h3>

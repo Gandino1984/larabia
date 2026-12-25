@@ -86,8 +86,9 @@ export const MagazineProvider = ({ children }) => {
       // Send identity so the back-end applies role visibility: authors get their
       // OWN drafts/pending back (not just published). Without the header the
       // caller is treated as an anonymous visitor and drafts are hidden.
+      // The editorials too: they're written (and followed) in the creator.
       const response = await axiosInstance.get('/magazine-article', {
-        params: { status: 'all' },
+        params: { status: 'all', include_editorials: 1 },
         headers: { 'x-user-id': currentUser?.id_user }
       });
 

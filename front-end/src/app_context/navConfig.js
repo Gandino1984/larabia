@@ -25,6 +25,9 @@ export const DEFAULT_NAV = [
   { id: 'more', kind: 'group', visible: true, min_role: 'all',
     label: { es: 'Más', en: 'More', eu: 'Gehiago' },
     children: [
+      // The magazine's editorials (EditorialPage), for everyone.
+      { id: 'editorial', kind: 'link', visible: true, min_role: 'all',
+        label: { es: 'Editorial', en: 'Editorial', eu: 'Editoriala' }, action: { type: 'section', value: 'editorial' } },
       { id: 'authors', kind: 'link', visible: true, min_role: 'all',
         label: { es: 'Autoras/es', en: 'Authors', eu: 'Egileak' }, action: { type: 'section', value: 'authors' } },
       { id: 'no-ficcion', kind: 'link', visible: true, min_role: 'all',
@@ -83,7 +86,8 @@ export const SECTION_OPTIONS = [
   { value: 'talleres', key: 'admin.nav.section.talleres', label: 'Talleres' },
   { value: 'gallery', key: 'admin.nav.section.gallery', label: 'Galería' },
   { value: 'proposals', key: 'admin.nav.section.proposals', label: 'Propón una actividad' },
-  { value: 'about', key: 'admin.nav.section.about', label: 'Sobre La Rabia' }
+  { value: 'about', key: 'admin.nav.section.about', label: 'Sobre La Rabia' },
+  { value: 'editorial', key: 'admin.nav.section.editorial', label: 'Editorial' }
 ];
 
 export const MODAL_OPTIONS = [

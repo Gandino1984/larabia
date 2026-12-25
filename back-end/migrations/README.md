@@ -79,6 +79,7 @@ Since `012`, the back-end checks at boot (`back-end/index.js`) for the columns i
 | `046` | `user.session_version_user`: ending a person's sessions — every session token carries it, and raising it («Sign out on your other devices» in the profile, or a super admin in Admin › Users) ends every session handed out before; older tokens count as 0 — also at boot |
 | `047` | `workshop_payments`: refunds of paid workshop places — `lang_payment` (their language, for the e-mails), `refund_offer_at` (the date changed after they paid: until it starts they can cancel with a refund), `refunded_at`, `released_at`, `stripe_refund_id`; status gains `refunded` and `released` — also at boot |
 | `048` | `user.lang_user`: the language of their interface (es / en / eu), remembered at sign-in and at each session refresh, for the e-mails they didn't just ask for (a workshop cancelled, its date changed) — also at boot |
+| `049` | `editorial_approvals`: who approved each editorial (an article with category `editorial`) while it waits for review — one row per super admin; it's published once every super admin has one (`utils/editorialReview.js`). Cleared when it's sent to review again, edited, returned or taken back to draft. The back-end also creates it at boot. |
 
 The tables of `009`, `010`, `011`, `014`, `015`, `020`, `023` and `027` are created at boot with Sequelize `sync()` when missing (the gallery's in order, as they reference each other). The SQL files stay the reference for a fresh database.
 

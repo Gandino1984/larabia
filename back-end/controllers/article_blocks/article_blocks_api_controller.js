@@ -3,6 +3,17 @@ import articleBlocksController from "./article_blocks_controller.js";
 import article_block_model from "../../models/article_block_model.js";
 import multer from 'multer';
 import { requireOwnerOrSuperAdmin, requireCreator } from "../../utils/authHelper.js";
+import magazine_article_model from "../../models/magazine_article_model.js";
+import { isEditorial, EDITORIAL_BLOCKS, reopenAfterEdit } from "../../utils/editorialReview.js";
+
+// An editorial has text, image and multimedia blocks only
+// (utils/editorialReview.js): true when this block type can't go in it.
+async function notForEditorial(articleId, blockType) {
+    if (blockType === undefined || EDITORIAL_BLOCKS.includes(blockType)) return false;
+    const article = await magazine_article_model.findByPk(articleId, { attributes: ['category_article'] });
+    return isEditorial(article);
+}
+const EDITORIAL_BLOCK_ERROR = { error: 'Una editorial solo puede tener bloques de texto, imagen o multimedia', code: 'editorial_block' };
 import { isArticleAuthor } from "../../utils/ownership.js";
 
 // A block is changed only by a super admin or an author of its article (sends the 403).
@@ -74,13 +85,17 @@ async function getById(req, res) {
 async function create(req, res) {
     try {
         const blockData = req.body;
-        if (!(await ownArticleOnly(req, res, blockData?.article_id))) return;
+        const user = await ownArticleOnly(req, res, blockData?.article_id);
+        if (!user) return;
+        if (await notForEditorial(blockData.article_id, blockData.block_type ?? 'text')) return res.status(400).json(EDITORIAL_BLOCK_ERROR);
 
         const { error, data } = await articleBlocksController.create(blockData);
 
         if (error) {
             return res.status(400).json({ error });
         }
+        // An editorial in review or published: back to review.
+        await reopenAfterEdit(blockData.article_id, user);
 
         res.status(201).json({ error, data });
     } catch (err) {
@@ -105,13 +120,16 @@ async function update(req, res) {
         }
         const articleId = await articleOfBlock(id_block);
         if (!articleId) return res.status(404).json({ error: 'Bloque no encontrado' });
-        if (!(await ownArticleOnly(req, res, articleId))) return;
+        const user = await ownArticleOnly(req, res, articleId);
+        if (!user) return;
+        if (await notForEditorial(articleId, blockData.block_type)) return res.status(400).json(EDITORIAL_BLOCK_ERROR);
 
         const { error, data } = await articleBlocksController.update(id_block, blockData);
 
         if (error) {
             return res.status(400).json({ error });
         }
+        await reopenAfterEdit(articleId, user);
 
         res.json({ error, data });
     } catch (err) {
@@ -134,13 +152,15 @@ async function deleteBlock(req, res) {
         }
         const articleId = await articleOfBlock(id_block);
         if (!articleId) return res.status(404).json({ error: 'Bloque no encontrado' });
-        if (!(await ownArticleOnly(req, res, articleId))) return;
+        const user = await ownArticleOnly(req, res, articleId);
+        if (!user) return;
 
         const { error, data } = await articleBlocksController.deleteBlock(id_block);
 
         if (error) {
             return res.status(404).json({ error });
         }
+        await reopenAfterEdit(articleId, user);
 
         res.json({ error, data });
     } catch (err) {
@@ -168,13 +188,15 @@ async function reorderBlocks(req, res) {
                 error: 'Se requiere un array de bloques con sus nuevos órdenes'
             });
         }
-        if (!(await ownArticleOnly(req, res, article_id))) return;
+        const user = await ownArticleOnly(req, res, article_id);
+        if (!user) return;
 
         const { error, data } = await articleBlocksController.reorderBlocks(article_id, blocks);
 
         if (error) {
             return res.status(400).json({ error });
         }
+        await reopenAfterEdit(article_id, user);
 
         res.json({ error, data });
     } catch (err) {

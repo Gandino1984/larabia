@@ -1,0 +1,202 @@
+/* front-end/src/components/editorial/EditorialPage.css
+   «Editorial» (EditorialPage.jsx) — mobile first: one column; the latest
+   editorial's cover beside its text from 900px. */
+.editorial-page {
+  min-height: 100vh;
+  background: var(--surface-light, #ffffff);
+  padding: 9rem 1rem 2.5rem;
+}
+.editorial-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* Title, subtitle and «Escribir una editorial» (the team). */
+.editorial-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+  padding-bottom: 1.25rem;
+  border-bottom: var(--border-w) solid var(--on-light, #1a1a1a);
+}
+.editorial-header__text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.editorial-header__text h1 {
+  margin: 0;
+  color: var(--on-light, #1a1a1a);
+  font-size: 1.6rem;
+}
+.editorial-header__subtitle {
+  margin: 0.4rem 0 0;
+  color: var(--on-light-muted, #666666);
+}
+.editorial-write-btn,
+.editorial-read-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1.1rem;
+  border: none;
+  border-radius: 6px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.editorial-write-btn:hover,
+.editorial-write-btn:focus-visible,
+.editorial-read-btn:hover,
+.editorial-read-btn:focus-visible {
+  background: #3a3a3a;
+}
+.editorial-write-btn svg,
+.editorial-read-btn svg {
+  flex-shrink: 0;
+}
+
+/* Loading / nothing yet. */
+.editorial-state {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--on-light-muted, #666666);
+}
+.editorial-state p {
+  margin: 0;
+}
+.editorial-state__hint {
+  margin-top: 0.5rem !important;
+  font-size: 0.9rem;
+}
+.editorial-spinner {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 1rem;
+  border: 3px solid rgba(0, 0, 0, 0.15);
+  border-top-color: var(--on-light, #1a1a1a);
+  border-radius: 50%;
+  animation: editorial-spin 0.8s linear infinite;
+}
+@keyframes editorial-spin { to { transform: rotate(360deg); } }
+
+/* The latest editorial: its cover on top (phones), its text below. */
+.editorial-lead {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: 2.5rem;
+}
+.editorial-lead__cover {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-light-2, #f5f5f5);
+  cursor: pointer;
+}
+.editorial-lead__cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.editorial-lead__cover:hover img {
+  transform: scale(1.02);
+}
+.editorial-lead__body {
+  min-width: 0;
+}
+.editorial-lead__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  margin: 0 0 0.6rem;
+  color: var(--on-light-muted, #666666);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.editorial-lead__date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 500;
+}
+.editorial-lead__title {
+  margin: 0;
+  color: var(--on-light, #1a1a1a);
+  font-size: 1.7rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.editorial-lead__subtitle {
+  margin: 0.6rem 0 0;
+  color: var(--on-light, #1a1a1a);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.editorial-lead__excerpt {
+  margin: 0.9rem 0 0;
+  color: #333333;
+  line-height: 1.6;
+}
+.editorial-lead__by {
+  margin: 0.9rem 0 0;
+  color: var(--on-light-muted, #666666);
+  font-size: 0.9rem;
+}
+.editorial-read-btn {
+  margin-top: 1.25rem;
+}
+
+/* The earlier ones: cards. */
+.editorial-earlier__title {
+  margin: 0 0 1rem;
+  padding-top: 1.25rem;
+  border-top: var(--border-w) solid var(--on-light, #1a1a1a);
+  color: var(--on-light, #1a1a1a);
+  font-size: 1.25rem;
+}
+.editorial-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 769px) {
+  .editorial-page {
+    padding: 9rem 0.5rem 3rem;
+  }
+  .editorial-header__text h1 {
+    font-size: 2rem;
+  }
+  .editorial-grid {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .editorial-lead.has-cover {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 2.5rem;
+  }
+  .editorial-lead__title {
+    font-size: 2.3rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editorial-lead__cover img,
+  .editorial-spinner {
+    transition: none;
+    animation: none;
+  }
+}

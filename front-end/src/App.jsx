@@ -27,6 +27,7 @@ import OpenMicPublications from './components/openmic/OpenMicPublications';
 import ActivityProposalsPage from './components/activityProposals/ActivityProposalsPage';
 import CategorySectionPage from './components/magazine/CategorySectionPage';
 import AboutRabia from './components/magazine/AboutRabia';
+import EditorialPage from './components/editorial/EditorialPage';
 import LegalPage from './components/legal/LegalPage';
 import { LEGAL_DOCS } from './legal/legalEntity';
 import WorkshopsList from './components/workshops/WorkshopsList';
@@ -46,7 +47,7 @@ import { useAuthor } from './app_context/AuthorContext';
 import './App.css';
 
 function App() {
-  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showLegal, navigateToLegal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, showInfo, authorCardUser, closeAuthorCard } = useUI();
+  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showEditorial, showLegal, navigateToLegal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, showInfo, authorCardUser, closeAuthorCard } = useUI();
   const { fetchArticleById, featuredLoaded } = useMagazine();
   const { authorProfiles, fetchAllProfiles, authorPhotoOf } = useAuthor();
   const { currentUser, setUser, loading: authLoading, sessionNotice, clearSessionNotice } = useAuth();
@@ -235,6 +236,7 @@ function App() {
     if (showExhibition) return <ExhibitionPage key={galleryView.exhibitionId} />;
     if (showMyGallery) return <MyGallery key={`${galleryView.tab}-${galleryView.conversationId}-${galleryView.forUser?.id_user || ''}`} />;
     if (showAbout) return <AboutRabia />;
+    if (showEditorial) return <EditorialPage />;
     if (showLegal) return <LegalPage />;
     if (showArticleDetail) return <ArticleDetail previewMode={isPreview} />;
     if (showArticlesList) return <ArticlesList />;
@@ -266,6 +268,7 @@ function App() {
     (showExhibition && `exhibition-${galleryView.exhibitionId}`) ||
     (showMyGallery && 'myGallery') ||
     (showAbout && 'about') ||
+    (showEditorial && 'editorial') ||
     (showLegal && 'legal') ||
     (showArticleDetail && 'articleDetail') ||
     (showArticlesList && 'articlesList') ||

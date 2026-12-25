@@ -11,6 +11,7 @@ import { Op } from 'sequelize';
 import { PHOTO_CHOICES, photoOptions, syncUserPhoto } from '../utils/userPhoto.js';
 import { saveOwnPhoto } from '../utils/userPhotoFiles.js';
 import crypto from 'node:crypto';
+import { settleAllPending } from '../utils/editorialReview.js';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -140,6 +141,9 @@ router.patch('/grant-role', async (req, res) => {
         }
 
         await target.update({ [role]: !!value });
+        // One super admin less: the editorials she was holding may be approved
+        // by all now (one more: they wait for her too — counted when decided).
+        if (role === 'is_super_admin' && !value) await settleAllPending();
 
         res.json({
             error: null,

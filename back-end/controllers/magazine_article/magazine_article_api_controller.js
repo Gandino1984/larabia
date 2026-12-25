@@ -8,6 +8,24 @@ import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdm
 import { isArticleAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
 import { normalizeTranslations } from "../../utils/translations.js";
+import { isEditorial, reopenAfterEdit } from "../../utils/editorialReview.js";
+
+// An editorial is never published directly, is in no project and in no
+// section, and only super admins put it in the hero, from Admin › Portada
+// (utils/editorialReview.js): the fields that would do otherwise, out.
+function editorialFields(data, { creating = false } = {}) {
+    if (creating) {
+        data.status_article = 'draft';
+        data.featured_article = false;
+    } else {
+        delete data.status_article;
+        delete data.featured_article;
+    }
+    data.project_id = null;
+    data.is_premium = false;
+    delete data.sections;
+    return data;
+}
 
 // Only a super admin or one of its authors changes an article (sends the 403).
 const ownArticleOnly = (req, res, articleId) =>
@@ -22,9 +40,11 @@ async function isUserSuperAdmin(userId) {
 
 async function getAll(req, res) {
     try {
-        const { status, category, featured, project_id } = req.query;
+        const { status, category, featured, project_id, include_editorials } = req.query;
 
         const filters = {};
+        // The creator's «Mis publicaciones»: the editorials too.
+        if (include_editorials === '1' || include_editorials === 'true') filters.includeEditorials = true;
         if (status) filters.status = status;
         if (category) filters.category = category;
         if (featured !== undefined) filters.featured = featured === 'true';
@@ -216,6 +236,10 @@ async function create(req, res) {
             translations_article: normalizeTranslations('article', translations_article) ?? null
         };
 
+        // An editorial starts as a draft, whoever writes it: every super admin
+        // approves it before it's published.
+        if (isEditorial(articleData.category_article)) editorialFields(articleData, { creating: true });
+
         // The magazine team creates; outside super admins (who publish on
         // others' behalf), only publications they sign themselves.
         const callerUser = await requireCreator(req, res);
@@ -298,11 +322,33 @@ async function update(req, res) {
         if (sections !== undefined) updateData.sections = sections;
         if (translations_article !== undefined) updateData.translations_article = normalizeTranslations('article', translations_article);
 
+        // Editorials (utils/editorialReview.js): once in review or published,
+        // an article doesn't become one, nor stops being one; their status
+        // only changes through the review; editing one in review or published
+        // sends it (back) to review.
+        const current = await magazine_article_model.findByPk(id_article, { attributes: ['id_article', 'category_article', 'status_article'] });
+        if (!current) return res.status(404).json({ error: 'Artículo no encontrado' });
+        const wasEditorial = isEditorial(current);
+        const willBeEditorial = category_article !== undefined ? isEditorial(category_article) : wasEditorial;
+        if (wasEditorial !== willBeEditorial && current.status_article !== 'draft') {
+            return res.status(400).json({ error: 'Una editorial en revisión o publicada no puede cambiar de tipo', code: 'editorial_locked' });
+        }
+        if (willBeEditorial) editorialFields(updateData);
+
         const callerUser = await getRequestUser(req);
         const { error, data, success } = await magazineArticleController.update(id_article, updateData, roleSnapshot(callerUser));
 
         if (error) {
             return res.status(400).json({ error });
+        }
+
+        if (willBeEditorial) {
+            const review = await reopenAfterEdit(id_article, callerUser);
+            if (review?.reopened) {
+                const fresh = await magazine_article_model.findByPk(id_article, { attributes: ['status_article', 'date_published'] });
+                Object.assign(data, { status_article: fresh.status_article, date_published: fresh.date_published });
+                return res.json({ error, data, success, editorial_review: review });
+            }
         }
 
         res.json({ error, data, success });
@@ -408,6 +454,8 @@ async function uploadCoverImage(req, res) {
         if (error) {
             return res.status(500).json({ error });
         }
+        // A new cover of an editorial in review or published: back to review.
+        await reopenAfterEdit(articleId, await getRequestUser(req));
 
         res.json({ error: null, data, message });
     } catch (err) {
@@ -435,6 +483,7 @@ async function removeCoverImage(req, res) {
         if (error) {
             return res.status(400).json({ error });
         }
+        await reopenAfterEdit(id_article, await getRequestUser(req));
 
         res.json({ error: null, data, message });
     } catch (err) {
@@ -666,7 +715,7 @@ async function submitForApproval(req, res) {
         const callerUser = await getRequestUser(req);
         if (!callerUser) return res.status(401).json({ error: 'Autenticación requerida' });
 
-        const result = await magazineArticleController.submitForApproval(id_article, roleSnapshot(callerUser));
+        const result = await magazineArticleController.submitForApproval(id_article, roleSnapshot(callerUser), callerUser);
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {
@@ -699,7 +748,8 @@ async function approveArticle(req, res) {
         const { id_article } = req.params;
         if (!id_article) return res.status(400).json({ error: 'El ID del artículo es obligatorio' });
         // Optional: the sections the approver settled on (else the requested ones).
-        const result = await magazineArticleController.approveArticle(id_article, req.body?.sections);
+        // An editorial: this super admin's approval (utils/editorialReview.js).
+        const result = await magazineArticleController.approveArticle(id_article, req.body?.sections, admin);
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {
@@ -744,7 +794,7 @@ async function getPending(req, res) {
     try {
         const admin = await requireSuperAdmin(req, res);
         if (!admin) return;
-        const result = await magazineArticleController.getPending();
+        const result = await magazineArticleController.getPending(admin.id_user);
         res.json({ error: null, ...result });
     } catch (err) {
         console.error('-> getPending API - Error =', err);

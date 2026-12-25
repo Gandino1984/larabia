@@ -13,9 +13,14 @@ import magazine_nav_model from "../../models/magazine_nav_model.js";
  */
 
 const ACTION_TYPES = new Set(['section', 'modal', 'url', 'article', 'project', 'author', 'category']);
-const SECTIONS = new Set(['home', 'articles', 'authors', 'openmic', 'humor', 'projects']);
-const MODALS = new Set(['contact', 'newsletter', 'recommendations']);
-const ROLES = new Set(['all', 'editor', 'admin', 'super_admin']);
+// The site's sections and windows a button can open (front-end navConfig.js,
+// navActions.js) — every one of them, or saving the menu would drop buttons.
+const SECTIONS = new Set([
+    'home', 'articles', 'authors', 'openmic', 'humor', 'projects',
+    'microperfiles', 'talleres', 'gallery', 'proposals', 'about', 'editorial'
+]);
+const MODALS = new Set(['contact', 'newsletter', 'recommendations', 'report']);
+const ROLES = new Set(['all', 'account', 'editor', 'admin', 'super_admin']);
 
 const MAX_ITEMS = 30;
 const MAX_CHILDREN = 20;
@@ -25,8 +30,10 @@ function sanitizeLabel(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const es = typeof raw.es === 'string' ? raw.es.trim().slice(0, MAX_LABEL) : '';
     const en = typeof raw.en === 'string' ? raw.en.trim().slice(0, MAX_LABEL) : '';
+    const eu = typeof raw.eu === 'string' ? raw.eu.trim().slice(0, MAX_LABEL) : '';
     if (!es && !en) return null; // need at least one language
-    return { es: es || en, en: en || es };
+    // Basque too (the interface is in es / en / eu).
+    return { es: es || en, en: en || es, ...(eu ? { eu } : {}) };
 }
 
 function sanitizeAction(a) {

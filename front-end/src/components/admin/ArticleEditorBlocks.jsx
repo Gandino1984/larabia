@@ -7,7 +7,7 @@ import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import {
   Plus, Save, ArrowLeft, Edit, Trash2, FileText, Image as ImageIcon, Video, FolderPlus, FolderOpen, File as FileIcon,
-  X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink
+  X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink, Newspaper
 } from 'lucide-react';
 import TextBlock from './blocks/TextBlock';
 import ImageBlock from './blocks/ImageBlock';
@@ -25,7 +25,7 @@ import ArticleFilters from '../common/ArticleFilters';
 import SectionPicker from '../common/SectionPicker';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sectionsOf, requestedSectionsOf, sameKey, sectionList } from '../../utils/sections';
-import { CATEGORIES, EMPTY_ARTICLE_FILTERS, applyArticleFilters, categoryLabelKey, categoryLabel as categoryName } from '../../utils/articleFilters';
+import { CATEGORIES, PICKABLE_CATEGORIES, EMPTY_ARTICLE_FILTERS, applyArticleFilters, categoryLabelKey, categoryLabel as categoryName } from '../../utils/articleFilters';
 import axios from 'axios';
 import './ArticleEditorBlocks.css';
 import { userPhotoUrl } from '../../utils/userPhoto';
@@ -35,6 +35,9 @@ import { userPhotoUrl } from '../../utils/userPhoto';
 const detectContentType = (blocks, category) => {
   if (blocks?.some(b => b.block_type === 'comic_panel')) return 'cómic';
   if (blocks?.some(b => b.block_type === 'paisaje')) return 'paisaje';
+  // An editorial (back-end utils/editorialReview.js): text, image and
+  // multimedia blocks, like a regular article.
+  if ((category || '').trim().toLowerCase() === 'editorial') return 'editorial';
   if ((category || '').toLowerCase() === 'micro-perfiles') return 'microperfil';
   return 'regular';
 };
@@ -92,7 +95,8 @@ function ArticleEditorBlocks() {
   const {
     showSuccess, showError, showInfo, navigateToHome, navigateToArticlesList, navigateToArticle, showEditor,
     openEditorToEdit, setOpenEditorToEdit, editorInitialView, editorReturnTo,
-    editorProjectToEdit, setEditorProjectToEdit, returnToProjectDetail
+    editorProjectToEdit, setEditorProjectToEdit, returnToProjectDetail,
+    editorPreset, setEditorPreset, navigateToEditorial
   } = useUI();
   const { t } = useTranslation();
 
@@ -223,6 +227,17 @@ function ArticleEditorBlocks() {
   useEffect(() => {
     if (showEditor) setView(editorInitialView || 'wizard');
   }, [showEditor, editorInitialView]);
+
+  // «Escribir una editorial» (the Editorial page): a new publication that
+  // starts as an editorial.
+  useEffect(() => {
+    if (!showEditor || editorPreset !== 'editorial' || openEditorToEdit) return;
+    resetForm();
+    selectEditorial();
+    setView('wizard');
+    setEditorPreset(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showEditor, editorPreset, openEditorToEdit]);
 
   // The content mark (step 5) clears as soon as there is some content.
   useEffect(() => {
@@ -693,6 +708,19 @@ function ArticleEditorBlocks() {
     setFormData(prev => prev.category_article === 'micro-perfiles' ? { ...prev, category_article: 'general' } : prev);
   };
 
+  // An editorial: its category says so (it's published in Editorial), and it
+  // goes in no project and no section (back-end utils/editorialReview.js).
+  const selectEditorial = () => {
+    setArticleContentType('editorial');
+    setFormData(prev => ({ ...prev, category_article: 'editorial', project_id: '', sections: [] }));
+    setProjectMode('none');
+    setSelectedProjectFormat(null);
+    clearWizardProject();
+  };
+  const clearEditorialCategory = () => {
+    setFormData(prev => prev.category_article === 'editorial' ? { ...prev, category_article: 'general' } : prev);
+  };
+
   const handleCoverImageChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
@@ -927,17 +955,29 @@ function ArticleEditorBlocks() {
   const chooseContentType = (type) => {
     clearFieldError('content');
     if (type === articleContentType) return;
-    if (blocks.some(isBlockComplete) && !confirm(t('editor.wizard.confirmTypeChange', 'Cambiar el tipo de contenido borrará el contenido que ya has añadido. ¿Continuar?'))) {
+    // An article and an editorial have the same blocks: they stay.
+    const sameBlocks = ['regular', 'editorial'].includes(type) && ['regular', 'editorial'].includes(articleContentType);
+    if (!sameBlocks && blocks.some(isBlockComplete) && !confirm(t('editor.wizard.confirmTypeChange', 'Cambiar el tipo de contenido borrará el contenido que ya has añadido. ¿Continuar?'))) {
       return;
     }
+    if (type === 'editorial' && (projectMode === 'new' || (projectMode === 'existing' && formData.project_id))
+      && !confirm(t('editorial.editor.confirmNoProject', 'Las editoriales no van en ningún proyecto: se quitará el proyecto que has elegido. ¿Continuar?'))) {
+      return;
+    }
+    if (!sameBlocks) setBlocks([]);
     if (type === 'microperfil') {
-      setBlocks([]);
+      clearEditorialCategory();
       selectMicroPerfil();
       return;
     }
+    if (type === 'editorial') {
+      clearMicroPerfilCategory();
+      selectEditorial();
+      return;
+    }
     setArticleContentType(type);
-    setBlocks([]);
     clearMicroPerfilCategory();
+    clearEditorialCategory();
   };
 
   const handleWizardProjectCoverChange = (e) => {
@@ -1022,12 +1062,15 @@ function ArticleEditorBlocks() {
     try {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
       const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
-      const publishNow = intent === 'publish' && canPublishDirectly;
-      const submitForReview = intent === 'publish' && !canPublishDirectly;
+      // An editorial is never published directly: every super admin approves
+      // it (a super admin sending it approves it by doing so).
+      const editorial = articleContentType === 'editorial';
+      const publishNow = intent === 'publish' && canPublishDirectly && !editorial;
+      const submitForReview = intent === 'publish' && (!canPublishDirectly || editorial);
 
       // New project: create it first (published along with the publication by
       // a super admin; otherwise a draft, submitted for review with it).
-      let projectId = projectMode === 'none' ? null : (formData.project_id || null);
+      let projectId = projectMode === 'none' || editorial ? null : (formData.project_id || null);
       let createdProjectId = null;
       if (projectMode === 'new') {
         createdProjectId = await createWizardProject(publishNow ? 'published' : 'draft');
@@ -1087,7 +1130,7 @@ function ArticleEditorBlocks() {
             console.error('Error submitting the new project for review:', error);
           }
         }
-      } else if (failedCount === 0) {
+      } else if (failedCount === 0 && !(editorial && intent === 'update')) {
         showSuccess(
           intent === 'draft'
             ? t('editor.wizard.draftSaved', 'Borrador guardado')
@@ -1098,8 +1141,12 @@ function ArticleEditorBlocks() {
       }
       await Promise.all([fetchArticles(), fetchEditorArticles()]);
 
-      if (intent === 'publish') {
-        // Done: back to the author's list, where the new status shows.
+      if (intent === 'publish' || (editorial && intent === 'update')) {
+        // Done: back to the author's list, where the new status shows. (An
+        // editorial in review or published that was edited is back in review.)
+        if (editorial && intent === 'update' && failedCount === 0) {
+          showInfo(t('editorial.editor.backInReview', 'Guardada. La editorial vuelve a revisión: se publicará cuando la aprueben todos los super admins.'));
+        }
         resetForm();
         setView('mine');
       } else {
@@ -1142,6 +1189,7 @@ function ArticleEditorBlocks() {
     resetForm();
     if (editorReturnTo === 'articlesList') navigateToArticlesList();
     else if (editorReturnTo === 'project') returnToProjectDetail();
+    else if (editorReturnTo === 'editorial') navigateToEditorial();
     else navigateToHome();
   };
 
@@ -1430,8 +1478,12 @@ function ArticleEditorBlocks() {
     { key: 'regular', Icon: FileText, title: t('editor.contentType.regular'), desc: t('editor.wizard.type.regularDesc', 'Texto, imágenes y vídeos organizados en bloques.') },
     { key: 'cómic', Icon: Layers, title: t('editor.contentType.comic'), desc: t('editor.wizard.type.comicDesc', 'Viñetas que se leen en horizontal, con audio y paneles interactivos.') },
     { key: 'microperfil', Icon: User, title: t('editor.contentType.microperfil'), desc: t('editor.wizard.type.microperfilDesc', 'Una imagen con su texto y audio opcional. Se publica en Micro-perfiles.') },
-    { key: 'paisaje', Icon: AudioWaveform, title: t('editor.contentType.paisaje', 'Paisaje sonoro'), desc: t('editor.wizard.type.paisajeDesc', 'Una imagen convertida en dibujo que se mueve con un audio. Herramienta de Cristian Vergara.') }
+    { key: 'paisaje', Icon: AudioWaveform, title: t('editor.contentType.paisaje', 'Paisaje sonoro'), desc: t('editor.wizard.type.paisajeDesc', 'Una imagen convertida en dibujo que se mueve con un audio. Herramienta de Cristian Vergara.') },
+    { key: 'editorial', Icon: Newspaper, title: t('editor.contentType.editorial', 'Editorial'), desc: t('editor.wizard.type.editorialDesc', 'Texto, imágenes y multimedia en bloques. Se publica en Editorial cuando la aprueban todos los super admins.') }
   ];
+  // An editorial (back-end utils/editorialReview.js): every super admin
+  // approves it before it's published — even one written by a super admin.
+  const isEditorialType = articleContentType === 'editorial';
 
   const status = editingArticle?.status_article || 'draft';
   const statusLabel = (s) => (
@@ -1495,7 +1547,16 @@ function ArticleEditorBlocks() {
     : null);
   const langSuffix = (lang) => (lang === 'es' ? '' : ` (${LANG_NAMES[lang]})`);
 
-  const stepProject = (
+  const stepProject = isEditorialType ? (
+    <>
+      <p className="pub-step-note">
+        {t('editorial.editor.projectNote', 'Estás escribiendo una editorial: no va en ningún proyecto. Se publica en Editorial cuando la aprueban todos los super admins.')}
+      </p>
+      <button type="button" className="pub-link" onClick={() => setStep(4)}>
+        {t('editorial.editor.changeType', 'Cambiar el tipo de publicación')}
+      </button>
+    </>
+  ) : (
     <>
       <p className="pub-step-hint">
         {t('editor.wizard.projectHint', 'Una publicación puede formar parte de un proyecto (una serie, un fanzine, un libro…) o ir suelta. Crea un proyecto nuevo, añádela a uno que ya exista o publícala sin proyecto.')}
@@ -1748,17 +1809,19 @@ function ArticleEditorBlocks() {
             name="category_article"
             value={formData.category_article}
             onChange={handleInputChange}
-            disabled={articleContentType === 'microperfil'}
-            title={articleContentType === 'microperfil' ? t('editor.microperfil.categoryLocked') : undefined}
+            disabled={articleContentType === 'microperfil' || isEditorialType}
+            title={articleContentType === 'microperfil' ? t('editor.microperfil.categoryLocked')
+              : isEditorialType ? t('editorial.editor.categoryLocked', 'Una editorial lleva siempre la categoría «Editorial».') : undefined}
             className={`${formData.category_article === 'general' ? 'select-placeholder' : ''} ${fieldErrors.category_article ? 'input-error' : ''}`}
             aria-label={t('editor.wizard.publicationCategory', 'Categoría de la publicación')}
             aria-invalid={!!fieldErrors.category_article}
           >
             <option value="general">{editingArticle ? t('editor.category.general') : t('editor.wizard.pickCategory', 'Elige una categoría…')}</option>
-            {CATEGORIES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
+            {PICKABLE_CATEGORIES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
             {/* A category that is now a section (Internacional…) on an older
-                publication: keep it selectable so saving doesn't change it. */}
-            {formData.category_article !== 'general' && !CATEGORIES.some(([value]) => value === formData.category_article) && (
+                publication — or an editorial's — : keep it so saving doesn't
+                change it. */}
+            {formData.category_article !== 'general' && !PICKABLE_CATEGORIES.some(([value]) => value === formData.category_article) && (
               <option value={formData.category_article}>
                 {categoryLabelKey(formData.category_article) ? t(categoryLabelKey(formData.category_article)) : formData.category_article}
               </option>
@@ -1768,6 +1831,8 @@ function ArticleEditorBlocks() {
         </div>
       </fieldset>
 
+      {/* An editorial is published in Editorial only: no sections. */}
+      {!isEditorialType && (
       <fieldset className="pub-fieldset">
         <legend>{t('sections.editor.legend', 'Secciones de la revista')}</legend>
         <p className="pub-step-hint">
@@ -1781,6 +1846,7 @@ function ArticleEditorBlocks() {
         />
         {sectionsNote(editingArticle, formData.sections)}
       </fieldset>
+      )}
 
       <fieldset className={`pub-fieldset ${fieldErrors.authors ? 'has-error' : ''}`}>
         <legend>{t('editor.authors.label')}</legend>
@@ -1955,20 +2021,31 @@ function ArticleEditorBlocks() {
     <>
       <p className="pub-step-hint">{t('editor.wizard.typeHint', 'Elige cómo se va a leer tu publicación.')}</p>
       <div className="pub-choice-grid pub-choice-grid--3">
-        {CONTENT_TYPES.map(({ key, Icon, title, desc }) => (
+        {CONTENT_TYPES.map(({ key, Icon, title, desc }) => {
+          // In review or published, a publication doesn't become an editorial
+          // nor stops being one (the server refuses it too).
+          const locked = !!editingArticle && status !== 'draft' && key !== articleContentType
+            && (key === 'editorial' || isEditorialType);
+          return (
           <button
             key={key}
             type="button"
             className={`pub-choice ${articleContentType === key ? 'is-selected' : ''}`}
             onClick={() => chooseContentType(key)}
             aria-pressed={articleContentType === key}
+            disabled={locked}
+            title={locked ? t('editorial.editor.typeLocked', 'Pásala a borrador para cambiar entre editorial y otro tipo.') : undefined}
           >
             <Icon size={28} />
             <span className="pub-choice__title">{title}</span>
             <span className="pub-choice__desc">{desc}</span>
           </button>
-        ))}
+          );
+        })}
       </div>
+      {isEditorialType && (
+        <p className="pub-step-note">{t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')}</p>
+      )}
     </>
   );
 
@@ -2084,9 +2161,14 @@ function ArticleEditorBlocks() {
     : articleContentType === 'paisaje'
     ? (completeBlocks ? t('editor.wizard.review.paisaje', 'Paisaje sonoro listo') : '—')
     : t('editor.wizard.review.blocks', { count: completeBlocks, defaultValue: 'Bloques: {{count}}' });
-  const publishLabel = canPublishDirectly
+  const publishLabel = canPublishDirectly && !isEditorialType
     ? t('editor.wizard.publish', 'Publicar')
     : t('editor.wizard.submitReview', 'Enviar a revisión');
+  // An editorial in review: which super admins have approved it (from
+  // «Mis publicaciones»; back-end utils/editorialReview.js).
+  const editorialReview = isEditorialType && status === 'pending_approval'
+    ? (editorArticles.find((a) => a.id_article === editingArticle?.id_article)?.editorial_review || editingArticle?.editorial_review || null)
+    : null;
 
   const stepReview = (
     <div className="pub-review">
@@ -2102,6 +2184,9 @@ function ArticleEditorBlocks() {
           <button type="button" className="pub-link" onClick={() => setStep(2)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
         </dd>
         <dt>{t('sections.review.label', 'Secciones')}</dt>
+        {isEditorialType ? (
+          <dd>{t('editorial.editor.reviewSection', 'Editorial (Más › Editorial)')}</dd>
+        ) : (
         <dd>
           {sectionList(formData.sections, sectionCatalog, t('sections.review.none', 'Solo «Artículos»'))}
           {!canPublishDirectly && formData.sections.length > 0 && !sameSections(formData.sections, editingArticle ? sectionsOf(editingArticle) : []) && (
@@ -2109,6 +2194,7 @@ function ArticleEditorBlocks() {
           )}
           <button type="button" className="pub-link" onClick={() => setStep(2)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
         </dd>
+        )}
         <dt>{t('editor.authors.label')}</dt>
         <dd>{formData.authors.map(id => getAuthorDetails(id)?.name_user).filter(Boolean).join(', ') || '—'}</dd>
         <dt>{t('contentLang.reviewLabel', 'Idiomas')}</dt>
@@ -2136,7 +2222,17 @@ function ArticleEditorBlocks() {
           <button type="button" className="pub-link" onClick={() => setStep(5)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
         </dd>
         <dt>{t('editor.status.label')}</dt>
-        <dd><span className={`status status-${status}`}>{statusLabel(status)}</span></dd>
+        <dd>
+          <span className={`status status-${status}`}>{statusLabel(status)}</span>
+          {editorialReview && (
+            <span className="pub-review__approvals">
+              {t('editorial.review.progress', { count: editorialReview.count, total: editorialReview.total, defaultValue: 'Aprobada por {{count}} de {{total}} super admins' })}
+              {editorialReview.approvers?.length > 0 && (
+                <> · {editorialReview.approvers.map((a) => `${a.name_user}${a.approved ? ' ✓' : ''}`).join(', ')}</>
+              )}
+            </span>
+          )}
+        </dd>
       </dl>
 
       {publishIssues.length > 0 && (
@@ -2149,6 +2245,9 @@ function ArticleEditorBlocks() {
         </div>
       )}
 
+      {/* An editorial goes in the hero only if a super admin puts it there
+          (Admin › Portada). */}
+      {!isEditorialType && (
       <label className="checkbox-label">
         <input
           type="checkbox"
@@ -2158,6 +2257,17 @@ function ArticleEditorBlocks() {
         />
         <span>{t('editor.featured.label')}</span>
       </label>
+      )}
+
+      {isEditorialType && (
+        <p className="pub-step-note">
+          {status === 'published'
+            ? t('editorial.editor.notePublished', 'Si guardas cambios, la editorial vuelve a revisión y deja de verse hasta que la aprueben de nuevo todos los super admins.')
+            : status === 'pending_approval'
+            ? t('editorial.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarla de nuevo.')
+            : t('editorial.editor.noteDraft', 'Las editoriales se publican cuando las aprueban todos los super admins.')}
+        </p>
+      )}
 
       {status === 'draft' && (
         <p className="pub-step-note">{t('editor.wizard.review.draftNote', 'La publicación se guarda como borrador hasta que la publiques.')}</p>
@@ -2204,7 +2314,7 @@ function ArticleEditorBlocks() {
                   : t('editor.mine.revert', 'Pasar a borrador')}
               </span>
             </button>
-            {status === 'pending_approval' && canPublishDirectly && (
+            {status === 'pending_approval' && canPublishDirectly && !isEditorialType && (
               <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('publish')} disabled={saving || publishIssues.length > 0}>
                 <Send size={18} />
                 <span>{t('editor.wizard.publish', 'Publicar')}</span>
@@ -2217,7 +2327,9 @@ function ArticleEditorBlocks() {
               disabled={saving || publishIssues.length > 0}
             >
               <Save size={18} />
-              <span>{saving ? t('editor.saving') : t('editor.wizard.saveChanges', 'Guardar cambios')}</span>
+              <span>{saving ? t('editor.saving') : isEditorialType
+                ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')
+                : t('editor.wizard.saveChanges', 'Guardar cambios')}</span>
             </button>
           </>
         )}
@@ -2433,6 +2545,12 @@ function ArticleEditorBlocks() {
                         <span className={`status status-${article.status_article}`}>{statusLabel(article.status_article)}</span>
                         <span className="category-badge">{categoryName(article.category_article, t)}</span>
                       </p>
+                      {/* An editorial in review: how many super admins have approved it. */}
+                      {article.status_article === 'pending_approval' && article.editorial_review && (
+                        <p className="pub-mine__approvals">
+                          {t('editorial.review.progress', { count: article.editorial_review.count, total: article.editorial_review.total, defaultValue: 'Aprobada por {{count}} de {{total}} super admins' })}
+                        </p>
+                      )}
                       <p className="article-author">
                         {t('article.detail.by')} {article.authors?.map(a => a.name_user).join(', ') || article.author_name || t('editor.author.unknownAuthor')}
                       </p>

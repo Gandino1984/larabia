@@ -38,6 +38,7 @@ import openSpaceProposalModel from './models/open_space_proposal_model.js';
 import bugReportModel from './models/bug_report_model.js';
 import contestEntryModel from './models/contest_entry_model.js';
 import callVoteModel from './models/call_vote_model.js';
+import editorialApprovalModel from './models/editorial_approval_model.js';
 import userModelForPhotos from './models/user_model.js';
 import { syncUserPhoto } from './utils/userPhoto.js';
 import userNotificationModel from './models/user_notification_model.js';
@@ -403,6 +404,8 @@ Promise.all([
         await userNotificationModel.sync();
         // «Propón una actividad» (migration 041).
         await activityProposalModel.sync();
+        // «Editorial»: who approved each one (migration 049).
+        await editorialApprovalModel.sync();
     } catch (err) {
         console.error('Error ensuring added columns:', err.message);
     }

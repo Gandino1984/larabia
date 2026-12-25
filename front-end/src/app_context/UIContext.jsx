@@ -35,6 +35,8 @@ export const UIProvider = ({ children }) => {
   const [galleryView, setGalleryView] = useState({ exhibitionId: null, chat: false, tab: 'works', conversationId: null, forUser: null, focusPiece: null, focusWork: null, focusComments: false });
   const [showWorkshopDetail, setShowWorkshopDetail] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  // «Editorial» (Más › Editorial): the magazine's editorials, for everyone.
+  const [showEditorial, setShowEditorial] = useState(false);
   // The legal pages (components/legal/LegalPage.jsx): 'aviso' | 'privacidad' | 'cuota'.
   const [showLegal, setShowLegal] = useState(false);
   const [legalDoc, setLegalDoc] = useState('aviso');
@@ -55,6 +57,9 @@ export const UIProvider = ({ children }) => {
   // proyecto»); closing that form returns to the project's page.
   const [editorProjectToEdit, setEditorProjectToEdit] = useState(null);
   const [editorReturnTo, setEditorReturnTo] = useState('home');
+  // What a new publication starts as: 'editorial' when the creator is opened
+  // from the Editorial page («Escribir una editorial»); null otherwise.
+  const [editorPreset, setEditorPreset] = useState(null);
 
   // Selected data for views
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState(null);
@@ -161,6 +166,7 @@ export const UIProvider = ({ children }) => {
     setShowExhibition(false);
     setShowMyGallery(false);
     setShowAbout(false);
+    setShowEditorial(false);
     setShowLegal(false);
     setShowAdmin(false);
     setShowWorkshopEditor(false);
@@ -178,6 +184,7 @@ export const UIProvider = ({ children }) => {
     else if (showProjectDetail) setPreviousView('projectDetail');
     // A convocatoria's page (its published works).
     else if (showWorkshopDetail) setPreviousView('workshopDetail');
+    else if (showEditorial) setPreviousView('editorial');
     resetAllViews();
     setShowArticleDetail(true);
   };
@@ -187,6 +194,7 @@ export const UIProvider = ({ children }) => {
     else if (showArticlesList) setPreviousView('articlesList');
     else if (showEditor) setPreviousView('editor');
     else if (showProjectDetail) setPreviousView('projectDetail');
+    else if (showEditorial) setPreviousView('editorial');
     resetAllViews();
     setShowArticleDetail(true);
   };
@@ -240,6 +248,9 @@ export const UIProvider = ({ children }) => {
         resetAllViews();
         setShowWorkshopDetail(true);
         break;
+      case 'editorial':
+        navigateToEditorial();
+        break;
       case 'home':
       default:
         navigateToHome();
@@ -252,6 +263,18 @@ export const UIProvider = ({ children }) => {
     setOpenEditorToEdit(false);
     setEditorInitialView('wizard');
     setEditorReturnTo('home');
+    setEditorPreset(null);
+    setShowEditor(true);
+  };
+
+  // «Escribir una editorial» (the Editorial page): the creator, starting an
+  // editorial; closing it returns to the Editorial page.
+  const navigateToEditorialEditor = () => {
+    resetAllViews();
+    setOpenEditorToEdit(false);
+    setEditorInitialView('wizard');
+    setEditorReturnTo('editorial');
+    setEditorPreset('editorial');
     setShowEditor(true);
   };
 
@@ -260,6 +283,7 @@ export const UIProvider = ({ children }) => {
     setOpenEditorToEdit(true);
     setEditorInitialView('wizard');
     setEditorReturnTo('home');
+    setEditorPreset(null);
     setShowEditor(true);
   };
 
@@ -270,6 +294,7 @@ export const UIProvider = ({ children }) => {
     setEditorInitialView('mine');
     setEditorReturnTo('project');
     setEditorProjectToEdit(project);
+    setEditorPreset(null);
     setShowEditor(true);
   };
 
@@ -280,6 +305,7 @@ export const UIProvider = ({ children }) => {
     setOpenEditorToEdit(false);
     setEditorInitialView('mine');
     setEditorReturnTo(from);
+    setEditorPreset(null);
     setShowEditor(true);
   };
 
@@ -449,6 +475,12 @@ export const UIProvider = ({ children }) => {
     setShowAbout(true);
   };
 
+  const navigateToEditorial = () => {
+    setPreviousView('home');
+    resetAllViews();
+    setShowEditorial(true);
+  };
+
   const navigateToLegal = (doc = 'aviso') => {
     setPreviousView('home');
     resetAllViews();
@@ -600,6 +632,11 @@ export const UIProvider = ({ children }) => {
     adminTab,
     showAbout,
     navigateToAbout,
+    showEditorial,
+    navigateToEditorial,
+    navigateToEditorialEditor,
+    editorPreset,
+    setEditorPreset,
     showLegal,
     legalDoc,
     navigateToLegal,

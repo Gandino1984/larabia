@@ -46,6 +46,7 @@ const inAnySection = (pub, keys) => keys.some((key) => inSection(pub, key));
 // Which part of Barrio a card comes from (its grey badge): the menu section
 // ('openmic', 'microperfiles', 'gallery', 'talleres') or 'contests'.
 function barrioSectionOf(kind, raw) {
+  if (kind === 'editorial') return 'editorial';
   if (kind === 'workshop') return 'talleres';
   if (kind === 'contest') return 'contests';
   if (kind === 'exhibition') return 'gallery';
@@ -80,6 +81,9 @@ const PREVIEW_SECTIONS = [
     includeWorkshops: true,
     // The Galería's exhibitions (Galería is under Barrio in the menu).
     includeExhibitions: true,
+    // The magazine's editorials (Más › Editorial; the association's decision,
+    // 2026-12-25).
+    includeEditorials: true,
   },
   {
     id: 'no-ficcion',
@@ -109,12 +113,17 @@ function SectionPreviews() {
   const { workshops, fetchWorkshops, setSelectedWorkshop } = useWorkshop();
   const { navigateToArticle, navigateToProjectDetail, navigateToWorkshopDetail, navigateToExhibition } = useUI();
   const [exhibitions, setExhibitions] = useState([]);
+  // Editorials aren't among the articles: asked by their category.
+  const [editorials, setEditorials] = useState([]);
 
   // Projects and workshops aren't loaded by default on the home page; fetch once.
   useEffect(() => {
     fetchProjects();
     fetchWorkshops();
     axiosInstance.get('/gallery').then((res) => setExhibitions(res.data?.data || [])).catch(() => setExhibitions([]));
+    axiosInstance.get('/magazine-article/', { params: { category: 'editorial' } })
+      .then((res) => setEditorials((res.data?.data || []).filter((a) => a.status_article === 'published')))
+      .catch(() => setEditorials([]));
   }, [fetchProjects, fetchWorkshops]);
 
   const handleItemClick = useCallback(async (item) => {
@@ -132,7 +141,8 @@ function SectionPreviews() {
       navigateToExhibition(item.raw.id_exhibition);
       return;
     }
-    // Article: mirror the hero/card open path so the detail has full data.
+    // Article (an editorial too): mirror the hero/card open path so the detail
+    // has full data.
     setSelectedArticle(item.raw);
     if (item.raw?.id_article && fetchArticleById) {
       await fetchArticleById(item.raw.id_article);
@@ -178,6 +188,17 @@ function SectionPreviews() {
           }))
         : [];
 
+      const editorialItems = sec.includeEditorials
+        ? editorials.map((a) => ({
+            key: `editorial-${a.id_article}`,
+            kind: 'editorial',
+            title: a.title_article,
+            description: a.excerpt_article,
+            image: resolveImage(a.cover_image_article),
+            raw: a,
+          }))
+        : [];
+
       const exhibitionItems = sec.includeExhibitions
         ? exhibitions.map((ex) => ({
             key: `exhibition-${ex.id_exhibition}`,
@@ -189,15 +210,15 @@ function SectionPreviews() {
           }))
         : [];
 
-      // Where each card comes from (Barrio); a workshop's or contest's kind
-      // badge would only repeat it.
-      const items = [...projectItems, ...articleItems, ...workshopItems, ...exhibitionItems].map((item) => {
+      // Where each card comes from (Barrio); a workshop's, contest's or
+      // editorial's kind badge would only repeat it.
+      const items = [...projectItems, ...articleItems, ...editorialItems, ...workshopItems, ...exhibitionItems].map((item) => {
         const section = sec.sectionOf ? sectionName(sec.sectionOf(item.kind, item.raw)) : null;
-        return section ? { ...item, section, hideKind: item.kind === 'workshop' || item.kind === 'contest' } : item;
+        return section ? { ...item, section, hideKind: ['workshop', 'contest', 'editorial'].includes(item.kind) } : item;
       });
       return { id: sec.id, title: t(sec.titleKey), items };
     });
-  }, [projects, allArticles, workshops, exhibitions, t, sectionName]);
+  }, [projects, allArticles, workshops, exhibitions, editorials, t, sectionName]);
 
   const visibleSections = sections.filter((s) => s.items.length > 0);
   if (visibleSections.length === 0) return null;

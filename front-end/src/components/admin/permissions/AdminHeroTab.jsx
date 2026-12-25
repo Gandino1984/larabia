@@ -32,7 +32,7 @@ function AdminHeroTab() {
   const { currentUser } = useAuth();
   const { showSuccess, showError, navigateToHome } = useUI();
   const { fetchFeaturedArticles } = useMagazine();
-  const [data, setData] = useState({ max: 10, featured: [], liked: [], exhibitions: [] });
+  const [data, setData] = useState({ max: 10, featured: [], liked: [], exhibitions: [], editorials: [] });
   const [order, setOrder] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,7 @@ function AdminHeroTab() {
     try {
       const res = await axiosInstance.get('/magazine-article/hero', auth);
       const d = res.data?.data || {};
-      setData({ max: 10, featured: [], liked: [], exhibitions: [], ...d });
+      setData({ max: 10, featured: [], liked: [], exhibitions: [], editorials: [], ...d });
       setOrder(d.featured || []);
     } catch (err) {
       showError(err.response?.data?.error || t('admin.hero.loadError', 'No se pudo cargar la portada'));
@@ -244,6 +244,19 @@ function AdminHeroTab() {
               <span className="admin-hero__dirty" role="status">{t('admin.hero.unsaved', 'Hay cambios sin guardar')}</span>
             </>
           )}
+        </div>
+      )}
+
+      {/* Editorials (Más › Editorial): only a super admin puts one in the hero. */}
+      {data.editorials.filter((a) => !inHero.has(heroKey(a))).length > 0 && (
+        <div className="admin-hero__section">
+          <h3>{t('admin.hero.editorialsTitle', 'Editoriales')}</h3>
+          <p className="admin-hero__hint">
+            {t('admin.hero.editorialsHint', 'Las editoriales publicadas que no están en la portada. Destaca una para que salga entre las historias.')}
+          </p>
+          <ul className="admin-hero__list admin-hero__list--plain">
+            {data.editorials.filter((a) => !inHero.has(heroKey(a))).map((a) => suggestionRow(a, { icon: <Pin size={15} />, label: t('admin.hero.pin', 'Destacar') }))}
+          </ul>
         </div>
       )}
 

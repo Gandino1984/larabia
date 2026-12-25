@@ -15,6 +15,9 @@ const PendingReviewContext = createContext(null);
 export const PendingReviewProvider = ({ children }) => {
   const { currentUser, isSuperAdmin, isAdmin } = useAuth();
   const [pendingArticles, setPendingArticles] = useState([]);
+  // Editorials waiting for review: EVERY super admin approves them (each one
+  // says who has — editorial_review; back-end utils/editorialReview.js).
+  const [pendingEditorials, setPendingEditorials] = useState([]);
   const [pendingProjects, setPendingProjects] = useState([]);
   // Contests (Talleres) by admins, waiting for a super admin.
   const [pendingContests, setPendingContests] = useState([]);
@@ -39,6 +42,7 @@ export const PendingReviewProvider = ({ children }) => {
   const refresh = useCallback(async () => {
     if (!isSuperAdmin || !currentUser?.id_user) {
       setPendingArticles([]);
+      setPendingEditorials([]);
       setPendingProjects([]);
       setPendingContests([]);
       setSectionRequestArticles([]);
@@ -61,6 +65,7 @@ export const PendingReviewProvider = ({ children }) => {
       ]);
       if (articlesRes.status === 'fulfilled' && !articlesRes.value.data.error) {
         setPendingArticles(articlesRes.value.data.data || []);
+        setPendingEditorials(articlesRes.value.data.editorials || []);
         setSectionRequestArticles(articlesRes.value.data.sectionRequests || []);
       }
       if (projectsRes.status === 'fulfilled' && !projectsRes.value.data.error) {
@@ -129,13 +134,17 @@ export const PendingReviewProvider = ({ children }) => {
     return () => { clearInterval(timer); window.removeEventListener('focus', refreshActivityProposals); };
   }, [reviewsActivities, refreshActivityProposals]);
 
+  // An editorial counts for the super admins who haven't approved it yet.
+  const editorialsForMe = pendingEditorials.filter((e) => !e.editorial_review?.approved_by_me).length;
   const totalPending = pendingArticles.length + pendingProjects.length + pendingContests.length
-    + sectionRequestArticles.length + sectionRequestProjects.length;
+    + sectionRequestArticles.length + sectionRequestProjects.length + editorialsForMe;
   // Everything waiting for the super admin (the Admin badge in the header).
   const totalAttention = totalPending + newProposals + galleryPending + newReports + (isSuperAdmin ? newActivityProposals : 0);
 
   const value = {
     pendingArticles,
+    pendingEditorials,
+    editorialsForMe,
     pendingProjects,
     pendingContests,
     sectionRequestArticles,
