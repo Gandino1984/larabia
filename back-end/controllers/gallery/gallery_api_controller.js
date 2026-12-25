@@ -54,6 +54,10 @@ contentReview.registerKind('exhibition', {
     reason: 'rejection_reason_exhibition',
     onPublish: () => ({ review_seen_exhibition: false }),
     onReturn: () => ({ review_seen_exhibition: false }),
+    // The bell's notices: its title, or its artist's name; they open Admin › Galería.
+    titleOf: async (ex) => ex.title || (await user_model.findByPk(ex.user_id, { attributes: ['name_user'] }))?.name_user,
+    labelOf: () => 'exhibition',
+    adminTab: 'gallery',
     afterPublish: async (ex) => {
         await gallery_work_model.update(
             { status_work: 'approved', rejection_reason: null, reviewed_at: new Date(), review_seen: true },

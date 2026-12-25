@@ -22,7 +22,7 @@ import { sameKey, sectionLabel } from '../../utils/sections';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
-import { useMagazine } from '../../app_context/MagazineContext';
+import axiosInstance from '../../utils/axiosConfig';
 import { useAuthorPhoto } from '../../app_context/AuthorContext';
 import { canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import LocationPicker from '../maps/LocationPicker';
@@ -57,7 +57,9 @@ function WorkshopEditor() {
     workshops, fetchWorkshops, fetchWorkshopById, createWorkshop, updateWorkshop,
     uploadWorkshopCover, deleteWorkshop, setSelectedWorkshop
   } = useWorkshop();
-  const { editors, fetchEditors } = useMagazine();
+  // Who can teach it: the team and the Galería's artists (super admins: also
+  // the authors and artists invited who haven't answered) — GET /hosts.
+  const [hosts, setHosts] = useState([]);
   const canCreate = isAdmin || isSuperAdmin;
   // A convocatoria's section: where the works it accepts are published.
   const sectionCatalog = useSectionCatalog();
@@ -80,7 +82,13 @@ function WorkshopEditor() {
   const [halfTyped, setHalfTyped] = useState({ date_day: false, date_time: false });
   const blobRef = useRef(null);
 
-  useEffect(() => { fetchWorkshops(); fetchEditors(); }, [fetchWorkshops, fetchEditors]);
+  useEffect(() => { fetchWorkshops(); }, [fetchWorkshops]);
+  useEffect(() => {
+    if (!currentUser?.id_user) return;
+    axiosInstance.get('/magazine-workshop/hosts', { headers: { 'x-user-id': currentUser.id_user } })
+      .then((res) => setHosts(res.data?.data || []))
+      .catch(() => setHosts([]));
+  }, [currentUser?.id_user]);
   useEffect(() => () => { if (blobRef.current) URL.revokeObjectURL(blobRef.current); }, []);
 
   // Load a workshop into the form (the list's copy may lack fields: the
@@ -273,7 +281,7 @@ function WorkshopEditor() {
   const addAuthor = (rawId) => {
     const id = parseInt(rawId, 10);
     if (!id || authors.some((a) => a.id_user === id)) return;
-    const ed = editors.find((e) => e.id_user === id);
+    const ed = hosts.find((e) => e.id_user === id);
     if (ed) {
       setAuthors((prev) => [...prev, { id_user: ed.id_user, name_user: ed.name_user, image_user: ed.image_user }]);
       setDirty(true);
@@ -704,8 +712,12 @@ function WorkshopEditor() {
           <label htmlFor="ws-add-host" className="workshop-editor__sr">{contest ? t('contests.editor.addOrganizer', '+ Añadir a la organización') : t('workshops.form.addHost', '+ Añadir tallerista')}</label>
           <select id="ws-add-host" value="" onChange={(e) => { if (e.target.value) addAuthor(e.target.value); }}>
             <option value="">{contest ? t('contests.editor.addOrganizer', '+ Añadir a la organización') : t('workshops.form.addHost', '+ Añadir tallerista')}</option>
-            {editors.filter((e) => !authors.some((a) => a.id_user === e.id_user)).map((ed) => (
-              <option key={ed.id_user} value={ed.id_user}>{ed.name_user}</option>
+            {hosts.filter((e) => !authors.some((a) => a.id_user === e.id_user)).map((ed) => (
+              <option key={ed.id_user} value={ed.id_user}>
+                {ed.name_user}
+                {ed.kind === 'artist' ? ` · ${t('workshops.editor.hostArtist', 'artista')}`
+                  : ed.kind === 'invited' ? ` · ${t('workshops.editor.hostInvited', 'invitación pendiente')}` : ''}
+              </option>
             ))}
           </select>
         </div>

@@ -19,13 +19,17 @@
 //     more → the pending items wait for them too; one less → the pending
 //     items they were holding are settled (settleAllPending).
 // Approvals: content_approvals (kind, item_id, user_id).
+// The bell: when something goes into review (sent, or published and changed),
+// every other super admin gets a notice (user_notifications) — tellSuperAdmins.
 import user_model from "../models/user_model.js";
 import content_approval_model from "../models/content_approval_model.js";
+import user_notification_model from "../models/user_notification_model.js";
 import magazine_article_model from "../models/magazine_article_model.js";
 import magazine_project_model from "../models/magazine_project_model.js";
 import magazine_workshop_model from "../models/magazine_workshop_model.js";
 import { roleSnapshot } from "./authHelper.js";
 import { sectionsOnApproval } from "./sections.js";
+import { isEditorial } from "./editorialReview.js";
 
 // How each kind keeps its review: its status column and values ('returned'
 // = sent back / not in review: edited freely), what publishing and returning
@@ -37,13 +41,17 @@ const KINDS = {
         reason: 'rejection_reason',
         // The sections its author asked for come with it (utils/sections.js;
         // an approver's choice, when given, goes in `extra`).
-        onPublish: (item) => ({ date_published: item.date_published || new Date(), ...sectionsOnApproval('article', item) })
+        onPublish: (item) => ({ date_published: item.date_published || new Date(), ...sectionsOnApproval('article', item) }),
+        titleOf: (item) => item.title_article,
+        labelOf: (item) => (isEditorial(item) ? 'editorial' : 'article')
     },
     project: {
         model: magazine_project_model, id: 'id_project', active: 'active_project',
         status: 'status_project', PENDING: 'pending_approval', PUBLISHED: 'published', RETURNED: 'draft',
         reason: 'rejection_reason',
-        onPublish: (item) => ({ date_published: item.date_published || new Date(), ...sectionsOnApproval('project', item) })
+        onPublish: (item) => ({ date_published: item.date_published || new Date(), ...sectionsOnApproval('project', item) }),
+        titleOf: (item) => item.title_project,
+        labelOf: () => 'project'
     },
     // Workshops and open calls (magazine_workshops; review_seen_workshop: its
     // creator hears of the decision in the bell).
@@ -52,7 +60,9 @@ const KINDS = {
         status: 'review_status_workshop', PENDING: 'pending', PUBLISHED: 'approved', RETURNED: 'rejected',
         reason: 'rejection_reason_workshop',
         onPublish: () => ({ review_seen_workshop: false }),
-        onReturn: () => ({ review_seen_workshop: false })
+        onReturn: () => ({ review_seen_workshop: false }),
+        titleOf: (item) => item.title_workshop,
+        labelOf: (item) => (item.kind_workshop === 'contest' ? 'contest' : 'workshop')
     }
 };
 
@@ -125,6 +135,37 @@ export async function withReviewStates(kind, list, viewerId = null) {
 }
 
 const clearApprovals = (kind, id) => content_approval_model.destroy({ where: { kind, item_id: id } });
+
+/**
+ * The bell: `item` went into review (how: 'sent' — sent to review; 'changed'
+ * — it was published and someone changed it). Every super admin but `actor`
+ * gets a notice, kept until they delete it, that opens Admin › Pendientes
+ * (Admin › Galería for an exhibition). Never fails the request.
+ */
+async function tellSuperAdmins(kind, item, actor, how) {
+    try {
+        const spec = specOf(kind);
+        const admins = (await superAdmins()).filter((a) => a.id_user !== actor?.id_user);
+        if (!admins.length) return;
+        const title = String((spec.titleOf ? await spec.titleOf(item) : '') || '—').slice(0, 200);
+        const label = spec.labelOf ? spec.labelOf(item) : kind;
+        const stamp = Date.now();
+        const payload = {
+            title: { k: 'notifications.reviewPending.title', o: { title } },
+            message: { k: `notifications.reviewPending.${how}.${label}`, o: { name: actor?.name_user || '' } },
+            target: { kind: 'admin', tab: spec.adminTab || 'pending' }
+        };
+        await user_notification_model.bulkCreate(admins.map((a) => ({
+            user_id: a.id_user,
+            notif_key: `review-${kind}-${item[spec.id]}-${stamp}`,
+            type_notification: 'review-pending',
+            payload_notification: payload,
+            event_at: new Date(stamp)
+        })), { ignoreDuplicates: true });
+    } catch (err) {
+        console.warn('[review] bell notices:', err.message);
+    }
+}
 const approveAs = async (kind, id, user) => {
     if (!user || !roleSnapshot(user).isSuperAdmin) return;
     await content_approval_model.findOrCreate({ where: { kind, item_id: id, user_id: user.id_user } });
@@ -174,7 +215,9 @@ export async function submit(kind, item, user, extra = null) {
     await clearApprovals(kind, item[spec.id]);
     await item.update({ [spec.status]: spec.PENDING, [spec.reason]: null });
     await approveAs(kind, item[spec.id], user);
-    return { published: await settle(kind, item, extra) };
+    const published = await settle(kind, item, extra);
+    if (!published) await tellSuperAdmins(kind, item, user, 'sent');
+    return { published };
 }
 
 /**
@@ -225,7 +268,11 @@ export async function reopenAfterEdit(kind, id, user) {
     await clearApprovals(kind, id);
     if (status !== spec.PENDING) await item.update({ [spec.status]: spec.PENDING, [spec.reason]: null });
     await approveAs(kind, id, user);
-    return { reopened: true, published: await settle(kind, item) };
+    const published = await settle(kind, item);
+    // Published and changed: it needs everyone again (a pending one edited
+    // again doesn't send more notices — block by block, it would flood).
+    if (!published && status === spec.PUBLISHED) await tellSuperAdmins(kind, item, user, 'changed');
+    return { reopened: true, published };
 }
 
 /** After the super admins changed (one less): settle every pending item. */

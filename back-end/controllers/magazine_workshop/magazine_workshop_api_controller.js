@@ -7,6 +7,7 @@ import workshop_author_model from "../../models/workshop_author_model.js";
 import workshop_invitation_model from "../../models/workshop_invitation_model.js";
 import workshop_payment_model from "../../models/workshop_payment_model.js";
 import user_model from "../../models/user_model.js";
+import { Op } from "sequelize";
 import { stripe, paymentsPublic } from "../../utils/stripeClient.js";
 import { priceOf } from "./magazine_workshop_controller.js";
 import { allowanceOf, standingOn } from "./workshop_allowance.js";
@@ -576,7 +577,9 @@ async function manage(req, res, run) {
 // own place with "Reservar plaza".
 const inviteParticipant = (req, res) => manage(req, res, (id, userId, manager) => {
     if (userId === manager.id_user) return { error: 'Para apuntarte tú, usa «Reservar plaza»' };
-    return magazineWorkshopController.inviteUser(id, userId, manager.id_user);
+    // Super admins invite anyone with an account, socio/a or not, even to a
+    // workshop for socios/as: the place is given (2026-12-25).
+    return magazineWorkshopController.inviteUser(id, userId, manager.id_user, { anyone: roleSnapshot(manager).isSuperAdmin });
 });
 
 const withdrawInvitation = (req, res) => manage(req, res,
@@ -688,7 +691,8 @@ async function searchUsers(req, res) {
         const { id_workshop } = req.params;
         const manager = await requireWorkshopManager(req, res, id_workshop);
         if (!manager) return;
-        const result = await magazineWorkshopController.searchUsers(id_workshop, req.query.q);
+        // A super admin invites anyone with an account (inviteParticipant).
+        const result = await magazineWorkshopController.searchUsers(id_workshop, req.query.q, { anyone: roleSnapshot(manager).isSuperAdmin });
         if (result.error) return res.status(400).json(result);
         res.json({ error: null, data: result.data });
     } catch (err) {
@@ -729,11 +733,18 @@ async function respondInvitation(req, res) {
         const response = req.body?.response;
         if (!['accept', 'decline'].includes(response)) return res.status(400).json({ error: 'Respuesta no válida' });
         let workshop = null;
+        // Invited by a super admin: a place given — whoever it is (socio/a or
+        // not) accepts it just signed in (2026-12-25).
+        let given = false;
         if (response === 'accept') {
-            const invitation = await workshop_invitation_model.findByPk(Number(req.params.id_invitation) || 0, { attributes: ['workshop_id'] });
-            if (invitation) workshop = await magazine_workshop_model.findByPk(invitation.workshop_id, { attributes: ['id_workshop', 'free_workshop'] });
+            const invitation = await workshop_invitation_model.findByPk(Number(req.params.id_invitation) || 0, { attributes: ['workshop_id', 'inviter_user_id'] });
+            if (invitation) {
+                workshop = await magazine_workshop_model.findByPk(invitation.workshop_id, { attributes: ['id_workshop', 'free_workshop'] });
+                const inviter = invitation.inviter_user_id ? await user_model.findByPk(invitation.inviter_user_id, { attributes: ['id_user', 'is_super_admin'] }) : null;
+                given = roleSnapshot(inviter).isSuperAdmin;
+            }
         }
-        const user = response === 'accept'
+        const user = response === 'accept' && !given
             ? await requireWorkshopAccess(req, res, workshop)
             : await getRequestUser(req);
         if (!user) {
@@ -761,6 +772,52 @@ async function markResponsesSeen(req, res) {
     } catch (err) {
         console.error("-> workshop api markResponsesSeen() - Error =", err);
         res.status(500).json({ error: "Error al actualizar las notificaciones", details: err.message });
+    }
+}
+
+// ── Who can teach a workshop ──
+
+/**
+ * GET /hosts — the team (editors, admins, super admins) and the visual
+ * artists: who can be a workshop's tallerista (or a contest's organiser) —
+ * the workshop editor's list. Super admins also get the authors and artists
+ * they invited who haven't answered yet (`invited`), to credit them from the
+ * start. The team only (canCreateContent).
+ */
+async function hosts(req, res) {
+    try {
+        const user = await getRequestUser(req);
+        const role = roleSnapshot(user);
+        if (!user || !role.canCreateContent) {
+            return res.status(403).json({ error: 'Solo el equipo de la revista puede hacer esto', code: 'creator_required' });
+        }
+        const rows = await user_model.findAll({
+            where: {
+                [Op.or]: [
+                    { is_editor: true }, { is_admin: true }, { is_super_admin: true }, { is_artist: true },
+                    ...(role.isSuperAdmin ? [{ author_invite_status: 'pending' }, { artist_invite_status: 'pending' }] : [])
+                ]
+            },
+            attributes: ['id_user', 'name_user', 'image_user', 'is_editor', 'is_admin', 'is_super_admin', 'is_artist', 'author_invite_status', 'artist_invite_status'],
+            order: [['name_user', 'ASC']]
+        });
+        const flag = (v) => v === true || v === 1;
+        res.json({
+            error: null,
+            data: rows.map((u) => {
+                const team = flag(u.is_editor) || flag(u.is_admin) || flag(u.is_super_admin);
+                return {
+                    id_user: u.id_user,
+                    name_user: u.name_user,
+                    image_user: u.image_user,
+                    // 'team' | 'artist' | 'invited' (hasn't answered an invitation yet)
+                    kind: team ? 'team' : flag(u.is_artist) ? 'artist' : 'invited'
+                };
+            })
+        });
+    } catch (err) {
+        console.error("-> workshop api hosts() - Error =", err);
+        res.status(500).json({ error: "Error al cargar las personas", details: err.message });
     }
 }
 
@@ -811,6 +868,7 @@ async function markReviewsSeen(req, res) {
 
 export default {
     pendingContests,
+    hosts,
     approveContest: reviewContest('approve'),
     rejectContest: reviewContest('reject'),
     markReviewsSeen,

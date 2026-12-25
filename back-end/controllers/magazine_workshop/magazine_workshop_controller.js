@@ -670,11 +670,12 @@ async function managementState(id_workshop) {
     };
 }
 
-// Invite someone (in a free workshop anyone; otherwise socios/as and the
-// magazine team). The invitation
-// holds a place until they accept (→ booking) or decline. Inviting again
-// after a "no" sends a new invitation.
-async function inviteUser(id_workshop, inviteeId, inviterId) {
+// Invite someone (in a free workshop anyone; otherwise socios/as and super
+// admins — and anyone with an account when a super admin invites, 2026-12-25:
+// the place is given, not paid). The invitation holds a place until they
+// accept (→ booking) or decline. Inviting again after a "no" sends a new
+// invitation.
+async function inviteUser(id_workshop, inviteeId, inviterId, { anyone = false } = {}) {
     try {
         const workshop = await magazine_workshop_model.findByPk(id_workshop);
         if (!workshop || !workshop.active_workshop) return { error: "Taller no encontrado" };
@@ -688,7 +689,7 @@ async function inviteUser(id_workshop, inviteeId, inviterId) {
         if (participant) return { error: "Esta persona ya participa en el taller" };
         const existing = await workshop_invitation_model.findOne({ where: { workshop_id: id_workshop, invitee_user_id: inviteeId } });
         if (existing?.status === 'pending') return { error: "Esta persona ya tiene una invitación pendiente" };
-        if (!(await bookableUserIds([user], { free: !!workshop.free_workshop })).has(user.id_user)) {
+        if (!anyone && !(await bookableUserIds([user], { free: !!workshop.free_workshop })).has(user.id_user)) {
             return { error: "Solo se puede invitar a socios/as de la revista", code: 'not_subscriber' };
         }
         const count = await workshop_reservation_model.count({ where: { workshop_id: id_workshop } });
@@ -855,7 +856,9 @@ async function unblockUser(id_workshop, userId) {
 
 // People to invite / block, by name (id, name and photo only), marked
 // when they already take part or are blocked.
-async function searchUsers(id_workshop, query) {
+// `anyone`: a super admin searches — they invite anyone with an account
+// (can_book for all; is_member still says who's a socio/a).
+async function searchUsers(id_workshop, query, { anyone = false } = {}) {
     try {
         const q = String(query || '').trim();
         if (q.length < 2) return { data: [] };
@@ -884,7 +887,8 @@ async function searchUsers(id_workshop, query) {
                 image_user: u.image_user,
                 is_participant: reservedSet.has(u.id_user),
                 is_blocked: blockedSet.has(u.id_user),
-                can_book: bookable.has(u.id_user),
+                can_book: anyone || bookable.has(u.id_user),
+                is_member: bookable.has(u.id_user),
                 invitation_status: invitationStatus.get(u.id_user) || null
             }))
         };

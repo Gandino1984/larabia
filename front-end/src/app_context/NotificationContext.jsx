@@ -192,10 +192,13 @@ export const NotificationProvider = ({ children }) => {
   useEffect(() => {
     sentKeys.current = new Set();
     loadInbox();
-    // Another device may have read or deleted some.
+    // Another device may have read or deleted some; and the server leaves
+    // some itself (super admins: something waiting for their approval —
+    // back-end utils/review.js): every minute too.
     window.addEventListener('focus', loadInbox);
-    return () => window.removeEventListener('focus', loadInbox);
-  }, [loadInbox]);
+    const timer = userHeaders ? setInterval(loadInbox, 60 * 1000) : null;
+    return () => { window.removeEventListener('focus', loadInbox); if (timer) clearInterval(timer); };
+  }, [loadInbox, userHeaders]);
   // Saves the ones not kept yet (once each per session); the answer is the whole list.
   const saveToInbox = useCallback(async (items) => {
     if (!userHeaders) return;

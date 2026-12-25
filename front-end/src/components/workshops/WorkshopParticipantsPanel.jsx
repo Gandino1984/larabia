@@ -44,7 +44,7 @@ export function Person({ person, you, sub }) {
 
 function WorkshopParticipantsPanel({ workshop }) {
   const { t } = useTranslation();
-  const { currentUser } = useAuth();
+  const { currentUser, isSuperAdmin } = useAuth();
   const { searchWorkshopUsers, manageWorkshopParticipant, respondExtraSpot } = useWorkshop();
   const id = workshop.id_workshop;
   const participants = workshop.participants || [];
@@ -216,6 +216,8 @@ function WorkshopParticipantsPanel({ workshop }) {
             ? t('contests.manage.blockHint', 'En las convocatorias no hay invitaciones: cada persona se inscribe. Busca a alguien por su nombre para impedir que se inscriba.')
             : isFreeWorkshop(workshop)
             ? t('workshops.manage.inviteHintFree', 'Cualquier persona con cuenta en la revista: el taller es gratuito. Recibirán una notificación para aceptar o rechazar.')
+            : isSuperAdmin
+            ? t('workshops.manage.inviteHintSuperAdmin', 'Como super admin puedes invitar a cualquier persona con cuenta, sea o no socia: la plaza es gratis para ella. Recibirán una notificación para aceptar o rechazar.')
             : t('workshops.manage.inviteHint', 'Solo socios/as de la revista (o del equipo). Recibirán una notificación para aceptar o rechazar.')}
         </p>
         <div className="workshop-people__search">
@@ -260,14 +262,23 @@ function WorkshopParticipantsPanel({ workshop }) {
                   ) : u.id_user === me || contest ? null : !u.can_book ? (
                     <span className="workshop-people__tag workshop-people__tag--muted">{t('workshops.manage.notSubscriber', 'No es socio/a')}</span>
                   ) : (
-                    btn('invite', u, {
-                      icon: UserPlus,
-                      label: u.invitation_status === 'declined'
-                        ? t('workshops.manage.reinvite', 'Volver a invitar')
-                        : t('workshops.manage.invite', 'Invitar'),
-                      disabled: workshop.is_full,
-                      title: workshop.is_full ? t('workshops.manage.full', 'Taller completo: amplía el aforo para invitar a más personas.') : undefined
-                    })
+                    <>
+                      {/* A super admin invites anyone (the place is given):
+                          who isn't a socio/a, said beside it. */}
+                      {u.is_member === false && !workshop.free_workshop && (
+                        <span className="workshop-people__tag workshop-people__tag--muted" title={t('workshops.manage.notSubscriberInviteHint', 'Como super admin puedes invitarla igualmente: la plaza es gratis para ella.')}>
+                          {t('workshops.manage.notSubscriber', 'No es socio/a')}
+                        </span>
+                      )}
+                      {btn('invite', u, {
+                        icon: UserPlus,
+                        label: u.invitation_status === 'declined'
+                          ? t('workshops.manage.reinvite', 'Volver a invitar')
+                          : t('workshops.manage.invite', 'Invitar'),
+                        disabled: workshop.is_full,
+                        title: workshop.is_full ? t('workshops.manage.full', 'Taller completo: amplía el aforo para invitar a más personas.') : undefined
+                      })}
+                    </>
                   )}
                   {!u.is_blocked && u.id_user !== me && btn('block', u, { icon: Ban, label: t('workshops.manage.block', 'Bloquear'), danger: true })}
                 </div>
