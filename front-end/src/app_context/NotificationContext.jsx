@@ -19,8 +19,8 @@
 //    workshop this user manages — «Abrir plaza» / «Rechazar»; until answered.
 //  - workshop-spot-answer:  the answer to the user's own request (until the
 //    bell is opened).
-//  - contest-review:  a super admin published or sent back a contest the
-//    user created (until the bell is opened).
+//  - contest-review:  a contest or workshop this user created was published
+//    or sent back (until the bell is opened).
 //  - author-invite:  a super admin signed the user up as an author
 //    (AuthorInvitationContext) — Aceptar / Rechazar; stays until answered.
 //  - gallery-invite:  invited to the Galería as a visual artist
@@ -733,7 +733,10 @@ export const NotificationProvider = ({ children }) => {
           keep: true,
           target: { kind: approved ? 'workshop' : 'workshop-edit', id: r.id_workshop },
           ts: r.updated_at ? tsOf(r.updated_at) : Date.now(),
-          title: approved ? tx('notifications.contestApproved.title') : tx('notifications.contestRejected.title'),
+          // A workshop too (every super admin reviews both — back-end utils/review.js).
+          title: r.kind_workshop === 'contest'
+            ? (approved ? tx('notifications.contestApproved.title') : tx('notifications.contestRejected.title'))
+            : (approved ? tx('notifications.workshopApproved.title') : tx('notifications.workshopRejected.title')),
           message: approved || !r.rejection_reason_workshop
             ? `«${title}»`
             : tx('notifications.contestRejected.message', { title, reason: r.rejection_reason_workshop }),

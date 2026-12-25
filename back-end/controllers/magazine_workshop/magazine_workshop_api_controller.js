@@ -10,6 +10,7 @@ import user_model from "../../models/user_model.js";
 import { stripe, paymentsPublic } from "../../utils/stripeClient.js";
 import { priceOf } from "./magazine_workshop_controller.js";
 import { allowanceOf, standingOn } from "./workshop_allowance.js";
+import * as review from "../../utils/review.js";
 import { hasStarted, sameStart, paidPlaceOf, refundPayment, refundPlaceOf, refundWorkshop, offerRefunds, tellPlace, unpaidBookers, tellBookers, later, REFUND_FAILED } from "./workshop_refunds.js";
 
 /**
@@ -141,13 +142,14 @@ function contestForViewer(w, manages) {
     return w.contest_phase === 'resolved' ? rest : { ...rest, awards_workshop: awardsWithoutWinners(w.awards_workshop) };
 }
 
-// Contests waiting for review (or sent back) are seen only by their managers
-// and the super admins.
+// Workshops and contests waiting for review (or sent back) are seen only by
+// their managers and the super admins — and, if one was published and went
+// back to review, by whoever already has a place in it (utils/review.js).
 async function shapeForViewer(list, user) {
     const out = [];
     for (const w of list) {
         const manages = user ? await isWorkshopManager(user, w) : false;
-        if (isContest(w) && w.review_status_workshop !== 'approved' && !manages) continue;
+        if (w.review_status_workshop !== 'approved' && !manages && !w.reserved_by_me) continue;
         out.push(contestForViewer(w, manages));
     }
     return out;
@@ -204,11 +206,12 @@ async function getById(req, res) {
         if (error) return res.status(404).json({ error });
 
         const canManage = await isWorkshopManager(user, data);
-        // A contest not approved yet: its managers only.
-        if (isContest(data) && data.review_status_workshop !== 'approved' && !canManage) {
-            return res.status(404).json({ error: 'Convocatoria no encontrada' });
-        }
         const participants = data.participants || [];
+        // Not published (in review, or sent back): its managers only — and
+        // whoever already has a place in it.
+        if (data.review_status_workshop !== 'approved' && !canManage && !participants.some((p) => p.id_user === user.id_user)) {
+            return res.status(404).json({ error: isContest(data) ? 'Convocatoria no encontrada' : 'Taller no encontrado' });
+        }
         // Their standing: a socio/a's workshops of that month (workshop_allowance.js).
         const allowance = await allowanceOf(user);
         const standing = standingOn(allowance, data);
@@ -286,8 +289,10 @@ async function create(req, res) {
             kind_workshop, registration_start_workshop, registration_end_workshop, resolution_date_workshop, awards_workshop,
             with_prizes_workshop, section_workshop } = req.body;
 
-        // A contest by anyone but a super admin waits for one to approve it.
+        // Every super admin approves it before it's published — the
+        // president's is published at once (utils/review.js).
         const contest = kind_workshop === 'contest';
+        const president = roleSnapshot(admin).isPresident;
         const data = {
             kind_workshop: contest ? 'contest' : 'workshop',
             registration_start_workshop,
@@ -296,7 +301,7 @@ async function create(req, res) {
             awards_workshop,
             with_prizes_workshop,
             section_workshop,
-            review_status_workshop: contest && !roleSnapshot(admin).isSuperAdmin ? 'pending' : 'approved',
+            review_status_workshop: president ? 'approved' : 'pending',
             title_workshop,
             description_workshop,
             location_workshop,
@@ -315,6 +320,16 @@ async function create(req, res) {
 
         const { error, data: result, success, details } = await magazineWorkshopController.create(data);
         if (error) return res.status(400).json({ error, details });
+        // Sent to review: a super admin creating it approves it (alone, it's
+        // published).
+        if (!president && result?.id_workshop) {
+            const created = await magazine_workshop_model.findByPk(result.id_workshop);
+            const { published } = await review.submit('workshop', created, admin);
+            if (published) {
+                result.review_status_workshop = 'approved';
+                return res.json({ error: null, data: result, success: contest ? "Convocatoria creada" : "Taller creado" });
+            }
+        }
         res.json({ error: null, data: result, success });
     } catch (err) {
         console.error("-> workshop api create() - Error =", err);
@@ -334,8 +349,7 @@ async function update(req, res) {
             registration_start_workshop, registration_end_workshop, resolution_date_workshop, awards_workshop,
             with_prizes_workshop, section_workshop } = req.body;
 
-        // A contest sent back goes to the review again once it's edited.
-        const data = { resubmit: true };
+        const data = {};
         if (registration_start_workshop !== undefined) data.registration_start_workshop = registration_start_workshop;
         if (registration_end_workshop !== undefined) data.registration_end_workshop = registration_end_workshop;
         if (resolution_date_workshop !== undefined) data.resolution_date_workshop = resolution_date_workshop;
@@ -356,9 +370,27 @@ async function update(req, res) {
         if (author_name !== undefined) data.author_name = author_name;
         if (authors !== undefined) data.authors = authors;
 
-        const before = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['date_workshop'] });
-        const { error, data: result, success } = await magazineWorkshopController.update(id_workshop, data);
+        const before = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['date_workshop', 'review_status_workshop', 'kind_workshop'] });
+        const { error, data: result, success: updated } = await magazineWorkshopController.update(id_workshop, data);
         if (error) return res.status(400).json({ error });
+        // Its review (utils/review.js): sent back → to the review again;
+        // published or in review → back to review (hidden until every super
+        // admin approves it again) — except the president's changes to a
+        // published one.
+        let success = updated;
+        const contest = isContest(before);
+        if (before?.review_status_workshop === 'rejected') {
+            const { published } = await review.submit('workshop', await magazine_workshop_model.findByPk(id_workshop), admin);
+            if (!published) success = contest ? "Convocatoria enviada de nuevo a revisión" : "Taller enviado de nuevo a revisión";
+        } else {
+            const reviewed = await review.reopenAfterEdit('workshop', id_workshop, admin);
+            if (reviewed?.reopened && !reviewed.published) {
+                success = contest
+                    ? "Guardada. La convocatoria vuelve a revisión: se publicará cuando la aprueben todos los super admins"
+                    : "Guardado. El taller vuelve a revisión: se publicará cuando lo aprueben todos los super admins";
+            }
+        }
+        if (result) result.review_status_workshop = (await magazine_workshop_model.findByPk(id_workshop, { attributes: ['review_status_workshop'] }))?.review_status_workshop;
         // A new date: everyone booked is told by e-mail; those who paid may
         // now cancel with a refund until it starts.
         let refundOffers = 0;
@@ -439,6 +471,8 @@ async function uploadCoverImage(req, res) {
 
         const { error, data, message } = await magazineWorkshopController.uploadCoverImage(workshopId, relativePath);
         if (error) return res.status(400).json({ error });
+        // A new cover of something published or in review: back to review.
+        await review.reopenAfterEdit('workshop', workshopId, admin);
         res.json({ error: null, data, message });
     } catch (err) {
         console.error("-> workshop api uploadCoverImage() - Error =", err);
@@ -732,11 +766,13 @@ async function markResponsesSeen(req, res) {
 
 // ── Contests' review: super admins ──
 
-// GET /review/pending — contests waiting for approval.
+// GET /review/pending — workshops and contests waiting for approval, each
+// with who has approved it.
 async function pendingContests(req, res) {
     try {
-        if (!(await requireSuperAdmin(req, res))) return;
-        const result = await magazineWorkshopController.pendingContests();
+        const admin = await requireSuperAdmin(req, res);
+        if (!admin) return;
+        const result = await magazineWorkshopController.pendingContests(admin.id_user);
         if (result.error) return res.status(500).json(result);
         res.json({ error: null, data: result.data });
     } catch (err) {
@@ -745,11 +781,13 @@ async function pendingContests(req, res) {
     }
 }
 
-// PATCH /review/:id_workshop/approve | /reject { reason }
+// PATCH /review/:id_workshop/approve { now } | /reject { reason }
 const reviewContest = (decision) => async (req, res) => {
     try {
-        if (!(await requireSuperAdmin(req, res))) return;
-        const result = await magazineWorkshopController.reviewContest(req.params.id_workshop, decision, req.body?.reason);
+        const admin = await requireSuperAdmin(req, res);
+        if (!admin) return;
+        const result = await magazineWorkshopController.reviewContest(req.params.id_workshop, decision, req.body?.reason, admin, { now: req.body?.now === true });
+        if (result.code === 'president_only') return res.status(403).json(result);
         if (result.error) return res.status(400).json(result);
         res.json({ error: null, ...result });
     } catch (err) {

@@ -17,6 +17,7 @@ import { removeEntries } from "./contest_entry_store.js";
 import { entryArticles } from "./call_works.js";
 import { standingOn } from "./workshop_allowance.js";
 import magazine_article_model from "../../models/magazine_article_model.js";
+import * as review from "../../utils/review.js";
 
 // The API's dates are UTC strings without a zone («2026-11-20 17:00:00»).
 const utcDate = (v) => (v instanceof Date ? v : v ? new Date(String(v).replace(' ', 'T') + 'Z') : null);
@@ -457,16 +458,20 @@ async function create(data) {
                 // A contest (prizes and a jury) or just a call: no prizes then.
                 with_prizes_workshop: data.with_prizes_workshop === true,
                 awards_workshop: data.with_prizes_workshop === true ? cleanAwards(data.awards_workshop) : null,
-                section_workshop: cleanSection(data.section_workshop),
-                review_status_workshop: data.review_status_workshop === 'pending' ? 'pending' : 'approved'
-            } : { kind_workshop: 'workshop', review_status_workshop: 'approved' })
+                section_workshop: cleanSection(data.section_workshop)
+            } : { kind_workshop: 'workshop' }),
+            // Every super admin approves it before it's published — only the
+            // president's is published at once (utils/review.js).
+            review_status_workshop: data.review_status_workshop === 'approved' ? 'approved' : 'pending',
+            review_seen_workshop: true
         });
 
         if (Array.isArray(data.authors)) await syncAuthors(workshop.id_workshop, data.authors);
 
-        const success = !contest ? "Taller creado"
-            : workshop.review_status_workshop === 'pending' ? "Convocatoria enviada a revisión: se publicará cuando la apruebe un super admin"
-            : "Convocatoria creada";
+        const pending = workshop.review_status_workshop === 'pending';
+        const success = !contest
+            ? (pending ? "Taller enviado a revisión: se publicará cuando lo aprueben todos los super admins" : "Taller creado")
+            : (pending ? "Convocatoria enviada a revisión: se publicará cuando la aprueben todos los super admins" : "Convocatoria creada");
         return { success, data: await decorate(workshop) };
     } catch (err) {
         console.error("-> workshop create() - Error =", err);
@@ -509,7 +514,6 @@ async function update(id_workshop, data) {
         if (data.capacity_workshop !== undefined) {
             fields.capacity_workshop = (data.capacity_workshop === '' || data.capacity_workshop === null) ? null : data.capacity_workshop;
         }
-        let resubmitted = false;
         if (contest) {
             Object.assign(fields, CONTEST_FIXED);
             for (const f of ['registration_start_workshop', 'registration_end_workshop', 'resolution_date_workshop']) {
@@ -525,19 +529,14 @@ async function update(id_workshop, data) {
             if (!withPrizes) fields.awards_workshop = null;
             if (data.section_workshop !== undefined) fields.section_workshop = cleanSection(data.section_workshop);
             if (!('section_workshop' in fields ? fields.section_workshop : workshop.section_workshop)) return { error: NO_SECTION };
-            // Edited after being sent back: it goes to the review again.
-            if (data.resubmit && workshop.review_status_workshop === 'rejected') {
-                Object.assign(fields, { review_status_workshop: 'pending', rejection_reason_workshop: null, review_seen_workshop: true });
-                resubmitted = true;
-            }
         }
+        // (Its review — back to review once edited — is utils/review.js, in
+        // the API's update.)
         await workshop.update(fields);
 
         if (Array.isArray(data.authors)) await syncAuthors(id_workshop, data.authors);
 
-        const success = !contest ? "Taller actualizado"
-            : resubmitted ? "Convocatoria enviada de nuevo a revisión"
-            : "Convocatoria actualizada";
+        const success = !contest ? "Taller actualizado" : "Convocatoria actualizada";
         return { success, data: await decorate(workshop) };
     } catch (err) {
         console.error("-> workshop update() - Error =", err);
@@ -595,6 +594,8 @@ async function reserve(id_workshop, userId) {
             // Taking part = sending the work (contest_entry_api_controller.js).
             return { error: "Para participar en la convocatoria, envía tu obra", code: 'entry_required' };
         } else if (isPastWorkshop(workshop)) return { error: "Este taller ya ha terminado", code: 'finished' };
+        // Not published (in review, or sent back): no new places.
+        if (workshop.review_status_workshop !== 'approved') return { error: "Este taller está en revisión: todavía no se puede reservar", code: 'in_review' };
 
         if (await isBlocked(id_workshop, userId)) {
             return contest
@@ -936,6 +937,7 @@ async function requestSpot(id_workshop, userId, rawMessage) {
         const workshop = await magazine_workshop_model.findByPk(id_workshop);
         if (!workshop || !workshop.active_workshop) return { error: "Taller no encontrado" };
         if (isPastWorkshop(workshop)) return { error: "Este taller ya ha terminado", code: 'finished' };
+        if (workshop.review_status_workshop !== 'approved') return { error: "Este taller está en revisión: todavía no se puede reservar", code: 'in_review' };
         const message = String(rawMessage || '').trim();
         if (message.length > SPOT_MESSAGE_MAX) return { error: `El mensaje es demasiado largo (máximo ${SPOT_MESSAGE_MAX} caracteres)` };
         if (await isBlocked(id_workshop, userId)) return { error: "No puedes pedir plaza en este taller", code: 'blocked' };
@@ -1095,37 +1097,49 @@ async function myEntry(workshopId, userId) {
 
 const countEntries = (workshopId) => contest_entry_model.count({ where: { workshop_id: workshopId } });
 
-// ── Contests' review (super admins) ──
+// ── The review of workshops and open calls (every super admin —
+//    utils/review.js) ──
 
-async function pendingContests() {
+async function pendingContests(viewerId = null) {
     try {
         const rows = await magazine_workshop_model.findAll({
-            where: { active_workshop: true, kind_workshop: 'contest', review_status_workshop: 'pending' },
+            where: { active_workshop: true, review_status_workshop: 'pending' },
             order: [['updated_at', 'ASC']]
         });
         const data = [];
         for (const w of rows) data.push(await decorate(w));
-        return { data };
+        // Who has approved each one.
+        return { data: await review.withReviewStates('workshop', data, viewerId) };
     } catch (err) {
         console.error("-> workshop pendingContests() - Error =", err);
         return { error: "Error al obtener las convocatorias pendientes" };
     }
 }
 
-// Approve (published at once) or send back with a reason. Its creator hears
-// of it in the bell (reviewFeed).
-async function reviewContest(id_workshop, decision, reason) {
+// A super admin's approval (published once they all have — or at once by the
+// president: `now`), or sent back with a reason. Its creator hears of the
+// decision in the bell (reviewFeed).
+async function reviewContest(id_workshop, decision, reason, user = null, { now = false } = {}) {
     try {
         const workshop = await magazine_workshop_model.findByPk(id_workshop);
-        if (!workshop || !workshop.active_workshop || !isContest(workshop)) return { error: "Convocatoria no encontrada" };
-        const approve = decision === 'approve';
-        await workshop.update({
-            review_status_workshop: approve ? 'approved' : 'rejected',
-            rejection_reason_workshop: approve ? null : (String(reason || '').trim().slice(0, 2000) || null),
-            review_seen_workshop: false
-        });
+        if (!workshop || !workshop.active_workshop) return { error: "Taller no encontrado" };
+        const contest = isContest(workshop);
+        if (workshop.review_status_workshop !== 'pending') {
+            return { error: contest ? "Esta convocatoria no está esperando revisión" : "Este taller no está esperando revisión" };
+        }
+        if (decision !== 'approve') {
+            await review.returnItem('workshop', workshop, String(reason || '').trim().slice(0, 2000) || null);
+            return {
+                success: contest ? "Convocatoria devuelta a quien la creó" : "Taller devuelto a quien lo creó",
+                data: await decorate(workshop)
+            };
+        }
+        const result = await review.approve('workshop', workshop, user, { now });
+        if (result.error) return { error: 'Solo la presidencia puede publicar sin esperar a los demás super admins', code: result.error };
         return {
-            success: approve ? "Convocatoria aprobada y publicada" : "Convocatoria devuelta a quien la creó",
+            success: result.published
+                ? (contest ? "Convocatoria aprobada y publicada" : "Taller aprobado y publicado")
+                : (contest ? "Convocatoria aprobada: falta que la aprueben los demás super admins" : "Taller aprobado: falta que lo aprueben los demás super admins"),
             data: await decorate(workshop)
         };
     } catch (err) {
@@ -1139,7 +1153,7 @@ async function reviewContest(id_workshop, decision, reason) {
 async function reviewFeed(userId) {
     const rows = await magazine_workshop_model.findAll({
         where: {
-            author_id: userId, active_workshop: true, kind_workshop: 'contest',
+            author_id: userId, active_workshop: true,
             review_status_workshop: ['approved', 'rejected'], review_seen_workshop: false
         },
         attributes: ['id_workshop', 'title_workshop', 'kind_workshop', 'cover_image_workshop', 'review_status_workshop', 'rejection_reason_workshop', 'updated_at'],

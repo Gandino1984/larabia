@@ -11,7 +11,8 @@ import { daysBetween } from './workshopCalendar';
  *  every one left starts today and has started, the soonest of those). */
 export function nextWorkshop(list, now = new Date()) {
   const dated = list
-    .filter((w) => !isContest(w) && w.date_workshop && !isPastWorkshop(w, now))
+    // Published only (a manager's list also brings the ones in review).
+    .filter((w) => !isContest(w) && reviewStateOf(w) === 'approved' && w.date_workshop && !isPastWorkshop(w, now))
     .map((w) => ({ w, time: serverDate(w.date_workshop)?.getTime() }))
     .filter((x) => x.time != null)
     .sort((a, b) => a.time - b.time);

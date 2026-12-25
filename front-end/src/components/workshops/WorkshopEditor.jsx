@@ -52,7 +52,7 @@ function WorkshopEditor() {
   const {
     workshopEditor, navigateToTalleres, navigateToWorkshopDetail, navigateToAdmin
   } = useUI();
-  const { currentUser, isSuperAdmin, isAdmin, canCreateContent } = useAuth();
+  const { currentUser, isSuperAdmin, isAdmin, canCreateContent, canPublishDirectly } = useAuth();
   const {
     workshops, fetchWorkshops, fetchWorkshopById, createWorkshop, updateWorkshop,
     uploadWorkshopCover, deleteWorkshop, setSelectedWorkshop
@@ -318,9 +318,10 @@ function WorkshopEditor() {
     { n: 3, short: t('workshops.editor.step.people', 'Portada y talleristas'), long: t('workshops.editor.step.peopleLong', 'Portada y talleristas') },
     { n: 4, short: t('workshops.editor.step.review', 'Guardar'), long: t('workshops.editor.step.reviewLong', 'Revisar y guardar') }
   ];
-  // A contest by anyone but a super admin waits for one (its review: shown
-  // while editing one that's pending or was sent back).
-  const needsReview = contest && !isSuperAdmin;
+  // Every super admin approves a workshop or contest before it's published —
+  // the president's is published at once (back-end utils/review.js). Its
+  // review is shown while editing one that's pending or was sent back.
+  const needsReview = !canPublishDirectly;
   const review = editing ? reviewStateOf(editing) : 'approved';
   const audienceLabel = (a) => (a === 'infantil' ? t('workshops.form.audienceKids', 'Taller infantil') : t('workshops.form.audienceGeneral', 'Taller'));
   const change = (n) => <button type="button" className="pub-link" onClick={() => setStep(n)}>{t('editor.wizard.review.change', 'Cambiar')}</button>;
@@ -354,7 +355,9 @@ function WorkshopEditor() {
               </button>
             ))}
           </div>
-          {needsReview && <p className="pub-step-hint">{t('contests.editor.reviewHint', 'Un super admin revisará la convocatoria antes de publicarla.')}</p>}
+          {needsReview && <p className="pub-step-hint">{contest
+            ? t('contests.editor.reviewHint', 'Todos los super admins revisan la convocatoria antes de publicarla.')
+            : t('workshops.editor.reviewHint', 'Todos los super admins revisan el taller antes de publicarlo.')}</p>}
         </fieldset>
       )}
 
@@ -764,7 +767,13 @@ function WorkshopEditor() {
         </>)}
       </dl>
 
-      {needsReview && !editingId && <p className="pub-step-note">{t('contests.editor.reviewNote', 'Al guardarlo se envía a revisión: se publicará cuando lo apruebe un super admin.')}</p>}
+      {needsReview && !editingId && <p className="pub-step-note">{t('contests.editor.reviewNote', 'Al guardarlo se envía a revisión: se publicará cuando lo aprueben todos los super admins.')}</p>}
+      {/* Published or in review: saving changes sends it back to review. */}
+      {needsReview && editingId && review !== 'rejected' && (
+        <p className="pub-step-note">{review === 'approved'
+          ? t('review.editor.notePublished', 'Si guardas cambios, vuelve a revisión y deja de verse hasta que lo aprueben de nuevo todos los super admins.')
+          : t('review.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarlo de nuevo.')}</p>
+      )}
 
       {dirty && editingId && <p className="pub-step-note">{t('workshops.editor.unsaved', 'Hay cambios sin guardar.')}</p>}
 
@@ -776,14 +785,14 @@ function WorkshopEditor() {
           </button>
         )}
         <button type="button" className="pub-btn pub-btn--primary" onClick={save} disabled={saving}>
-          {(needsReview && !editingId) || (contest && review === 'rejected') ? <Send size={18} /> : <Save size={18} />}
+          {(needsReview && !editingId) || review === 'rejected' ? <Send size={18} /> : <Save size={18} />}
           <span>
             {saving
               ? t('editor.saving')
-              : contest && review === 'rejected' ? t('contests.editor.resubmit', 'Guardar y enviar de nuevo a revisión')
-              : editingId ? t('editor.wizard.saveChanges', 'Guardar cambios')
-              : !contest ? t('workshops.create', 'Crear taller')
+              : review === 'rejected' ? t('contests.editor.resubmit', 'Guardar y enviar de nuevo a revisión')
+              : editingId ? (needsReview ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión') : t('editor.wizard.saveChanges', 'Guardar cambios'))
               : needsReview ? t('contests.editor.submit', 'Enviar a revisión')
+              : !contest ? t('workshops.create', 'Crear taller')
               : t('contests.create', 'Crear convocatoria')}
           </span>
         </button>
@@ -881,8 +890,8 @@ function WorkshopEditor() {
               {editingId && review !== 'approved' && (
                 <p className={`workshop-review-note workshop-review-note--${review}`} role="status">
                   {review === 'rejected'
-                    ? t('contests.review.rejectedNote', { reason: editing.rejection_reason_workshop || t('contests.review.noReason', 'sin motivo'), defaultValue: 'Un super admin lo ha devuelto: {{reason}}. Edítalo y guárdalo para enviarlo de nuevo a revisión.' })
-                    : t('contests.review.pendingNote', 'En revisión: la gente lo verá cuando lo apruebe un super admin.')}
+                    ? t('contests.review.rejectedNote', { reason: editing.rejection_reason_workshop || t('contests.review.noReason', 'sin motivo'), defaultValue: 'Lo han devuelto: {{reason}}. Edítalo y guárdalo para enviarlo de nuevo a revisión.' })
+                    : t('contests.review.pendingNote', 'En revisión: se publicará cuando lo aprueben todos los super admins.')}
                 </p>
               )}
               {step === 1 && stepWorkshop}

@@ -303,8 +303,8 @@ function WorkshopDetail() {
         {canManage && review !== 'approved' && (
           <p className={`workshop-review-note workshop-review-note--${review}`} role="status">
             {review === 'rejected'
-              ? t('contests.review.rejectedNote', { reason: w.rejection_reason_workshop || t('contests.review.noReason', 'sin motivo'), defaultValue: 'Un super admin lo ha devuelto: {{reason}}. Edítalo y guárdalo para enviarlo de nuevo a revisión.' })
-              : t('contests.review.pendingNote', 'En revisión: la gente lo verá cuando lo apruebe un super admin.')}
+              ? t('contests.review.rejectedNote', { reason: w.rejection_reason_workshop || t('contests.review.noReason', 'sin motivo'), defaultValue: 'Lo han devuelto: {{reason}}. Edítalo y guárdalo para enviarlo de nuevo a revisión.' })
+              : t('contests.review.pendingNote', 'En revisión: se publicará cuando lo aprueben todos los super admins.')}
           </p>
         )}
 
@@ -436,6 +436,10 @@ function WorkshopDetail() {
           ) : isPastWorkshop(w) ? (
             // Finished: no booking, no extra places (the server says so too).
             <p className="workshop-full-note">{t('workshops.finishedNote', 'Este taller ya ha terminado.')}</p>
+          ) : review !== 'approved' && !isReserved ? (
+            // In review or sent back (only its managers see it): no places
+            // until it's published (the server refuses them too).
+            <p className="workshop-full-note">{t('workshops.review.bookingClosed', 'Las reservas se abrirán cuando se publique el taller.')}</p>
           ) : invitation ? (
             <>
               <p className="workshop-invitation-note">

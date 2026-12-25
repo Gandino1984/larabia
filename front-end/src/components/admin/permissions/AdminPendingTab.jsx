@@ -417,10 +417,10 @@ function AdminPendingTab() {
           )}
 
           <h3 className="admin-pending__section-title">
-            {t('admin.pending.contests', 'Convocatorias')} <span className="admin-pending__count">{pendingContests.length}</span>
+            {t('admin.pending.workshopsAndCalls', 'Talleres y convocatorias')} <span className="admin-pending__count">{pendingContests.length}</span>
           </h3>
           {pendingContests.length === 0 ? (
-            <p className="admin-pending__empty">{t('admin.pending.noContests', 'No hay convocatorias pendientes.')}</p>
+            <p className="admin-pending__empty">{t('admin.pending.noWorkshopsAndCalls', 'No hay talleres ni convocatorias pendientes.')}</p>
           ) : (
             <ul className="admin-pending__list">
               {pendingContests.map((contest) => {
@@ -430,16 +430,21 @@ function AdminPendingTab() {
                     <div className="admin-pending-card__body">
                       <h3 className="admin-pending-card__title">{contest.title_workshop}</h3>
                       <p className="admin-pending-card__author">
-                        {t('contests.kind', 'Convocatoria')} · {t('article.detail.by', 'Por')} {authorLabelOf(contest)}
+                        {contest.kind_workshop === 'contest' ? t('contests.kind', 'Convocatoria') : t('sectionPreviews.workshop', 'Taller')} · {t('article.detail.by', 'Por')} {authorLabelOf(contest)}
                       </p>
                       {contest.description_workshop && (
                         <p className="admin-pending-card__excerpt">{contest.description_workshop}</p>
                       )}
-                      <p className="admin-pending-card__meta">
-                        {t('contests.signups', { ...signupRange(contest.registration_start_workshop, contest.registration_end_workshop), defaultValue: 'Inscripciones: del {{from}} al {{to}}' })}
-                        {' · '}
-                        {t('contests.juryOn', { day: formatDay(contest.resolution_date_workshop), defaultValue: 'Fallo del jurado: {{day}}' })}
-                      </p>
+                      {contest.kind_workshop === 'contest' ? (
+                        <p className="admin-pending-card__meta">
+                          {t('contests.signups', { ...signupRange(contest.registration_start_workshop, contest.registration_end_workshop), defaultValue: 'Inscripciones: del {{from}} al {{to}}' })}
+                          {' · '}
+                          {t('contests.juryOn', { day: formatDay(contest.resolution_date_workshop), defaultValue: 'Fallo del jurado: {{day}}' })}
+                        </p>
+                      ) : contest.date_workshop && (
+                        <p className="admin-pending-card__meta">{formatDay(contest.date_workshop)}{contest.location_workshop ? ` · ${contest.location_workshop}` : ''}</p>
+                      )}
+                      {reviewProgress(contest)}
                     </div>
                     <div className="admin-pending-card__actions">
                       <button
@@ -455,13 +460,7 @@ function AdminPendingTab() {
                       >
                         {t('admin.pending.return', 'Devolver al autor')}
                       </button>
-                      <button
-                        className="admin-pending-card__btn admin-pending-card__btn--approve"
-                        disabled={isActing}
-                        onClick={() => handleApprove('contest', contest)}
-                      >
-                        {t('admin.pending.approvePublish', 'Aprobar y publicar')}
-                      </button>
+                      {approveActions('contest', contest, isActing)}
                     </div>
                   </li>
                 );

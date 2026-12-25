@@ -5,8 +5,9 @@
 // or capacity: sign-ups open on one day and close after another, the jury
 // announces the winners on a third, and it can award a 1st, 2nd and 3rd place
 // and an honorable mention (each with its prize and, from the jury's day on,
-// its winner). Anyone with an account signs up. Contests by anyone but a
-// super admin wait for one to approve them (review_status_workshop). Same
+// its winner). Anyone with an account signs up. Workshops and contests
+// wait until every super admin approves them — the president's are published
+// at once (review_status_workshop; back-end utils/review.js). Same
 // rules as the server (controllers/magazine_workshop/magazine_workshop_controller.js).
 import { localDate } from './locale';
 
@@ -84,5 +85,7 @@ export const awardLabel = (place, t) => ({
   mention: t('contests.place.mention', 'Mención honorífica')
 }[place]);
 
-/** Waiting for a super admin, or sent back (only its managers see these). */
-export const reviewStateOf = (w) => (isContest(w) ? (w.review_status_workshop || 'approved') : 'approved');
+/** A workshop's or contest's review: 'approved' (published), 'pending' (every
+ *  super admin approves it) or 'rejected' (sent back) — only its managers
+ *  (and those already booked) see the last two. */
+export const reviewStateOf = (w) => w?.review_status_workshop || 'approved';

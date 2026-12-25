@@ -117,6 +117,8 @@ async function createCheckout(req, res) {
         const id = Number(req.params.id_workshop);
         const workshop = await magazine_workshop_model.findByPk(id);
         if (!workshop || !workshop.active_workshop || isContest(workshop)) return res.status(404).json({ error: 'Taller no encontrado' });
+        // Not published (in review, or sent back): no new places (utils/review.js).
+        if (workshop.review_status_workshop !== 'approved') return res.status(409).json({ error: 'Este taller está en revisión: todavía no se puede reservar', code: 'in_review' });
         if (magazineWorkshopController.isPastWorkshop(workshop)) return res.status(409).json({ error: 'Este taller ya ha terminado', code: 'finished' });
         const price = priceOf(workshop);
         if (workshop.free_workshop) return res.status(409).json({ error: 'Este taller es gratuito: reserva tu plaza sin pagar', code: 'free' });
