@@ -23,8 +23,9 @@ const ensureDirectoryExists = async (dirPath) => {
  * Body: multipart/form-data with field 'image' (single file).
  * Query: ?variant=light|dark
  *
- * Files land at back-end/uploads/magazine-metadata/logo-{variant}.webp.
- * Old file at the same variant is replaced (single canonical filename per variant).
+ * Files land at back-end/uploads/magazine-metadata/logo-{variant}-{time}.webp:
+ * a new name each time (with a fixed one the browser kept showing the old
+ * logo until a reload); setLogoPath deletes the previous file.
  * Animation behavior in the front-end is untouched — only the SOURCE file changes.
  */
 const logoStorage = multer.diskStorage({
@@ -68,9 +69,9 @@ const handleLogoUpload = async (req, res, next) => {
     try {
       await validateImageMiddleware(req, res, async () => {
         try {
-          const processed = await processUploadedImage(req.file, 512); // logos are small — cap at 512KB
+          const processed = await processUploadedImage(req.file, 'logo'); // utils/imageOptimize.js
           const variant = (req.query.variant || 'light').toLowerCase() === 'dark' ? 'dark' : 'light';
-          const finalName = `logo-${variant}.webp`;
+          const finalName = `logo-${variant}-${Date.now()}.webp`;
           const finalPath = path.join(path.dirname(processed.path), finalName);
 
           try { await fs.unlink(finalPath); } catch {}

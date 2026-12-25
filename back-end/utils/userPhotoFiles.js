@@ -19,6 +19,7 @@ import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import sharp from "sharp";
+import { optimizeImage } from "./imageOptimize.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOADS_DIR = path.resolve(__dirname, "../uploads");
@@ -29,8 +30,6 @@ export const LEGACY_PROFILES_DIR = path.join(UPLOADS_DIR, "user-profiles");
 const SHARP_INPUT_LIMIT = 80_000_000;
 // What an uploaded photo may be (read from its contents; HEIF only as AVIF).
 const PHOTO_FORMATS = ["jpeg", "png", "webp", "heif"];
-// Plenty for a face shown at 200 px at most.
-const PHOTO_MAX_PX = 1200;
 const PHOTO_FILE = /^profile-(\d+)\.webp$/;
 
 export const BAD_PHOTO = "El archivo no es una imagen JPG, PNG, WebP o AVIF";
@@ -57,11 +56,9 @@ export async function photoToWebp(input) {
         const meta = await sharp(input, { limitInputPixels: SHARP_INPUT_LIMIT }).metadata();
         const ok = PHOTO_FORMATS.includes(meta.format) && (meta.format !== "heif" || meta.compression === "av1");
         if (!ok) throw new Error(`not a photo: ${meta.format}`);
-        return await sharp(input, { limitInputPixels: SHARP_INPUT_LIMIT })
-            .rotate() // phone photos: their EXIF orientation (the WebP has none)
-            .resize({ width: PHOTO_MAX_PX, height: PHOTO_MAX_PX, fit: "inside", withoutEnlargement: true })
-            .webp({ quality: 85 })
-            .toBuffer();
+        // The portrait profile (utils/imageOptimize.js): rotation applied,
+        // metadata dropped, 800 px at most — always a fresh WebP.
+        return (await optimizeImage(input, "portrait", { keep: [] })).data;
     } catch (err) {
         const bad = new Error(BAD_PHOTO);
         bad.badPhoto = true;

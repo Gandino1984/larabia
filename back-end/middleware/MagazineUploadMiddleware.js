@@ -239,7 +239,9 @@ const handleMagazineImageUpload = async (req, res, next) => {
 
           const articleId = idFrom(req.headers['x-article-id']);
           if (articleId) {
-            const finalFilename = `article_${articleId}.webp`;
+            // A new name each time (a fixed one kept the old image in the
+            // browser until a reload); the controller deletes the old file.
+            const finalFilename = `article_${articleId}_${Date.now()}.webp`;
             const finalPath = path.join(path.dirname(processedFile.path), finalFilename);
 
             console.log(`Renaming ${processedFile.filename} to ${finalFilename}`);
@@ -480,7 +482,9 @@ const handleMagazineProjectImageUpload = async (req, res, next) => {
 
           const projectId = idFrom(req.headers['x-project-id']);
           if (projectId) {
-            const finalFilename = `project_${projectId}.webp`;
+            // A new name each time (a fixed one kept the old image in the
+            // browser until a reload); the controller deletes the old file.
+            const finalFilename = `project_${projectId}_${Date.now()}.webp`;
             const finalPath = path.join(path.dirname(processedFile.path), finalFilename);
 
             console.log(`Renaming ${processedFile.filename} to ${finalFilename}`);
@@ -703,7 +707,7 @@ const handleAuthorProfileImageUpload = async (req, res, next) => {
         try {
           console.log('Processing uploaded image for WebP conversion and compression...');
 
-          const processedFile = await processUploadedImage(req.file);
+          const processedFile = await processUploadedImage(req.file, 'portrait');
 
           console.log('Image processed:', {
             original: req.file.filename,
@@ -713,7 +717,9 @@ const handleAuthorProfileImageUpload = async (req, res, next) => {
 
           const userId = profileOwnerId(req);
           if (userId) {
-            const finalFilename = `author_${userId}.webp`;
+            // A new name each time (a fixed one kept the old image in the
+            // browser until a reload); the controller deletes the old file.
+            const finalFilename = `author_${userId}_${Date.now()}.webp`;
             const finalPath = path.join(path.dirname(processedFile.path), finalFilename);
 
             console.log(`Renaming ${processedFile.filename} to ${finalFilename}`);

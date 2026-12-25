@@ -64,8 +64,10 @@ const handleBackgroundUpload = async (req, res, next) => {
     try {
       await validateImageMiddleware(req, res, async () => {
         try {
-          const processed = await processUploadedImage(req.file, 2048); // backgrounds: cap ~2 MB
-          const finalName = `landing-bg.webp`;
+          const processed = await processUploadedImage(req.file, 'background'); // utils/imageOptimize.js
+          // A new name each time (a fixed one kept the old background in the
+          // browser); setLandingBackground deletes the previous file.
+          const finalName = `landing-bg-${Date.now()}.webp`;
           const finalPath = path.join(path.dirname(processed.path), finalName);
 
           try { await fs.unlink(finalPath); } catch {}

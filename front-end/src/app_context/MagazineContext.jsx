@@ -441,8 +441,8 @@ export const MagazineProvider = ({ children }) => {
           const savedKB = data.savedSpace;
           const savedPercent = Math.round((savedKB / data.originalSize) * 100);
           showSuccess(i18n.t('messages.success.imageConverted', {
-            from: data.originalFormat, saved: savedKB, percent: savedPercent, size: data.finalSize,
-            defaultValue: 'Imagen subida y convertida de {{from}} a WebP. Espacio ahorrado: {{saved}}KB ({{percent}}%) · Tamaño final: {{size}}KB'
+            from: data.originalFormat, to: data.finalFormat || 'WebP', saved: savedKB, percent: savedPercent, size: data.finalSize,
+            defaultValue: 'Imagen subida y optimizada: de {{from}} a {{to}}. Espacio ahorrado: {{saved}}KB ({{percent}}%) · Tamaño final: {{size}}KB'
           }));
         } else {
           showSuccess(i18n.t('messages.success.imageUploaded', 'Imagen subida exitosamente'));

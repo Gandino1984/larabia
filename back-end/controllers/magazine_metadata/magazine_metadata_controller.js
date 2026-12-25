@@ -1,4 +1,9 @@
 import magazine_metadata_model from "../../models/magazine_metadata_model.js";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
  * Always operate on the singleton row (id=1). If the row somehow doesn't exist
@@ -64,9 +69,15 @@ async function setLogoPath(variant, relativePath, updatedByUserId) {
         const safeVariant = variant === 'dark' ? 'dark' : 'light';
         const field = safeVariant === 'dark' ? 'logo_dark' : 'logo_light';
         const row = await getSingleton();
+        const previous = row[field];
         const update = { [field]: relativePath };
         if (updatedByUserId) update.updated_by = updatedByUserId;
         await row.update(update);
+        // The previous uploaded logo of that variant goes (each upload has its
+        // own name — MetadataUploadMiddleware); the bundled defaults stay.
+        if (previous && previous !== relativePath && /^\/uploads\/magazine-metadata\/logo-(light|dark)[\w-]*\.webp$/.test(previous)) {
+            fs.promises.unlink(path.join(__dirname, '..', '..', previous)).catch(() => {});
+        }
         return { data: row.toJSON(), success: `Logo (${safeVariant}) actualizado` };
     } catch (err) {
         console.error('-> magazine_metadata_controller.setLogoPath() error =', err);

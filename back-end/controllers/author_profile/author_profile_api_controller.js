@@ -4,6 +4,12 @@ import author_profile_model from "../../models/author_profile_model.js";
 import { requireOwnerOrSuperAdmin, requireSuperAdmin, roleSnapshot, positiveId } from "../../utils/authHelper.js";
 import { syncUserPhoto } from "../../utils/userPhoto.js";
 import { cleanSocialFields } from "../../utils/socialLinks.js";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+// Where the author photos live (MagazineUploadMiddleware writes them there).
+const AUTHOR_PROFILES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "uploads", "author-profiles");
 
 // A profile is created / changed only by its person or a super admin (sends the 403).
 const MINE_ONLY = 'Solo puedes editar tu propio perfil';
@@ -273,9 +279,14 @@ async function uploadProfileImage(req, res) {
             return res.status(404).json({ error: 'Perfil de autor no encontrado para este usuario' });
         }
 
+        const previous = profile.profile_image;
         await profile.update({ profile_image: req.file.filename });
         // The photo they just uploaded is the one they use, everywhere (utils/userPhoto.js).
         const synced = await syncUserPhoto(profile.user_id, { photo_choice_user: 'magazine' });
+        // Each upload has its own name (MagazineUploadMiddleware): the old file goes.
+        if (previous && previous !== req.file.filename && /^author_[\w-]+\.webp$/.test(previous)) {
+            fs.promises.unlink(path.join(AUTHOR_PROFILES_DIR, previous)).catch(() => {});
+        }
 
         res.json({
             error: null,

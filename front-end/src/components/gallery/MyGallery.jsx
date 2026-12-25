@@ -150,7 +150,7 @@ function NewWorkBox({ piece, busy, progress, onBehalf, onUpload }) {
       </button>
       <input ref={fileRef} type="file" accept={IMAGE_TYPES.join(',')} className="gallery-sr" tabIndex={-1}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pick(f); }} />
-      <p className="gallery-form__hint">{t('gallery.mine.fileHint', { max: IMAGE_MAX_MB, defaultValue: 'JPG, PNG, WebP, AVIF, GIF o TIFF, hasta {{max}} MB. Se guarda en formato WebP, a su tamaño en píxeles.' })}</p>
+      <p className="gallery-form__hint">{t('gallery.mine.fileHint', { max: IMAGE_MAX_MB, defaultValue: 'JPG, PNG, WebP, AVIF, GIF o TIFF, hasta {{max}} MB. Se guarda optimizada en formato WebP (hasta 4096 px de lado: se ve nítida a pantalla completa).' })}</p>
       <p className="gallery-form__hint">
         {t('gallery.mine.reviewNote2', 'La exposición entera pasa por la revisión de todos los super admins antes de verse en la galería.')}
       </p>

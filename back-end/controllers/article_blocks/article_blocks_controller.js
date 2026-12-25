@@ -8,11 +8,9 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import sharp from 'sharp';
+import { optimizeImage } from '../../utils/imageOptimize.js';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
-
-// WebP's largest side, in pixels.
-const WEBP_MAX = 16383;
 
 // Image blocks and comic panels: what sharp reads in them (AVIF is HEIF
 // with AV1) → the stored extension. Anything else is refused.
@@ -359,66 +357,36 @@ async function uploadBlockImage(file) {
             fs.mkdirSync(uploadDir, { recursive: true });
         }
 
-        // JPEG / PNG (comic panels and image blocks, up to 20 MB) become WebP.
-        // GIF (it may move), WebP and AVIF are kept as they come.
-        const needsConversion = realType === 'jpeg' || realType === 'png';
+        // Every still image (JPEG, PNG, WebP, AVIF — comic panels and image
+        // blocks, up to 20 MB) is stored optimised: the `block` profile of
+        // utils/imageOptimize.js (2560 px on the short side, WebP quality 88;
+        // a strip longer than WebP allows → a mozjpeg JPEG at full size; a
+        // light WebP / AVIF already the right size is kept). A GIF is kept as
+        // it comes (it may move).
         const originalFormat = realType.toUpperCase();
-
+        const originalSize = file.buffer.length;
         let finalFileName;
-        let filePath;
         let wasConverted = false;
-        let originalSize = file.buffer.length;
         let finalSize = originalSize;
 
-        if (needsConversion) {
-            const sharp = (await import('sharp')).default;
-            let webpBuffer;
-            let resized = false;
+        if (realType !== 'gif') {
+            let out;
             try {
-                const metadata = await sharp(file.buffer).metadata();
-                // Photos from phones: their EXIF orientation (rotate() applies it;
-                // the WebP has none). Orientations 5–8 turn it a quarter.
-                const turned = (metadata.orientation || 1) >= 5;
-                const width = turned ? metadata.height : metadata.width;
-                const height = turned ? metadata.width : metadata.height;
-                console.log(`-> Image info:`, {
-                    filename: file.originalname,
-                    dimensions: `${width}x${height}`,
-                    size: Math.round(originalSize / 1024) + 'KB',
-                    format: originalFormat
-                });
-                let pipeline = sharp(file.buffer).rotate();
-                // WebP can't go past WEBP_MAX px a side: a wider panel is scaled
-                // down to fit (same proportions) rather than kept as PNG/JPEG.
-                if (width > WEBP_MAX || height > WEBP_MAX) {
-                    pipeline = pipeline.resize({ width: WEBP_MAX, height: WEBP_MAX, fit: 'inside', withoutEnlargement: true });
-                    resized = true;
-                }
-                // Effort 4: the same quality and size as the slowest setting, in
-                // a fraction of the time (a 20 MB panel would near the upload's
-                // time limit at effort 6).
-                webpBuffer = await pipeline.webp({ quality: 90, effort: 4 }).toBuffer();
+                out = await optimizeImage(file.buffer, 'block');
             } catch (err) {
-                console.error('-> WebP conversion failed:', err.message);
+                console.error('-> Image optimisation failed:', err.message);
                 return { error: /pixel limit/i.test(err.message)
                     ? 'La imagen tiene demasiados píxeles para convertirla a WebP: redúcela un poco'
                     : 'No se pudo convertir la imagen a WebP' };
             }
-
-            finalFileName = `block_${Date.now()}.webp`;
-            filePath = path.join(uploadDir, finalFileName);
-            fs.writeFileSync(filePath, webpBuffer);
-            wasConverted = true;
-            finalSize = webpBuffer.length;
-            console.log(`-> ✅ Converted ${originalFormat} to WebP${resized ? ` (scaled to fit ${WEBP_MAX}px)` : ''}:`, {
-                final: Math.round(finalSize / 1024) + 'KB',
-                saved: Math.round((originalSize - finalSize) / 1024) + 'KB'
-            });
+            finalFileName = `block_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${out.ext}`;
+            fs.writeFileSync(path.join(uploadDir, finalFileName), out.data);
+            wasConverted = !out.kept;
+            finalSize = out.data.length;
+            console.log(`-> block image: ${originalFormat} ${out.originalWidth}x${out.originalHeight} ${Math.round(originalSize / 1024)}KB → ${out.format} ${out.width}x${out.height} ${Math.round(finalSize / 1024)}KB${out.kept ? ' (kept)' : ''}`);
         } else {
-            // Keep original format (GIF, WebP, AVIF), under a name made here.
-            finalFileName = `block_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${realType}`;
-            filePath = path.join(uploadDir, finalFileName);
-            fs.writeFileSync(filePath, file.buffer);
+            finalFileName = `block_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.gif`;
+            fs.writeFileSync(path.join(uploadDir, finalFileName), file.buffer);
         }
 
         // Return relative URL - frontend will construct full URL using VITE_API_URL
@@ -431,9 +399,10 @@ async function uploadBlockImage(file) {
                 image_url: imageUrl,
                 converted: wasConverted,
                 originalFormat: wasConverted ? originalFormat : null,
+                finalFormat: wasConverted ? (finalFileName.endsWith('.jpg') ? 'JPEG' : 'WebP') : null,
                 originalSize: Math.round(originalSize / 1024), // KB
                 finalSize: Math.round(finalSize / 1024), // KB
-                savedSpace: wasConverted ? Math.round((originalSize - finalSize) / 1024) : 0 // KB
+                savedSpace: wasConverted ? Math.max(0, Math.round((originalSize - finalSize) / 1024)) : 0 // KB
             }
         };
     } catch (err) {

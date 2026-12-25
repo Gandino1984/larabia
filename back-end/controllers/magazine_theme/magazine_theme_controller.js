@@ -1,4 +1,9 @@
 import magazine_theme_model from "../../models/magazine_theme_model.js";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /**
  * Color tokens a super admin may override. Anything outside this set is dropped
@@ -135,9 +140,14 @@ async function update(patch, updatedByUserId) {
 async function setLandingBackground(relativePath, updatedByUserId) {
     try {
         const row = await getSingleton();
+        const previous = row.landing_bg_value;
         const update = { landing_bg_type: 'image', landing_bg_value: relativePath };
         if (updatedByUserId) update.updated_by = updatedByUserId;
         await row.update(update);
+        // The previous uploaded background goes (each upload has its own name).
+        if (previous && previous !== relativePath && /^\/uploads\/theme\/landing-bg[\w-]*\.webp$/.test(previous)) {
+            fs.promises.unlink(path.join(__dirname, '..', '..', previous)).catch(() => {});
+        }
         return { data: row.toJSON(), success: 'Fondo de portada actualizado' };
     } catch (err) {
         console.error('-> magazine_theme_controller.setLandingBackground() error =', err);
