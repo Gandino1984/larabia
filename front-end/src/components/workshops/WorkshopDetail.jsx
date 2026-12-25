@@ -220,6 +220,9 @@ function WorkshopDetail() {
     else if (res.code) fetchWorkshopById(id);
   };
   const price = workshopPrice(w);
+  // Invited, not a socio/a, a workshop for socios/as: they can pay their place.
+  const invitedCanPay = !!invitation && bookingCode === 'subscription_required' && w.can_pay && price > 0;
+  const joinFromInvitation = () => (subscription?.canJoin ? subscription.openModal('workshops') : guard('subscribe'));
   // An extra place opened for them, waiting for their payment.
   const openedForMe = w.my_spot_request?.status === 'accepted' && w.my_spot_request.awaiting_payment && !isReserved;
 
@@ -448,14 +451,45 @@ function WorkshopDetail() {
                   defaultValue: '{{name}} te ha invitado a este taller. Tu plaza está guardada hasta que respondas.'
                 })}
               </p>
+              {/* Not a socio/a, in a workshop for socios/as: the invitation is
+                  the way in, not a free place — they pay it, or become a
+                  socio/a and accept it (2026-12-25). */}
+              {bookingCode === 'subscription_required' && (
+                <p className="workshop-booking-note">
+                  {invitedCanPay
+                    ? t('workshops.invitation.payOrJoin', 'Las plazas de este taller son para socios/as: puedes pagar tu plaza, o hacerte socio/a y aceptar la invitación sin pagarla.')
+                    : t('workshops.invitation.joinFirst', 'Las plazas de este taller son para socios/as: hazte socio/a de la revista y después acepta la invitación.')}
+                </p>
+              )}
               <div className="workshop-invitation-actions">
-                <button className="workshop-btn workshop-btn--reserve" onClick={() => handleInvitation('accept')} disabled={loading}>
-                  {t('workshops.invitation.accept', 'Aceptar y reservar plaza')}
-                </button>
+                {bookingCode === 'subscription_required' ? (
+                  <>
+                    {invitedCanPay && (
+                      <button className="workshop-btn workshop-btn--reserve" onClick={handlePay} disabled={paying}>
+                        <CreditCard size={16} aria-hidden="true" /> {t('workshops.invitation.pay', { price: formatPrice(price), defaultValue: 'Pagar mi plaza · {{price}}' })}
+                      </button>
+                    )}
+                    <button className={`workshop-btn ${invitedCanPay ? 'workshop-btn--join' : 'workshop-btn--reserve'}`} onClick={joinFromInvitation} disabled={loading}>
+                      {invitedCanPay
+                        ? <><Flame size={16} aria-hidden="true" /> {t('subscription.button', 'Hazte socio/a')}</>
+                        : t('workshops.invitation.joinToAccept', 'Hazte socio/a para aceptar')}
+                    </button>
+                  </>
+                ) : (
+                  <button className="workshop-btn workshop-btn--reserve" onClick={() => handleInvitation('accept')} disabled={loading}>
+                    {t('workshops.invitation.accept', 'Aceptar y reservar plaza')}
+                  </button>
+                )}
                 <button className="workshop-btn workshop-btn--decline" onClick={() => handleInvitation('decline')} disabled={loading}>
                   {t('workshops.invitation.decline', 'Rechazar')}
                 </button>
               </div>
+              {invitedCanPay && (
+                <>
+                  <p className="workshop-booking-note">{t('workshops.pay.refundRule', 'Si no puedes venir, lo que pagas no se devuelve; si La Rabia cancela el taller o cambia su fecha, sí.')}</p>
+                  <LegalConsent i18nKey="workshops.pay.consent" defaultValue="Al pagar aceptas las {{talleres}}." docs={{ talleres: 'talleres' }} className="legal-consent workshop-booking-note" />
+                </>
+              )}
             </>
           ) : isReserved && w.paid_by_me ? (
             // Paid (not a socio/a): free it without a refund, or — the date

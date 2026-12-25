@@ -366,13 +366,15 @@ export const WorkshopProvider = ({ children }) => {
     }
   }, [authHeader]);
 
-  // action: 'invite' | 'withdraw' | 'remove' | 'block' | 'unblock'. The open
+  // action: 'invite' | 'inviteEmail' (super admins: targetId = { email, name
+  // }) | 'withdraw' | 'remove' | 'block' | 'unblock'. The open
   // workshop takes the updated participants, invitations, blocked users and
   // places.
   const manageWorkshopParticipant = useCallback(async (id, action, targetId) => {
     const base = `/magazine-workshop/manage/${id}`;
     const requests = {
       invite: () => axiosInstance.post(`${base}/invitations`, { user_id: targetId }, authHeader()),
+      inviteEmail: () => axiosInstance.post(`${base}/invitations/email`, targetId, authHeader()),
       withdraw: () => axiosInstance.delete(`${base}/invitations/${targetId}`, authHeader()),
       remove: () => axiosInstance.delete(`${base}/participants/${targetId}`, authHeader()),
       block: () => axiosInstance.post(`${base}/blocks`, { user_id: targetId }, authHeader()),

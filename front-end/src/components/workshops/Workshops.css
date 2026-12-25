@@ -639,6 +639,45 @@
 .workshop-people__hint--add {
   margin: -0.15rem 0 0.5rem;
 }
+/* Super admins: invite by e-mail (with an account or not yet). */
+.workshop-people__email-open {
+  margin-top: 0.6rem;
+}
+.workshop-people__email {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: var(--border-w, 1px) solid #e2e2e2;
+  border-radius: 6px;
+  background: #fafafa;
+}
+.workshop-people__email label {
+  color: #1a1a1a;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.workshop-people__email input {
+  min-height: 40px;
+  padding: 0 0.75rem;
+  border: var(--border-w, 1px) solid #cfcfcf;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-size: 0.95rem;
+}
+.workshop-people__email input:focus {
+  outline: none;
+  border-color: #000000;
+  box-shadow: 0 0 0 1px #000000;
+}
+.workshop-people__email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
 .workshop-people__section h4 {
   display: flex;
   align-items: center;

@@ -317,6 +317,81 @@ export const sendArtistInvitationEmail = async (userEmail, userName, inviterName
   }
 };
 
+// A super admin invites someone who isn't a socio/a (or has no account yet)
+// to a workshop for socios/as (2026-12-25): the invitation is the way in —
+// they sign in with Google with this email, become a socio/a and accept it
+// on the workshop's page; their place is held until they answer. Spanish and
+// English. Returns whether it went out.
+export const sendWorkshopInvitationEmail = async ({ userEmail, userName, inviterName, title, date = null, place = null, workshopId, hasAccount = false, mode = 'join', price = 0 }) => {
+  // mode (magazine_workshop_api_controller.js emailInvitee): 'free' — a free
+  // workshop, sign in and accept; 'member' — a socio/a, accept; 'pay' — not
+  // one: pay the place or become a socio/a; 'join' — not one, the place
+  // can't be paid: become a socio/a.
+  try {
+    const magazineUrl = config.urls.frontend;
+    const { name: BRAND } = await getBrand();
+    const EMAIL = EMAIL_MARK;
+    const when = (d, locale) => {
+      if (!d) return '';
+      const x = d instanceof Date ? d : new Date(String(d).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(d)) ? '' : 'Z'));
+      return Number.isNaN(x.getTime()) ? '' : x.toLocaleString(locale, { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    };
+    const details = (locale) => [when(date, locale), place].filter(Boolean).join(' · ');
+    const money = (locale) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: Number(price) % 1 ? 2 : 0 }).format(Number(price) || 0);
+    const es = {
+      signIn: hasAccount
+        ? `entra en la revista con tu cuenta (${EMAIL})`
+        : `entra en la revista con Google usando este email (${EMAIL}) — así se crea tu cuenta —`,
+      steps: {
+        free: 'acepta la invitación en la página del taller. Es gratuito: no tienes que pagar nada.',
+        member: 'acepta la invitación en la página del taller: como socia o socio, reservas tu plaza sin pagarla.',
+        pay: `en la página del taller, paga tu plaza (${money('es-ES')}) o hazte socia o socio de ${BRAND} y acéptala sin pagarla.`,
+        join: `hazte socia o socio de ${BRAND} y acepta la invitación en la página del taller.`
+      }
+    };
+    const en = {
+      signIn: hasAccount
+        ? `sign in to the magazine with your account (${EMAIL})`
+        : `sign in to the magazine with Google using this email (${EMAIL}) — that creates your account —`,
+      steps: {
+        free: 'accept the invitation on the workshop\'s page. It\'s free: there\'s nothing to pay.',
+        member: 'accept the invitation on the workshop\'s page: as a member, you book your place without paying it.',
+        pay: `on the workshop's page, pay your place (${money('en-GB')}) or become a member of ${BRAND} and accept it without paying.`,
+        join: `become a member of ${BRAND} and accept the invitation on the workshop's page.`
+      }
+    };
+    const step = (c) => c.steps[mode] || c.steps.join;
+    const copy = {
+      es: {
+        hello: `Hola, ${userName}:`,
+        paragraphs: [
+          `${inviterName || 'La Rabia'} te invita al taller «${title}» de ${BRAND}${details('es-ES') ? ` (${details('es-ES')})` : ''}. Tu plaza está guardada hasta que respondas.`,
+          ...(mode === 'pay' || mode === 'join' ? [`Las plazas de este taller son para socias y socios de ${BRAND}.`] : []),
+          `Para aceptarla: 1) ${es.signIn}; 2) ${step(es)}`,
+          'Si no puedes venir, también puedes rechazarla allí: la plaza quedará libre para otra persona.'
+        ]
+      },
+      en: {
+        hello: `Hi, ${userName},`,
+        paragraphs: [
+          `${inviterName || 'La Rabia'} invites you to the workshop «${title}» of ${BRAND}${details('en-GB') ? ` (${details('en-GB')})` : ''}. Your place is held until you answer.`,
+          ...(mode === 'pay' || mode === 'join' ? [`The places in this workshop are for members of ${BRAND}.`] : []),
+          `To accept it: 1) ${en.signIn}; 2) ${step(en)}`,
+          'If you can’t come, you can also decline it there: the place will be free for someone else.'
+        ]
+      }
+    };
+    const { html, text } = bilingualEmail({ copy, userEmail, BRAND, magazineUrl: `${magazineUrl}/?workshop=${workshopId}` });
+    return await sendInvitationEmail({
+      kind: 'Workshop', userEmail, html, text, BRAND,
+      subject: `Te invitan a un taller de ${BRAND} · You're invited to a ${BRAND} workshop`
+    });
+  } catch (error) {
+    console.error('Error sending workshop invitation email:', error);
+    return false;
+  }
+};
+
 export const sendPasswordResetEmail = async (userEmail, userName, resetToken) => {
   try {
     const transporter = createTransporter();

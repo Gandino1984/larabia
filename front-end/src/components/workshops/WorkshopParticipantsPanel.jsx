@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isContest } from '../../utils/contests';
-import { Users, UserPlus, UserMinus, Ban, LockOpen, Search, Send, Undo2, Hourglass, Check, X } from 'lucide-react';
+import { Users, UserPlus, UserMinus, Ban, LockOpen, Search, Send, Undo2, Hourglass, Check, X, Mail } from 'lucide-react';
 import { useAuth } from '../../app_context/AuthContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import SubscriberMark from '../common/SubscriberMark';
@@ -57,6 +57,9 @@ function WorkshopParticipantsPanel({ workshop }) {
   const [results, setResults] = useState(null);
   const [searching, setSearching] = useState(false);
   const [busyId, setBusyId] = useState(null);
+  // Super admins: invite by e-mail — someone with no account yet, too.
+  const [emailForm, setEmailForm] = useState({ open: false, email: '', name: '' });
+  const [emailBusy, setEmailBusy] = useState(false);
   const me = currentUser?.id_user;
   const term = query.trim();
 
@@ -92,6 +95,18 @@ function WorkshopParticipantsPanel({ workshop }) {
           : u.invitation_status
       })));
     }
+  };
+
+  // An invitation by e-mail (super admins): with an account or not yet (one
+  // is made, theirs on their first Google sign-in). They get the e-mail; in a
+  // workshop for socios/as, someone who isn't one pays their place or becomes
+  // a socio/a to accept it — the invitation doesn't give the place away.
+  const sendEmailInvite = async (e) => {
+    e.preventDefault();
+    setEmailBusy(true);
+    const res = await manageWorkshopParticipant(id, 'inviteEmail', { email: emailForm.email.trim(), name: emailForm.name.trim() });
+    setEmailBusy(false);
+    if (res.success) setEmailForm({ open: false, email: '', name: '' });
   };
 
   // Accept = open one more place (capacity + 1) and give it to them.
@@ -214,10 +229,12 @@ function WorkshopParticipantsPanel({ workshop }) {
         <p className="workshop-people__hint workshop-people__hint--add">
           {contest
             ? t('contests.manage.blockHint', 'En las convocatorias no hay invitaciones: cada persona se inscribe. Busca a alguien por su nombre para impedir que se inscriba.')
+            : isFreeWorkshop(workshop) && isSuperAdmin
+            ? t('workshops.manage.inviteHintFreeSuperAdmin', 'Cualquier persona con cuenta en la revista: el taller es gratuito. También puedes invitar por email a quien aún no tiene cuenta: le escribimos, y con entrar con Google ya puede aceptar.')
             : isFreeWorkshop(workshop)
             ? t('workshops.manage.inviteHintFree', 'Cualquier persona con cuenta en la revista: el taller es gratuito. Recibirán una notificación para aceptar o rechazar.')
             : isSuperAdmin
-            ? t('workshops.manage.inviteHintSuperAdmin', 'Como super admin puedes invitar a cualquier persona con cuenta, sea o no socia: la plaza es gratis para ella. Recibirán una notificación para aceptar o rechazar.')
+            ? t('workshops.manage.inviteHintSuperAdmin2', 'Como super admin puedes invitar también a quien no es socio/a —con cuenta, o por email si aún no la tiene—. La invitación no regala la plaza: le escribimos y, para aceptarla, tendrá que entrar con Google y pagar su plaza o hacerse socio/a. Las socias y socios la aceptan directamente.')
             : t('workshops.manage.inviteHint', 'Solo socios/as de la revista (o del equipo). Recibirán una notificación para aceptar o rechazar.')}
         </p>
         <div className="workshop-people__search">
@@ -231,6 +248,31 @@ function WorkshopParticipantsPanel({ workshop }) {
             autoComplete="off"
           />
         </div>
+        {/* Super admins: invite by e-mail (no account needed yet). */}
+        {!contest && isSuperAdmin && (
+          emailForm.open ? (
+            <form className="workshop-people__email" onSubmit={sendEmailInvite}>
+              <label htmlFor="workshop-invite-email">{t('workshops.manage.emailLabel', 'Email')}</label>
+              <input id="workshop-invite-email" type="email" required value={emailForm.email} maxLength={255}
+                onChange={(e) => setEmailForm((f) => ({ ...f, email: e.target.value }))} autoComplete="off" />
+              <label htmlFor="workshop-invite-name">{t('workshops.manage.emailName', 'Nombre (si aún no tiene cuenta)')}</label>
+              <input id="workshop-invite-name" type="text" value={emailForm.name} maxLength={100}
+                onChange={(e) => setEmailForm((f) => ({ ...f, name: e.target.value }))} autoComplete="off" />
+              <div className="workshop-people__email-actions">
+                <button type="submit" className="workshop-people-btn" disabled={emailBusy || workshop.is_full}>
+                  <Send size={15} aria-hidden="true" /> {t('workshops.manage.emailSend', 'Enviar la invitación')}
+                </button>
+                <button type="button" className="workshop-people-btn" onClick={() => setEmailForm({ open: false, email: '', name: '' })} disabled={emailBusy}>
+                  {t('common.buttons.cancel', 'Cancelar')}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button type="button" className="workshop-people-btn workshop-people__email-open" onClick={() => setEmailForm((f) => ({ ...f, open: true }))} disabled={workshop.is_full}>
+              <Mail size={15} aria-hidden="true" /> {t('workshops.manage.inviteByEmail', 'Invitar por email')}
+            </button>
+          )
+        )}
         {!contest && workshop.is_full && (
           <p className="workshop-people__note">{t('workshops.manage.full', 'Taller completo: amplía el aforo para invitar a más personas.')}</p>
         )}
@@ -263,10 +305,10 @@ function WorkshopParticipantsPanel({ workshop }) {
                     <span className="workshop-people__tag workshop-people__tag--muted">{t('workshops.manage.notSubscriber', 'No es socio/a')}</span>
                   ) : (
                     <>
-                      {/* A super admin invites anyone (the place is given):
-                          who isn't a socio/a, said beside it. */}
+                      {/* A super admin invites anyone (the place is held, not
+                          given): who isn't a socio/a, said beside it. */}
                       {u.is_member === false && !workshop.free_workshop && (
-                        <span className="workshop-people__tag workshop-people__tag--muted" title={t('workshops.manage.notSubscriberInviteHint', 'Como super admin puedes invitarla igualmente: la plaza es gratis para ella.')}>
+                        <span className="workshop-people__tag workshop-people__tag--muted" title={t('workshops.manage.notSubscriberInviteHint2', 'Puedes invitarla: le escribimos, y para aceptar tendrá que pagar su plaza o hacerse socio/a.')}>
                           {t('workshops.manage.notSubscriber', 'No es socio/a')}
                         </span>
                       )}

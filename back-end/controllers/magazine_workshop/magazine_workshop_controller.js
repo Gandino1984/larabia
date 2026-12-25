@@ -154,13 +154,6 @@ async function isBlocked(workshopId, userId) {
     return !!(await workshop_block_model.findOne({ where: { workshop_id: workshopId, user_id: userId } }));
 }
 
-// Pending invitations hold a place until the invited reader answers.
-async function countPendingInvitations(workshopId, exceptUserId = null) {
-    const where = { workshop_id: workshopId, status: 'pending' };
-    if (exceptUserId) where.invitee_user_id = { [Op.ne]: exceptUserId };
-    return workshop_invitation_model.count({ where });
-}
-
 // The people a place is held for while they pay it (not socios/as, in a
 // workshop for socios/as): an open Stripe Checkout (until it expires), or an
 // extra place opened for them and not paid yet. Ids.
@@ -181,10 +174,16 @@ async function payingHolders(workshopId) {
 // Places held for someone (not booked yet): pending invitations + places
 // being paid. `exceptUserId`: not theirs (their own hold is their place).
 async function countHeldPlaces(workshopId, exceptUserId = null) {
-    const invitations = await countPendingInvitations(workshopId, exceptUserId);
-    const paying = await payingHolders(workshopId);
-    if (exceptUserId) paying.delete(Number(exceptUserId));
-    return invitations + paying.size;
+    // Pending invitations hold a place until the invited reader answers.
+    // One place per person: an invited person paying their place (a workshop
+    // for socios/as, 2026-12-25) holds it once, not twice.
+    const [invited, paying] = await Promise.all([
+        workshop_invitation_model.findAll({ where: { workshop_id: workshopId, status: 'pending' }, attributes: ['invitee_user_id'] }),
+        payingHolders(workshopId)
+    ]);
+    const held = new Set([...paying, ...invited.map((r) => Number(r.invitee_user_id))]);
+    if (exceptUserId) held.delete(Number(exceptUserId));
+    return held.size;
 }
 
 // A place is held for this person while they pay it.

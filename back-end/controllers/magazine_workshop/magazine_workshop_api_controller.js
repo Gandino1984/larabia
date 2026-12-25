@@ -12,6 +12,7 @@ import { stripe, paymentsPublic } from "../../utils/stripeClient.js";
 import { priceOf } from "./magazine_workshop_controller.js";
 import { allowanceOf, standingOn } from "./workshop_allowance.js";
 import * as review from "../../utils/review.js";
+import { sendWorkshopInvitationEmail } from "../../services/emailService.js";
 import { hasStarted, sameStart, paidPlaceOf, refundPayment, refundPlaceOf, refundWorkshop, offerRefunds, tellPlace, unpaidBookers, tellBookers, later, REFUND_FAILED } from "./workshop_refunds.js";
 
 /**
@@ -579,12 +580,97 @@ async function manage(req, res, run) {
 
 // Invite someone (subscribers and the magazine team). Managers book their
 // own place with "Reservar plaza".
-const inviteParticipant = (req, res) => manage(req, res, (id, userId, manager) => {
+const inviteParticipant = (req, res) => manage(req, res, async (id, userId, manager) => {
     if (userId === manager.id_user) return { error: 'Para apuntarte tú, usa «Reservar plaza»' };
     // Super admins invite anyone with an account, socio/a or not, even to a
-    // workshop for socios/as: the place is given (2026-12-25).
-    return magazineWorkshopController.inviteUser(id, userId, manager.id_user, { anyone: roleSnapshot(manager).isSuperAdmin });
+    // workshop for socios/as: for someone who isn't one, the invitation is
+    // the way in — to accept it they pay their place or become a socio/a
+    // (2026-12-25); they get an e-mail too.
+    const superAdmin = roleSnapshot(manager).isSuperAdmin;
+    const result = await magazineWorkshopController.inviteUser(id, userId, manager.id_user, { anyone: superAdmin });
+    if (!result.error && superAdmin) await emailInvitee(id, userId, manager);
+    return result;
 });
+
+// The invitation e-mail: how to get in. Invited from the search, only someone
+// who isn't a socio/a in a workshop for socios/as gets it (the others have the
+// bell); invited by e-mail (`always`), everyone. What it says depends on the
+// workshop and on them: free → sign in and accept; a socio/a → accept; not
+// one → pay the place or become a socio/a (2026-12-25). After the answer.
+async function emailInvitee(workshopId, userId, inviter, { always = false } = {}) {
+    const [workshop, invitee] = await Promise.all([
+        magazine_workshop_model.findByPk(workshopId),
+        user_model.findByPk(userId)
+    ]);
+    if (!workshop || !invitee?.email_user) return false;
+    const member = !workshop.free_workshop && await canJoinPaidWorkshops(invitee);
+    if (!always && (workshop.free_workshop || member)) return false;
+    const price = priceOf(workshop);
+    const mode = workshop.free_workshop ? 'free'
+        : member ? 'member'
+            : price > 0 && paymentsOpenFor(invitee) ? 'pay' : 'join';
+    later(() => sendWorkshopInvitationEmail({
+        userEmail: invitee.email_user,
+        userName: invitee.name_user,
+        inviterName: inviter.name_user,
+        title: workshop.title_workshop,
+        date: workshop.date_workshop,
+        place: workshop.location_workshop,
+        workshopId: workshop.id_workshop,
+        hasAccount: !!(invitee.google_id || invitee.pass_user),
+        mode,
+        price
+    }));
+    return true;
+}
+
+/**
+ * POST /manage/:id_workshop/invitations/email { email, name } — super admins:
+ * invite someone by their e-mail, with an account or not yet (then one is
+ * made for that e-mail, theirs on their first Google sign-in, like an invited
+ * author). They get the e-mail: a free workshop, they sign in and accept;
+ * one for socios/as, they pay their place or become a socio/a (a socio/a
+ * accepts it as it is).
+ */
+async function inviteByEmail(req, res) {
+    try {
+        const { id_workshop } = req.params;
+        const manager = await requireWorkshopManager(req, res, id_workshop);
+        if (!manager) return;
+        if (!roleSnapshot(manager).isSuperAdmin) {
+            return res.status(403).json({ error: 'Solo los super admins invitan por email', code: 'super_admin_required' });
+        }
+        const email = String(req.body?.email || '').trim().toLowerCase();
+        const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
+            return res.status(400).json({ error: 'El email no es válido', code: 'invalid_email' });
+        }
+        let user = await user_model.findOne({ where: { email_user: email } });
+        if (!user) {
+            if (!name || name.length > 100) return res.status(400).json({ error: 'Escribe su nombre', code: 'name_required' });
+            if (await user_model.findOne({ where: { name_user: name } })) {
+                return res.status(409).json({ error: `Ya hay una cuenta llamada «${name}». Usa un nombre que la distinga.`, code: 'name_taken' });
+            }
+            // A Google account without a password: the first Google sign-in
+            // with this email makes it theirs (google_oauth_controller.js).
+            user = await user_model.create({
+                name_user: name, email_user: email, pass_user: null, google_id: null,
+                auth_provider: 'google', email_verified: false, location_user: '', age_user: 18,
+                // Not theirs yet: the newsletter starts on their first sign-in.
+                receives_newsletter: false
+            });
+        }
+        if (user.id_user === manager.id_user) return res.status(400).json({ error: 'Para apuntarte tú, usa «Reservar plaza»' });
+        const result = await magazineWorkshopController.inviteUser(id_workshop, user.id_user, manager.id_user, { anyone: true });
+        if (result.error) return res.status(400).json(result);
+        // The e-mail, always: that's how they learn of it.
+        const emailed = await emailInvitee(id_workshop, user.id_user, manager, { always: true });
+        res.json({ ...result, emailed, success: emailed ? `Invitación enviada a ${email}` : result.success });
+    } catch (err) {
+        console.error("-> workshop api inviteByEmail() - Error =", err);
+        res.status(500).json({ error: "Error al enviar la invitación", details: err.message });
+    }
+}
 
 const withdrawInvitation = (req, res) => manage(req, res,
     (id, userId) => magazineWorkshopController.withdrawInvitation(id, userId));
@@ -737,18 +823,16 @@ async function respondInvitation(req, res) {
         const response = req.body?.response;
         if (!['accept', 'decline'].includes(response)) return res.status(400).json({ error: 'Respuesta no válida' });
         let workshop = null;
-        // Invited by a super admin: a place given — whoever it is (socio/a or
-        // not) accepts it just signed in (2026-12-25).
-        let given = false;
+        // Accepting a place in a workshop for socios/as needs being one —
+        // also when a super admin invited someone who isn't: the invitation is
+        // the way in, not a free place — they pay their place (paying accepts
+        // it: finalizeWorkshopPayment) or become a socio/a and accept (the
+        // association, 2026-12-25). 403 subscription_required otherwise.
         if (response === 'accept') {
-            const invitation = await workshop_invitation_model.findByPk(Number(req.params.id_invitation) || 0, { attributes: ['workshop_id', 'inviter_user_id'] });
-            if (invitation) {
-                workshop = await magazine_workshop_model.findByPk(invitation.workshop_id, { attributes: ['id_workshop', 'free_workshop'] });
-                const inviter = invitation.inviter_user_id ? await user_model.findByPk(invitation.inviter_user_id, { attributes: ['id_user', 'is_super_admin'] }) : null;
-                given = roleSnapshot(inviter).isSuperAdmin;
-            }
+            const invitation = await workshop_invitation_model.findByPk(Number(req.params.id_invitation) || 0, { attributes: ['workshop_id'] });
+            if (invitation) workshop = await magazine_workshop_model.findByPk(invitation.workshop_id, { attributes: ['id_workshop', 'free_workshop'] });
         }
-        const user = response === 'accept' && !given
+        const user = response === 'accept'
             ? await requireWorkshopAccess(req, res, workshop)
             : await getRequestUser(req);
         if (!user) {
@@ -886,6 +970,7 @@ export default {
     reserve,
     cancelReservation,
     inviteParticipant,
+    inviteByEmail,
     withdrawInvitation,
     invitationFeed,
     respondInvitation,

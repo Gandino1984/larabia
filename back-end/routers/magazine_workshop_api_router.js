@@ -47,6 +47,7 @@ router.delete("/calls/:id_workshop/votes/:id_article", callVoteApiController.unv
 router.post("/create", magazineWorkshopApiController.create);                       // admins / super-admin
 router.post("/reserve/:id_workshop", magazineWorkshopApiController.reserve);        // free: anyone signed in; else socios/as + super admins
 router.post("/manage/:id_workshop/invitations", magazineWorkshopApiController.inviteParticipant); // managers: invite someone
+router.post("/manage/:id_workshop/invitations/email", magazineWorkshopApiController.inviteByEmail); // super admins: invite by e-mail (with an account or not)
 router.post("/invitations/:id_invitation/respond", magazineWorkshopApiController.respondInvitation); // invitee: accept / decline
 router.post("/invitations/responses/seen", magazineWorkshopApiController.markResponsesSeen);       // inviter: answers seen
 router.post("/review/seen", magazineWorkshopApiController.markReviewsSeen);                       // a contest's creator: decisions seen

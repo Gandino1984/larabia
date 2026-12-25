@@ -26,6 +26,7 @@ import magazine_workshop_model from "../../models/magazine_workshop_model.js";
 import workshop_reservation_model from "../../models/workshop_reservation_model.js";
 import workshop_spot_request_model from "../../models/workshop_spot_request_model.js";
 import workshop_payment_model from "../../models/workshop_payment_model.js";
+import workshop_invitation_model from "../../models/workshop_invitation_model.js";
 import magazineWorkshopController, { isContest, priceOf } from "./magazine_workshop_controller.js";
 import { paymentsOpenFor } from "./magazine_workshop_api_controller.js";
 import { allowanceOf, standingOn } from "./workshop_allowance.js";
@@ -85,6 +86,12 @@ export async function finalizeWorkshopPayment(session) {
         // An extra place opened for them: now it's theirs; a pending request is moot.
         await workshop_spot_request_model.update({ awaiting_payment: false }, { where: { workshop_id: workshopId, user_id: userId, status: 'accepted' }, transaction });
         await workshop_spot_request_model.update({ status: 'withdrawn' }, { where: { workshop_id: workshopId, user_id: userId, status: 'pending' }, transaction });
+        // Invited (not a socio/a, a workshop for socios/as): paying the place
+        // is their answer — the invitation is accepted, and the inviter told.
+        await workshop_invitation_model.update(
+            { status: 'accepted', responded_at: new Date(), inviter_seen: false },
+            { where: { workshop_id: workshopId, invitee_user_id: userId, status: 'pending' }, transaction }
+        );
         console.log(`[workshop-payment] paid ${session.id} workshop ${workshopId} user ${userId} ${values.amount_cents} ${values.currency}`);
         return payment;
     });
