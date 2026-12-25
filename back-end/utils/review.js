@@ -6,6 +6,9 @@
 // super admin that exists. Only the president (user.is_president, a super
 // admin) skips it: what they publish goes out at once, and they can publish
 // other people's pending items without waiting for the rest («Publicar ya»).
+// Or they choose the review for something of theirs (`review: true`,
+// 2026-12-25): then it waits for the others like anyone's — their approval
+// counts as one.
 //   - Sending something to review clears its approvals; a super admin who
 //     sends it approves it by doing so (with a single super admin, it's
 //     published).
@@ -204,11 +207,12 @@ export async function settle(kind, item, extra = null) {
 
 /**
  * Sent to review by its author or a super admin. The president publishes it
- * at once. Returns { published }.
+ * at once — unless they ask for the review (`review: true`). Returns
+ * { published }.
  */
-export async function submit(kind, item, user, extra = null) {
+export async function submit(kind, item, user, extra = null, { review = false } = {}) {
     const spec = specOf(kind);
-    if (roleSnapshot(user).isPresident) {
+    if (roleSnapshot(user).isPresident && !review) {
         await publish(kind, item, extra ? extra(item) : {});
         return { published: true };
     }
@@ -254,17 +258,18 @@ export async function forgetApprovals(kind, id) {
 /**
  * Something of an item changed (its fields, a block, its cover…) by `user`:
  * in review or published, it goes (back) to review — every super admin
- * approves the new version. The president's changes keep it published.
+ * approves the new version. The president's changes keep it published —
+ * unless they ask for the review of the change (`review: true`).
  * Returns { reopened, published } (null: no such item).
  */
-export async function reopenAfterEdit(kind, id, user) {
+export async function reopenAfterEdit(kind, id, user, { review = false } = {}) {
     const spec = specOf(kind);
     const item = await spec.model.findByPk(id);
     if (!item) return null;
     const status = item[spec.status];
     if (status !== spec.PENDING && status !== spec.PUBLISHED) return { reopened: false, published: false };
     const president = roleSnapshot(user).isPresident;
-    if (president && status === spec.PUBLISHED) return { reopened: false, published: true };
+    if (president && status === spec.PUBLISHED && !review) return { reopened: false, published: true };
     await clearApprovals(kind, id);
     if (status !== spec.PENDING) await item.update({ [spec.status]: spec.PENDING, [spec.reason]: null });
     await approveAs(kind, id, user);

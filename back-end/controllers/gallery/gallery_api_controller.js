@@ -789,9 +789,11 @@ async function review(req, res) {
 }
 
 /**
- * POST /gallery/mine/submit, /gallery/for/:userId/submit — the exhibition to
- * review (a draft, or one sent back): every super admin approves it — a super
- * admin sending it approves it; the president publishes it.
+ * POST /gallery/mine/submit, /gallery/for/:userId/submit { review? } — the
+ * exhibition to review (a draft, or one sent back): every super admin
+ * approves it — a super admin sending it approves it; the president publishes
+ * it, unless they ask for the others' review (`review: true` — then even a
+ * published one goes back to review, to have its changes checked).
  */
 async function submit(req, res) {
     try {
@@ -800,10 +802,12 @@ async function submit(req, res) {
         if (!(await gallery_work_model.count({ where: { exhibition_id: ex.id_exhibition } }))) {
             return res.status(409).json({ error: 'Sube al menos una ilustración antes de enviarla', code: 'empty_gallery' });
         }
-        if (!['draft', 'rejected'].includes(ex.review_status_exhibition)) {
+        const wantsReview = req.body?.review === true && roleSnapshot(actorOf(req)).isPresident;
+        const allowed = ['draft', 'rejected', ...(wantsReview ? ['approved'] : [])];
+        if (!allowed.includes(ex.review_status_exhibition)) {
             return res.status(409).json({ error: ex.review_status_exhibition === 'pending' ? 'Ya está en revisión' : 'Ya está publicada', code: 'not_draft' });
         }
-        const { published } = await contentReview.submit('exhibition', ex, actorOf(req));
+        const { published } = await contentReview.submit('exhibition', ex, actorOf(req), null, { review: wantsReview });
         await reply(req, res, published ? 'Exposición publicada' : 'Exposición enviada a revisión: se publicará cuando la aprueben todos los super admins');
     } catch (err) {
         console.error('gallery - submit:', err);

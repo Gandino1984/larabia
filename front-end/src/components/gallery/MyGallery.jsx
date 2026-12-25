@@ -178,27 +178,43 @@ function ReviewPanel({ data, busy, president, onSubmit }) {
           {status === 'draft' ? t('gallery.review.draftHint', 'Cuando esté lista, envíala a revisión: se verá en la Galería cuando la aprueben todos los super admins.')
             : status === 'pending' ? t('review.progress', { count: state?.count || 0, total: state?.total || 0, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })
             : status === 'rejected' ? t('gallery.review.rejectedHint', { reason: data.rejection_reason || t('contests.review.noReason', 'sin motivo'), defaultValue: 'Motivo: {{reason}}. Cámbiala y envíala de nuevo a revisión.' })
-            : president ? t('gallery.review.approvedPresident', 'Como presidencia, tus cambios se publican directamente.')
+            : president ? t('gallery.review.approvedPresident2', 'Como presidencia, tus cambios se publican directamente; si quieres que los vean antes los demás super admins, pide su revisión.')
             : t('gallery.review.approvedHint', 'Si cambias algo (una ilustración, un título, el orden), vuelve a revisión y deja de verse hasta que la aprueben de nuevo todos los super admins.')}
         </p>
         {status === 'pending' && (
           <p>{t('gallery.review.pendingHint', 'Si cambias algo, se borran las aprobaciones que ya tiene: tendrán que aprobarla de nuevo.')}</p>
         )}
       </div>
-      {(status === 'draft' || status === 'rejected') && (
-        <button
-          type="button"
-          className="gallery-btn gallery-btn--primary"
-          onClick={onSubmit}
-          disabled={busy || !hasWorks}
-          title={hasWorks ? undefined : t('gallery.prepared.needWorks', 'Sube al menos una ilustración antes de enviarla')}
-        >
-          <Send size={16} aria-hidden="true" />
-          {president ? t('gallery.review.publish', 'Publicarla')
-            : status === 'rejected' ? t('gallery.review.resubmit', 'Enviar de nuevo a revisión')
-            : t('gallery.review.submit', 'Enviar a revisión')}
-        </button>
-      )}
+      <div className="review-panel__actions">
+        {/* The president chooses: publish it, or have the other super admins
+            review it first — also a published one, to have changes checked. */}
+        {president && status !== 'pending' && (
+          <button
+            type="button"
+            className="gallery-btn"
+            onClick={() => onSubmit({ askReview: true })}
+            disabled={busy || !hasWorks}
+            title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}
+          >
+            <Send size={16} aria-hidden="true" />
+            {status === 'approved' ? t('gallery.review.askReview', 'Pedir la revisión de los demás') : t('gallery.review.submit', 'Enviar a revisión')}
+          </button>
+        )}
+        {(status === 'draft' || status === 'rejected') && (
+          <button
+            type="button"
+            className="gallery-btn gallery-btn--primary"
+            onClick={() => onSubmit()}
+            disabled={busy || !hasWorks}
+            title={hasWorks ? undefined : t('gallery.prepared.needWorks', 'Sube al menos una ilustración antes de enviarla')}
+          >
+            <Send size={16} aria-hidden="true" />
+            {president ? t('gallery.review.publish', 'Publicarla')
+              : status === 'rejected' ? t('gallery.review.resubmit', 'Enviar de nuevo a revisión')
+              : t('gallery.review.submit', 'Enviar a revisión')}
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -436,7 +452,8 @@ function MyGallery() {
   const hasPublished = !forUser && data?.review_status === 'approved' && data?.published;
   // To the review: every super admin approves the whole exhibition (the
   // president publishes it).
-  const submitReview = () => run(() => axiosInstance.post(`${base}/submit`, {}, auth()));
+  // askReview: the president has the other super admins review it first.
+  const submitReview = ({ askReview = false } = {}) => run(() => axiosInstance.post(`${base}/submit`, askReview ? { review: true } : {}, auth()));
 
   // On behalf: show or hide it, and send it to the artist when it's ready.
   const publish = (published) => {

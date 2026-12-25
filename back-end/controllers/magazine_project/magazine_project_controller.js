@@ -921,7 +921,7 @@ async function deactivate(id_project) {
 /**
  * Author/admin flow: move a draft project into the super-admin review queue.
  */
-async function submitForApproval(id_project, roleCtx, user = null) {
+async function submitForApproval(id_project, roleCtx, user = null, { review: wantsReview = false } = {}) {
     try {
         const project = await magazine_project_model.findByPk(id_project);
         if (!project) return { error: 'Proyecto no encontrado' };
@@ -944,7 +944,7 @@ async function submitForApproval(id_project, roleCtx, user = null) {
 
         // Every super admin approves it (utils/review.js): a super admin
         // sending it approves it; the president publishes it at once.
-        const { published } = await review.submit('project', project, user);
+        const { published } = await review.submit('project', project, user, null, { review: wantsReview });
         return {
             success: published ? 'Proyecto publicado' : 'Proyecto enviado a revisión: se publicará cuando lo aprueben todos los super admins',
             data: { id_project: project.id_project, status_project: project.status_project }

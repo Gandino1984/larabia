@@ -1121,7 +1121,7 @@ async function revertToDraft(id_article, roleCtx) {
 /**
  * Author/editor flow: move a draft into the super-admin review queue.
  */
-async function submitForApproval(id_article, roleCtx, user = null) {
+async function submitForApproval(id_article, roleCtx, user = null, { review: wantsReview = false } = {}) {
     try {
         const article = await magazine_article_model.findByPk(id_article);
         if (!article) return { error: 'Artículo no encontrado' };
@@ -1141,8 +1141,9 @@ async function submitForApproval(id_article, roleCtx, user = null) {
         }
 
         // Every super admin approves it (utils/review.js): a super admin
-        // sending it approves it; the president publishes it at once.
-        const { published } = await review.submit('article', article, user);
+        // sending it approves it; the president publishes it at once —
+        // unless they ask for the others' review (wantsReview).
+        const { published } = await review.submit('article', article, user, null, { review: wantsReview });
         const editorial = isEditorial(article);
         return {
             success: published

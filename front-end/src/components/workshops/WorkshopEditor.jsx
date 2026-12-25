@@ -188,7 +188,9 @@ function WorkshopEditor() {
   const goPrev = () => { setStep((s) => Math.max(1, s - 1)); window.scrollTo(0, 0); };
 
   // ---- Saving ---------------------------------------------------------------
-  const save = async () => {
+  // `askReview`: the president sends it to the other super admins' review
+  // instead of publishing it (back-end utils/review.js).
+  const save = async ({ askReview = false } = {}) => {
     for (const n of [1, 2]) {
       const p = stepProblem(n);
       if (p) { setStep(n); showProblem(p); return; }
@@ -196,6 +198,7 @@ function WorkshopEditor() {
     setSaving(true);
     try {
       const payload = toPayload(form, authors);
+      if (askReview) payload.send_to_review = true;
       if (coverRemoved && !coverFile) payload.cover_image_workshop = null;
       const result = editingId ? await updateWorkshop(editingId, payload) : await createWorkshop(payload);
       if (!result?.success || !result.data) return;
@@ -780,6 +783,9 @@ function WorkshopEditor() {
       </dl>
 
       {needsReview && !editingId && <p className="pub-step-note">{t('contests.editor.reviewNote', 'Al guardarlo se envía a revisión: se publicará cuando lo aprueben todos los super admins.')}</p>}
+      {!needsReview && review !== 'pending' && (
+        <p className="pub-step-note">{t('review.editor.notePresident2', 'Como presidencia, puedes publicarlo directamente o enviarlo a revisión para que lo aprueben antes los demás super admins (tu aprobación ya cuenta).')}</p>
+      )}
       {/* Published or in review: saving changes sends it back to review. */}
       {needsReview && editingId && review !== 'rejected' && (
         <p className="pub-step-note">{review === 'approved'
@@ -796,7 +802,17 @@ function WorkshopEditor() {
             <span>{contest ? t('contests.editor.view', 'Ver la convocatoria') : t('workshops.editor.view', 'Ver el taller')}</span>
           </button>
         )}
-        <button type="button" className="pub-btn pub-btn--primary" onClick={save} disabled={saving}>
+        {/* The president chooses: publish it (or save it published), or
+            have the other super admins review it first. */}
+        {!needsReview && review !== 'pending' && (
+          <button type="button" className="pub-btn pub-btn--ghost" onClick={() => save({ askReview: true })} disabled={saving} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
+            <Send size={18} />
+            <span>{editingId && review === 'approved'
+              ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')
+              : t('editor.wizard.submitReview', 'Enviar a revisión')}</span>
+          </button>
+        )}
+        <button type="button" className="pub-btn pub-btn--primary" onClick={() => save()} disabled={saving}>
           {(needsReview && !editingId) || review === 'rejected' ? <Send size={18} /> : <Save size={18} />}
           <span>
             {saving
@@ -922,7 +938,7 @@ function WorkshopEditor() {
                 )}
               </div>
               {step < TOTAL_STEPS && editingId && (
-                <button type="button" className="pub-btn pub-btn--ghost" onClick={save} disabled={saving}>
+                <button type="button" className="pub-btn pub-btn--ghost" onClick={() => save()} disabled={saving}>
                   <Save size={18} />
                   <span>{saving ? t('editor.saving') : t('editor.wizard.saveChanges', 'Guardar cambios')}</span>
                 </button>

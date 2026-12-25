@@ -338,7 +338,8 @@ async function update(req, res) {
             return res.status(400).json({ error });
         }
 
-        const reviewed = await reopenAfterEdit('article', id_article, callerUser);
+        // send_to_review: the president asks for the review of their change.
+        const reviewed = await reopenAfterEdit('article', id_article, callerUser, { review: req.body?.send_to_review === true });
         if (reviewed?.reopened) {
             const fresh = await magazine_article_model.findByPk(id_article, { attributes: ['status_article', 'date_published'] });
             Object.assign(data, { status_article: fresh.status_article, date_published: fresh.date_published });
@@ -709,7 +710,8 @@ async function submitForApproval(req, res) {
         const callerUser = await getRequestUser(req);
         if (!callerUser) return res.status(401).json({ error: 'Autenticación requerida' });
 
-        const result = await magazineArticleController.submitForApproval(id_article, roleSnapshot(callerUser), callerUser);
+        // { review: true }: the president asks for the others' review.
+        const result = await magazineArticleController.submitForApproval(id_article, roleSnapshot(callerUser), callerUser, { review: req.body?.review === true });
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {

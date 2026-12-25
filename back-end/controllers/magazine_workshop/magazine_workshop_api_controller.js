@@ -291,9 +291,11 @@ async function create(req, res) {
             with_prizes_workshop, section_workshop } = req.body;
 
         // Every super admin approves it before it's published — the
-        // president's is published at once (utils/review.js).
+        // president's is published at once, unless they ask for the others'
+        // review (send_to_review) (utils/review.js).
         const contest = kind_workshop === 'contest';
-        const president = roleSnapshot(admin).isPresident;
+        const wantsReview = req.body?.send_to_review === true;
+        const president = roleSnapshot(admin).isPresident && !wantsReview;
         const data = {
             kind_workshop: contest ? 'contest' : 'workshop',
             registration_start_workshop,
@@ -325,7 +327,7 @@ async function create(req, res) {
         // published).
         if (!president && result?.id_workshop) {
             const created = await magazine_workshop_model.findByPk(result.id_workshop);
-            const { published } = await review.submit('workshop', created, admin);
+            const { published } = await review.submit('workshop', created, admin, null, { review: wantsReview });
             if (published) {
                 result.review_status_workshop = 'approved';
                 return res.json({ error: null, data: result, success: contest ? "Convocatoria creada" : "Taller creado" });
@@ -380,11 +382,13 @@ async function update(req, res) {
         // published one.
         let success = updated;
         const contest = isContest(before);
+        // send_to_review: the president asks for the others' review.
+        const wantsReview = req.body?.send_to_review === true;
         if (before?.review_status_workshop === 'rejected') {
-            const { published } = await review.submit('workshop', await magazine_workshop_model.findByPk(id_workshop), admin);
+            const { published } = await review.submit('workshop', await magazine_workshop_model.findByPk(id_workshop), admin, null, { review: wantsReview });
             if (!published) success = contest ? "Convocatoria enviada de nuevo a revisión" : "Taller enviado de nuevo a revisión";
         } else {
-            const reviewed = await review.reopenAfterEdit('workshop', id_workshop, admin);
+            const reviewed = await review.reopenAfterEdit('workshop', id_workshop, admin, { review: wantsReview });
             if (reviewed?.reopened && !reviewed.published) {
                 success = contest
                     ? "Guardada. La convocatoria vuelve a revisión: se publicará cuando la aprueben todos los super admins"

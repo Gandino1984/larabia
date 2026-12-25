@@ -520,11 +520,13 @@ export const MagazineProvider = ({ children }) => {
   // Submit a draft article for super-admin approval.
   // Available to article authors + super admins. Used by the editor UI's
   // "Publicar" button when the user isn't a super admin.
-  const submitForApproval = useCallback(async (id_article) => {
+  // { review: true }: the president asks for the other super admins' review
+  // instead of publishing it (back-end utils/review.js).
+  const submitForApproval = useCallback(async (id_article, { review = false } = {}) => {
     try {
       const res = await axiosInstance.post(
         `/magazine-article/submit-for-approval/${id_article}`,
-        {},
+        review ? { review: true } : {},
         { headers: { 'x-user-id': currentUser?.id_user } }
       );
       if (res.data.error) {

@@ -7,7 +7,7 @@ import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import {
   Plus, Save, ArrowLeft, Edit, Trash2, FileText, Image as ImageIcon, Video, FolderPlus, FolderOpen, File as FileIcon,
-  X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink, Newspaper
+  X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink, Newspaper, UserCheck
 } from 'lucide-react';
 import TextBlock from './blocks/TextBlock';
 import ImageBlock from './blocks/ImageBlock';
@@ -601,7 +601,9 @@ function ArticleEditorBlocks() {
 
   // Final action: super admins publish directly; everyone else submits the
   // saved draft for super-admin review.
-  const handleSubmitProject = async () => {
+  // `askReview`: the president sends it to the other super admins' review
+  // instead of publishing it.
+  const handleSubmitProject = async ({ askReview = false } = {}) => {
     if (!newProjectData.title_project.trim()) {
       showError(t('editor.project.titleRequired'));
       return;
@@ -611,14 +613,15 @@ function ArticleEditorBlocks() {
       const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
       // The president publishes now; everyone else persists (new = draft) then
       // submits (every super admin approves it — back-end utils/review.js).
-      const id = await persistProject(canPublishDirectly ? 'published' : undefined);
+      const direct = canPublishDirectly && !askReview;
+      const id = await persistProject(direct ? 'published' : undefined);
       if (!id) throw new Error('No project id returned');
 
-      if (!canPublishDirectly) {
+      if (!direct) {
         // A draft is sent to review; one already in review or published that
         // was edited went back to review by itself.
         if (!lastProjectStatus.current || lastProjectStatus.current === 'draft') {
-          await axios.post(`${apiUrl}/magazine-project/submit-for-approval/${id}`, {}, authHeader);
+          await axios.post(`${apiUrl}/magazine-project/submit-for-approval/${id}`, askReview ? { review: true } : {}, authHeader);
           showSuccess(t('editor.project.submittedForReview'));
         } else {
           showInfo(t('review.editor.backInReview', 'Guardado. Vuelve a revisión: se publicará cuando lo aprueben todos los super admins.'));
@@ -1052,8 +1055,11 @@ function ArticleEditorBlocks() {
 
   // Save the publication.
   //   'draft'   — save as a draft (every new publication stays a draft until published)
-  //   'publish' — super admins publish; everyone else submits it for review
-  //   'update'  — save changes to a published / in-review publication, keeping its status
+  //   'publish' — the president publishes; everyone else submits it for review
+  //   'update'  — save changes to a published / in-review publication (back
+  //               to review unless the president saves them)
+  //   'review'        — the president sends it to the others' review
+  //   'update-review' — the president saves changes and asks for their review
   const saveArticle = async (intent) => {
     // A new publication needs its project (step 1) and a title (step 3) even as
     // a draft; publishing needs every step complete plus some content.
@@ -1084,8 +1090,10 @@ function ArticleEditorBlocks() {
       // published sends it (back) to review — not the president's.
       const editorial = articleContentType === 'editorial';
       const publishNow = intent === 'publish' && canPublishDirectly;
-      const submitForReview = intent === 'publish' && !canPublishDirectly;
-      const backToReview = intent === 'update' && !canPublishDirectly;
+      // The president can also ask for the other super admins' review.
+      const presidentReview = canPublishDirectly && (intent === 'review' || intent === 'update-review');
+      const submitForReview = (intent === 'publish' && !canPublishDirectly) || (presidentReview && intent === 'review');
+      const backToReview = (intent === 'update' && !canPublishDirectly) || (presidentReview && intent === 'update-review');
 
       // New project: create it first (published along with the publication by
       // a super admin; otherwise a draft, submitted for review with it).
@@ -1101,9 +1109,11 @@ function ArticleEditorBlocks() {
       }
 
       const currentStatus = editingArticle?.status_article || 'draft';
-      const targetStatus = publishNow ? 'published' : intent === 'update' ? currentStatus : 'draft';
+      const targetStatus = publishNow ? 'published' : (intent === 'update' || intent === 'update-review') ? currentStatus : 'draft';
       const articleData = {
         ...formData,
+        // The president asks for the review of their changes.
+        ...(presidentReview && intent === 'update-review' ? { send_to_review: true } : {}),
         // The legacy primary author is whoever signs first (a super admin may
         // be publishing on someone else's behalf).
         author_id: formData.authors[0] || currentUser.id_user,
@@ -1141,10 +1151,10 @@ function ArticleEditorBlocks() {
 
       if (submitForReview) {
         // Shows its own success / error message.
-        await submitForApproval(article_id);
+        await submitForApproval(article_id, { review: presidentReview });
         if (createdProjectId) {
           try {
-            await axios.post(`${apiUrl}/magazine-project/submit-for-approval/${createdProjectId}`, {}, authHeader);
+            await axios.post(`${apiUrl}/magazine-project/submit-for-approval/${createdProjectId}`, presidentReview ? { review: true } : {}, authHeader);
           } catch (error) {
             console.error('Error submitting the new project for review:', error);
           }
@@ -1160,7 +1170,7 @@ function ArticleEditorBlocks() {
       }
       await Promise.all([fetchArticles(), fetchEditorArticles()]);
 
-      if (intent === 'publish' || backToReview) {
+      if (intent === 'publish' || submitForReview || backToReview) {
         // Done: back to the author's list, where the new status shows.
         // (Something in review or published that was edited is in review.)
         if (backToReview && failedCount === 0) {
@@ -2284,7 +2294,7 @@ function ArticleEditorBlocks() {
           approves it — the president publishes directly. */}
       <p className="pub-step-note">
         {canPublishDirectly
-          ? t('review.editor.notePresident', 'Como presidencia, lo que publicas sale directamente, sin esperar a los demás super admins.')
+          ? t('review.editor.notePresident2', 'Como presidencia, puedes publicarlo directamente o enviarlo a revisión para que lo aprueben antes los demás super admins (tu aprobación ya cuenta).')
           : status === 'published'
           ? t('review.editor.notePublished', 'Si guardas cambios, vuelve a revisión y deja de verse hasta que lo aprueben de nuevo todos los super admins.')
           : status === 'pending_approval'
@@ -2317,6 +2327,14 @@ function ArticleEditorBlocks() {
               <Save size={18} />
               <span>{saving ? t('editor.saving') : t('editor.project.saveDraftButton')}</span>
             </button>
+            {/* The president chooses: publish it, or have the other super
+                admins review it first. */}
+            {canPublishDirectly && (
+              <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('review')} disabled={saving || publishIssues.length > 0} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
+                <UserCheck size={18} />
+                <span>{t('editor.wizard.submitReview', 'Enviar a revisión')}</span>
+              </button>
+            )}
             <button
               type="button"
               className="pub-btn pub-btn--primary"
@@ -2341,6 +2359,14 @@ function ArticleEditorBlocks() {
               <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('publish')} disabled={saving || publishIssues.length > 0}>
                 <Send size={18} />
                 <span>{t('editor.wizard.publish', 'Publicar')}</span>
+              </button>
+            )}
+            {/* The president: save the changes published, or ask for the
+                others' review of them. */}
+            {canPublishDirectly && status === 'published' && (
+              <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('update-review')} disabled={saving || publishIssues.length > 0} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
+                <UserCheck size={18} />
+                <span>{t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')}</span>
               </button>
             )}
             <button
@@ -2856,10 +2882,21 @@ function ArticleEditorBlocks() {
                 <Save size={15} />
                 <span>{t('editor.project.saveDraftButton')}</span>
               </button>
+              {/* The president chooses: publish it, or the others' review. */}
+              {canPublishDirectly && (!editingProjectId || lastProjectStatus.current === 'draft' || newProjectData.status_project === 'draft') && (
+                <button
+                  type="button"
+                  className="btn-cancel"
+                  onClick={() => handleSubmitProject({ askReview: true })}
+                  title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}
+                >
+                  {t('editor.project.submitReviewButton')}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-save"
-                onClick={handleSubmitProject}
+                onClick={() => handleSubmitProject()}
               >
                 {canPublishDirectly
                   ? t('editor.project.publishButton')

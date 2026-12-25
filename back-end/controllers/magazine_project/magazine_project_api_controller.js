@@ -267,7 +267,7 @@ async function update(req, res) {
 
         // In review or published: back to review — except the president's
         // changes to a published one (utils/review.js).
-        const reviewed = await reopenAfterEdit('project', id_project, callerUser);
+        const reviewed = await reopenAfterEdit('project', id_project, callerUser, { review: req.body?.send_to_review === true });
         if (reviewed?.reopened && data) data.status_project = 'pending_approval';
 
         res.json({ error, data, success, ...(reviewed?.reopened ? { review: reviewed } : {}) });
@@ -433,7 +433,8 @@ async function submitForApproval(req, res) {
         const callerUser = await getRequestUser(req);
         if (!callerUser) return res.status(401).json({ error: 'Autenticación requerida' });
 
-        const result = await magazineProjectController.submitForApproval(id_project, roleSnapshot(callerUser), callerUser);
+        // { review: true }: the president asks for the others' review.
+        const result = await magazineProjectController.submitForApproval(id_project, roleSnapshot(callerUser), callerUser, { review: req.body?.review === true });
         if (result.error) return res.status(400).json(result);
         res.json(result);
     } catch (err) {
