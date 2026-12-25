@@ -598,3 +598,40 @@
   font-weight: 600;
   line-height: 1.4;
 }
+
+/* ---- «Mi galería»: the review of the whole exhibition (ReviewPanel;
+   back-end utils/review.js) — a status, its case kept. ---- */
+.review-panel {
+  max-width: 720px;
+  margin: 0 0 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border: var(--border-w) solid #e0e0e0;
+  border-left-width: var(--border-w);
+  border-radius: 8px;
+  background: #fafafa;
+  color: #1a1a1a;
+}
+.review-panel__text strong {
+  display: block;
+  font-size: 0.95rem;
+}
+.review-panel__text p {
+  margin: 0.3rem 0 0;
+  color: #444444;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.review-panel--pending { background: #fdf6dc; border-color: #ead9a0; }
+.review-panel--approved { background: #e9f7ee; border-color: #9fd3ad; }
+.review-panel--rejected { background: #fbeaea; border-color: #e8b4b4; }
+@media (min-width: 640px) {
+  .review-panel {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}

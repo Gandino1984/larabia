@@ -8,16 +8,16 @@
 // no limits (pieces_max / piece_works_max come back null).
 // Top to bottom: the texts, «Nueva obra», the obras (each with its
 // illustrations and its own upload box), «Guardar la exposición» (the texts
-// and any title or description left unsaved) and the count. Every new or
-// changed illustration goes to the team's review before it shows in the
-// gallery (moving it to another obra doesn't); each one says where it stands.
-// «Mis charlas»: the magazine's chat (ChatPanel).
-// With galleryView.forUser, a super admin prepares the whole gallery of an
-// artist (or someone invited) on their behalf (/gallery/for/:id): no review,
-// no limits. PreparedPanel: publish or hide it (super admins decide, even
-// before the artist accepts) and, when it's ready, send it to the artist to
-// accept — then it's theirs. Until then the artist sees «Te han preparado
-// una galería» (or that it's being prepared) instead of the editor.
+// and any title or description left unsaved) and the count.
+// Its review (ReviewPanel; back-end utils/review.js): the WHOLE exhibition is
+// approved by every super admin before it's seen — «Enviar a revisión» — and
+// any change to it once in review or published sends it back to review
+// (the president's go out at once). «Mis charlas»: the magazine's chat.
+// With galleryView.forUser, a super admin works on someone's gallery on
+// their behalf (/gallery/for/:id), with no limits: one the magazine prepares
+// (PreparedPanel: publish or hide it — publishing sends it to the review —
+// and, when it's ready, send it to the artist to accept; until then the
+// artist sees «Te han preparado una galería»), or any artist's own.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ArrowUp, ArrowDown, Trash2, Upload, Save, Eye, EyeOff, Globe, Send, MessagesSquare, ImagePlus, RefreshCw, FolderPlus, User, Mail } from 'lucide-react';
@@ -36,15 +36,6 @@ const WORK_TITLE_MAX = 150;
 const DESCRIPTION_MAX = 300;
 const IMAGE_MAX_MB = 20;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/tiff'];
-
-function StatusChip({ work, onBehalf }) {
-  const { t } = useTranslation();
-  if (work.status_work === 'approved') {
-    return <span className="gallery-status gallery-status--approved">{onBehalf ? t('gallery.status.ready', 'Lista para exponer') : t('gallery.status.approved', 'En la galería')}</span>;
-  }
-  if (work.status_work === 'rejected') return <span className="gallery-status gallery-status--rejected">{t('gallery.status.rejected', 'No publicada')}</span>;
-  return <span className="gallery-status gallery-status--pending">{t('gallery.status.pending', 'Pendiente de revisión')}</span>;
-}
 
 // One illustration: its texts (saved with «Guardar» or the bottom button),
 // order within the obra, image, obra it belongs to, removal.
@@ -70,12 +61,10 @@ function WorkRow({ work, index, total, pieces, busy, onBehalf, onSave, onDraft, 
         )}
       </div>
       <div className="my-work__body">
-        <div className="my-work__top">
-          <StatusChip work={work} onBehalf={onBehalf} />
-          {workSize(work, t) && <span className="my-work__size">{workSize(work, t)}</span>}
-        </div>
-        {work.status_work === 'rejected' && work.rejection_reason && (
-          <p className="my-work__reason">{t('gallery.status.reason', { reason: work.rejection_reason, defaultValue: 'Motivo: {{reason}}' })}</p>
+        {workSize(work, t) && (
+          <div className="my-work__top">
+            <span className="my-work__size">{workSize(work, t)}</span>
+          </div>
         )}
         <form className="my-work__texts" onSubmit={(e) => { e.preventDefault(); if (changed) onSave(work, { title, description }); }}>
           <label htmlFor={`work-title-${work.id_work}`}>{t('gallery.mine.workTitle', 'Título')}</label>
@@ -163,11 +152,54 @@ function NewWorkBox({ piece, busy, progress, onBehalf, onUpload }) {
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pick(f); }} />
       <p className="gallery-form__hint">{t('gallery.mine.fileHint', { max: IMAGE_MAX_MB, defaultValue: 'JPG, PNG, WebP, AVIF, GIF o TIFF, hasta {{max}} MB. Se guarda en formato WebP, a su tamaño en píxeles.' })}</p>
       <p className="gallery-form__hint">
-        {onBehalf
-          ? t('gallery.forUser.reviewNote', 'Las ilustraciones que subes tú no pasan por revisión.')
-          : t('gallery.mine.reviewNote', 'Cada ilustración nueva o cambiada pasa por la revisión del equipo antes de verse en la galería.')}
+        {t('gallery.mine.reviewNote2', 'La exposición entera pasa por la revisión de todos los super admins antes de verse en la galería.')}
       </p>
     </div>
+  );
+}
+
+// Its review (back-end utils/review.js): not sent yet, in review (who has
+// approved it), published, or sent back (why) — and «Enviar a revisión».
+function ReviewPanel({ data, busy, president, onSubmit }) {
+  const { t } = useTranslation();
+  const status = data.review_status || 'approved';
+  const hasWorks = (data.pieces || []).some((p) => p.works.length > 0);
+  const state = data.review_state;
+  return (
+    <section className={`review-panel review-panel--${status}`} aria-label={t('gallery.review.label', 'Revisión de la exposición')}>
+      <div className="review-panel__text">
+        <strong>
+          {status === 'draft' ? t('gallery.review.draft', 'Sin enviar a revisión')
+            : status === 'pending' ? t('gallery.review.pending', 'En revisión')
+            : status === 'rejected' ? t('gallery.review.rejected', 'Devuelta')
+            : t('gallery.review.approved', 'Publicada')}
+        </strong>
+        <p>
+          {status === 'draft' ? t('gallery.review.draftHint', 'Cuando esté lista, envíala a revisión: se verá en la Galería cuando la aprueben todos los super admins.')
+            : status === 'pending' ? t('review.progress', { count: state?.count || 0, total: state?.total || 0, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })
+            : status === 'rejected' ? t('gallery.review.rejectedHint', { reason: data.rejection_reason || t('contests.review.noReason', 'sin motivo'), defaultValue: 'Motivo: {{reason}}. Cámbiala y envíala de nuevo a revisión.' })
+            : president ? t('gallery.review.approvedPresident', 'Como presidencia, tus cambios se publican directamente.')
+            : t('gallery.review.approvedHint', 'Si cambias algo (una ilustración, un título, el orden), vuelve a revisión y deja de verse hasta que la aprueben de nuevo todos los super admins.')}
+        </p>
+        {status === 'pending' && (
+          <p>{t('gallery.review.pendingHint', 'Si cambias algo, se borran las aprobaciones que ya tiene: tendrán que aprobarla de nuevo.')}</p>
+        )}
+      </div>
+      {(status === 'draft' || status === 'rejected') && (
+        <button
+          type="button"
+          className="gallery-btn gallery-btn--primary"
+          onClick={onSubmit}
+          disabled={busy || !hasWorks}
+          title={hasWorks ? undefined : t('gallery.prepared.needWorks', 'Sube al menos una ilustración antes de enviarla')}
+        >
+          <Send size={16} aria-hidden="true" />
+          {president ? t('gallery.review.publish', 'Publicarla')
+            : status === 'rejected' ? t('gallery.review.resubmit', 'Enviar de nuevo a revisión')
+            : t('gallery.review.submit', 'Enviar a revisión')}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -239,7 +271,7 @@ function PreparedPanel({ data, name, busy, onPublish, onOffer, onPreview }) {
 function MyGallery() {
   const { t } = useTranslation();
   const { galleryView, navigateToGallery, navigateToExhibition, navigateToAdmin, navigateToAuthorEditor, showSuccess, showError } = useUI();
-  const { currentUser, isSuperAdmin } = useAuth();
+  const { currentUser, isSuperAdmin, isPresident } = useAuth();
   const { isArtist, feed, markReviewsSeen, openInviteModal } = useGallery();
   const chat = useChat();
   // A super admin preparing the gallery of someone invited (on their behalf).
@@ -400,7 +432,11 @@ function MyGallery() {
     run(() => axiosInstance.patch(`${base}/pieces/${piece.id_piece}/order`, { ids }, auth()), { quiet: true });
   };
 
-  const hasPublished = !forUser && works.some((w) => w.status_work === 'approved');
+  // Seen by everyone: approved by every super admin and not hidden.
+  const hasPublished = !forUser && data?.review_status === 'approved' && data?.published;
+  // To the review: every super admin approves the whole exhibition (the
+  // president publishes it).
+  const submitReview = () => run(() => axiosInstance.post(`${base}/submit`, {}, auth()));
 
   // On behalf: show or hide it, and send it to the artist when it's ready.
   const publish = (published) => {
@@ -443,7 +479,7 @@ function MyGallery() {
           <h1>{forUser ? t('gallery.forUser.title', { name: artistName, defaultValue: 'Galería de {{name}}' }) : t('gallery.mine.title', 'Mi galería')}</h1>
           <p className="gallery-page__subtitle">
             {forUser
-              ? t('gallery.forUser.subtitle', 'La preparas en su nombre: un título, un texto breve y sus obras, cada una con sus ilustraciones. Sin límites y sin revisión.')
+              ? t('gallery.forUser.subtitle2', 'La editas en su nombre: un título, un texto breve y sus obras, cada una con sus ilustraciones. Sin límites; pasa por la revisión de todos los super admins.')
               : unlimited && data
                 ? t('gallery.mine.subtitleUnlimited', 'Tu exposición en la Galería: un título, un texto breve y tus obras, cada una con sus ilustraciones. Como super admin, sin límite de obras ni de ilustraciones.')
                 : t('gallery.mine.subtitle', 'Tu exposición en la Galería: un título, un texto breve y hasta cinco obras, cada una con hasta diez ilustraciones.')}
@@ -468,12 +504,15 @@ function MyGallery() {
         )}
       </header>
 
-      {forUser && (
+      {forUser && data && (
         <p className="my-gallery__behalf" role="note">
-          {t('gallery.forUser.notice2', { name: artistName, defaultValue: 'La gestionáis las super admins hasta que {{name}} la acepte: entonces pasa a gestionarla. Si la rechaza, se borra con sus obras.' })}
+          {data.prepared
+            ? t('gallery.forUser.notice2', { name: artistName, defaultValue: 'La gestionáis las super admins hasta que {{name}} la acepte: entonces pasa a gestionarla. Si la rechaza, se borra con sus obras.' })
+            : t('gallery.forUser.noticeOwn', { name: artistName, defaultValue: 'Es la galería de {{name}}: la editas en su nombre, como un artículo. Tus cambios pasan por la revisión de todos los super admins.' })}
         </p>
       )}
-      {forUser && data && (
+      {data && <ReviewPanel data={data} busy={busy} president={isPresident} onSubmit={submitReview} />}
+      {forUser && data?.prepared && (
         <PreparedPanel
           data={data}
           name={artistName}

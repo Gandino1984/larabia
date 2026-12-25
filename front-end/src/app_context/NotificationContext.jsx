@@ -30,9 +30,9 @@
 //  - chat-answer:  the author accepted, declined or ended the user's chat
 //    (until it's opened or the bell is).
 //  - chat-message:  a chat with unread messages (until it's opened).
-//  - gallery-review:  the team approved or didn't publish one of the
-//    artist's works (until the bell is opened).
-//  - gallery-pending:  super admins — works waiting for review.
+//  - gallery-review:  the artist's exhibition was published or sent back
+//    by the super admins' review (until the bell is opened).
+//  - gallery-pending:  super admins — exhibitions waiting for their approval.
 //  - bug-report:  super admins — someone reported an error on the web
 //    («Reportar un error»; PendingReviewContext, refreshed every minute);
 //    until it's marked seen or fixed in Admin › Errores, which it opens.
@@ -425,22 +425,21 @@ export const NotificationProvider = ({ children }) => {
 
     // The Galería.
     if (currentUser) {
-      // The team's review of the artist's works.
-      for (const w of gallery.feed.reviews || []) {
-        const title = w.title_work || t('gallery.untitled', 'Sin título');
-        const approved = w.status_work === 'approved';
+      // The review of the artist's whole exhibition (back-end utils/review.js).
+      for (const r of gallery.feed.reviews || []) {
+        const approved = r.status === 'approved';
         list.push({
-          id: `gallery-review-${w.id_work}-${w.status_work}`,
+          id: `gallery-review-${r.id_exhibition}-${r.status}-${tsOf(r.updated_at)}`,
           type: 'gallery-review',
           keep: true,
-          ts: tsOf(w.reviewed_at || w.updated_at),
+          ts: tsOf(r.updated_at),
           target: { kind: 'my-gallery' },
           title: approved
-            ? tx('notifications.galleryApproved.title')
-            : tx('notifications.galleryRejected.title'),
-          message: approved || !w.rejection_reason
-            ? `«${title}»`
-            : tx('notifications.galleryRejected.message', { title, reason: w.rejection_reason }),
+            ? tx('notifications.exhibitionApproved.title')
+            : tx('notifications.exhibitionRejected.title'),
+          message: approved
+            ? tx('notifications.exhibitionApproved.message')
+            : (r.rejection_reason ? tx('notifications.exhibitionRejected.message', { reason: r.rejection_reason }) : tx('notifications.exhibitionRejected.noReason')),
           onClick: () => navigateToMyGallery()
         });
       }
@@ -474,7 +473,7 @@ export const NotificationProvider = ({ children }) => {
           });
         }
       }
-      // Super admins: works waiting for review.
+      // Super admins: exhibitions waiting for their approval.
       if (gallery.feed.pending_review > 0) {
         list.push({
           id: `gallery-pending-${gallery.feed.pending_review}`,

@@ -21,6 +21,7 @@ router.delete("/comments/:id", engagement.deleteComment);
 // Artists: their own exhibition (artistOnly runs before any image is received).
 router.get("/mine", gallery.artistOnly, gallery.ownGallery, gallery.mine);
 router.patch("/mine", gallery.artistOnly, gallery.ownGallery, gallery.updateMine);
+router.post("/mine/submit", gallery.artistOnly, gallery.ownGallery, gallery.submit);   // the whole exhibition to review (utils/review.js)
 // Its obras (pieces) — "order" before ":id" — and their illustrations (works).
 router.post("/mine/pieces", gallery.artistOnly, gallery.ownGallery, gallery.addPiece);
 router.patch("/mine/pieces/order", gallery.artistOnly, gallery.ownGallery, gallery.reorderPieces);
@@ -31,12 +32,15 @@ router.post("/mine/works", gallery.artistOnly, gallery.ownGallery, gallery.uploa
 router.patch("/mine/works/:id", gallery.artistOnly, gallery.ownGallery, gallery.upload, gallery.updateWork);
 router.delete("/mine/works/:id", gallery.artistOnly, gallery.ownGallery, gallery.removeWork);
 
-// Super admins: a gallery prepared on an artist's behalf (or someone invited),
-// until they accept it (onBehalf, then the artist's own handlers for that
-// person). «publish»: visible to everyone or not; «offer»: ready — ask them.
+// Super admins: someone's gallery — one prepared on an artist's behalf (or
+// someone invited), until they accept it, or any artist's (onBehalf, then
+// the artist's own handlers for that person). «publish»: visible to everyone
+// or not (not approved yet: to the review); «offer»: ready — ask them;
+// «submit»: to the review (utils/review.js).
 router.post("/for/:userId", gallery.prepareFor);
 router.post("/for/:userId/publish", gallery.onBehalf, gallery.publishPrepared);
 router.post("/for/:userId/offer", gallery.onBehalf, gallery.offer);
+router.post("/for/:userId/submit", gallery.onBehalf, gallery.submit);
 // Super admins: show or hide any exhibition.
 router.post("/exhibitions/:id/publish", gallery.publish);
 router.get("/for/:userId", gallery.onBehalf, gallery.mine);
@@ -50,10 +54,10 @@ router.post("/for/:userId/works", gallery.onBehalf, gallery.upload, gallery.addW
 router.patch("/for/:userId/works/:id", gallery.onBehalf, gallery.upload, gallery.updateWork);
 router.delete("/for/:userId/works/:id", gallery.onBehalf, gallery.removeWork);
 
-// Super admins: review the works.
+// Super admins: review the WHOLE exhibitions (every super admin approves each one).
 router.get("/review", gallery.reviewList);
 router.get("/review/count", gallery.reviewCount);
-router.post("/review/:id", gallery.review);
+router.post("/review/exhibitions/:id", gallery.review);   // super admins: approve (each one) / return the WHOLE exhibition
 
 // (Talking to an artist: the magazine's chat, /chat.)
 

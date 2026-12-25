@@ -144,3 +144,50 @@
 @media (min-width: 640px) {
   .admin-gallery__thumb { width: 120px; height: 120px; }
 }
+
+/* ---- Exhibitions waiting for review (every super admin approves the whole
+   exhibition — back-end utils/review.js) ---- */
+.admin-gallery__exhibitions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.admin-gallery__exhibition {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: var(--border-w, 1px) solid #e0e0e0;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.admin-gallery__exhibition,
+.admin-gallery__exhibition strong {
+  color: #1a1a1a;
+}
+/* In a column: its own height (the rows' flex-basis would make it tall). */
+.admin-gallery__exhibition .admin-gallery__info {
+  flex: 0 0 auto;
+}
+/* Its illustrations, a row that scrolls sideways on phones. */
+.admin-gallery__strip {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+}
+.admin-gallery__strip .admin-gallery__thumb {
+  width: 72px;
+  height: 72px;
+}
+@media (min-width: 768px) {
+  .admin-gallery__strip .admin-gallery__thumb {
+    width: 88px;
+    height: 88px;
+  }
+}

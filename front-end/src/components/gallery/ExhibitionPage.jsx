@@ -14,7 +14,7 @@
 // delete comments.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Images, Share2, EyeOff } from 'lucide-react';
+import { ArrowLeft, Images, Share2, EyeOff, Pencil } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
@@ -229,6 +229,13 @@ function ExhibitionPage() {
           <button type="button" className="gallery-btn" onClick={shareExhibition} title={t('gallery.exhibition.shareTitle', 'Compartir esta exposición')}>
             <Share2 size={18} aria-hidden="true" /> {t('gallery.exhibition.share', 'Compartir')}
           </button>
+          {/* Super admins edit any artist's gallery, like an article (it goes
+              through the review of every super admin). */}
+          {isSuperAdmin && !own && artist?.id_user && (
+            <button type="button" className="gallery-btn" onClick={() => navigateToMyGallery({ forUser: { id_user: artist.id_user, name_user: artist.name_user } })}>
+              <Pencil size={18} aria-hidden="true" /> {t('gallery.exhibition.editTheirs', 'Editar su galería')}
+            </button>
+          )}
         </div>
       </header>
 

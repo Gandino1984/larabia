@@ -1,25 +1,29 @@
 // back-end/controllers/gallery/gallery_api_controller.js
 //
 // The Galería (models/gallery_models.js, migrations 027, 028, 030).
-// - Anyone sees the exhibitions: an artist's title, short text and their
-//   obras, each with its APPROVED illustrations (a super admin reviews each
-//   one before it's shown). In the code an illustration is a "work".
+// - Anyone sees the exhibitions approved by EVERY super admin — the whole
+//   exhibition at once (the association's decision, 2026-12-25;
+//   utils/review.js, kind 'exhibition'): an artist's title, short text and
+//   their obras with their illustrations. In the code an illustration is a
+//   "work"; approving the exhibition approves its works. The artist (or a
+//   super admin on their behalf) sends it to review; any change to an
+//   approved or pending exhibition sends it back to review — not the
+//   president's (who publishes at once).
 // - Visual artists (user.is_artist) manage their own exhibition: its text,
 //   up to PIECES_MAX obras (a title — none: «Sin título») and up to
 //   PIECE_WORKS_MAX illustrations in each (an image, a title, a description
-//   and its size in pixels, read from the file). Any change to an
-//   illustration sends it back to review; moving it to another obra doesn't.
-//   Super admins have no limits.
+//   and its size in pixels, read from the file). Super admins have no limits.
 // - Talking to an artist is the magazine's chat (controllers/chat/): socios/as
 //   ask, the artist accepts. The bell feed here tells artists about their
 //   reviews, and super admins how many works wait.
 // - Super admins review the works and invite artists (like authors: an
 //   account for that email, accepted or declined when they first sign in).
 //   They can also prepare the WHOLE gallery of an artist or someone invited,
-//   on their behalf (/gallery/for/:userId — its works need no review): the
-//   artist isn't asked until it's ready («Enviar la invitación»: offered_at),
-//   then accepts it and takes it over; declining deletes it. Until then the
-//   artist can't change it.
+//   on their behalf (/gallery/for/:userId): the artist isn't asked until it's
+//   ready («Enviar la invitación»: offered_at), then accepts it and takes it
+//   over; declining deletes it. Until then the artist can't change it. And
+//   they edit any artist's gallery through the same routes (2026-12-25),
+//   like articles and projects — it goes through the review too.
 // - Super admins decide whether an exhibition is visible to everyone
 //   (published_exhibition): a prepared one starts hidden and can be
 //   published before its artist accepts (user, 2026-12-17). They can also
@@ -37,8 +41,27 @@ import { sanitizeUserData } from "../user/google_oauth_controller.js";
 import { sendArtistInvitationEmail } from "../../services/emailService.js";
 import { IMAGE_TYPES, IMAGE_MAX_MB, ensureDir, saveWorkImage, removeWorkImage, workImagePath } from "./gallery_store.js";
 import { withEngagement, artistActivity } from "./gallery_engagement_controller.js";
+import * as contentReview from "../../utils/review.js";
 
 ensureDir();
+
+// The review of the whole exhibition (utils/review.js): publishing it
+// approves its illustrations and stamps its publication date; its artist
+// hears of the decision in the bell (review_seen_exhibition).
+contentReview.registerKind('exhibition', {
+    model: gallery_exhibition_model, id: 'id_exhibition', active: null,
+    status: 'review_status_exhibition', PENDING: 'pending', PUBLISHED: 'approved', RETURNED: 'rejected',
+    reason: 'rejection_reason_exhibition',
+    onPublish: () => ({ review_seen_exhibition: false }),
+    onReturn: () => ({ review_seen_exhibition: false }),
+    afterPublish: async (ex) => {
+        await gallery_work_model.update(
+            { status_work: 'approved', rejection_reason: null, reviewed_at: new Date(), review_seen: true },
+            { where: { exhibition_id: ex.id_exhibition } }
+        );
+        await stampPublished(ex.id_exhibition);
+    }
+});
 
 const TITLE_MAX = 120;
 const STATEMENT_MAX = 1000;
@@ -126,8 +149,10 @@ async function galleryPerson(id, res) {
     return user;
 }
 
-// Super admins working on a gallery the magazine prepares (/gallery/for/:userId):
-// the artist's own handlers then run for that person. Before multer, too.
+// Super admins working on someone's gallery (/gallery/for/:userId): one the
+// magazine prepares, or any artist's (they edit it like an article — it goes
+// through the review). The artist's own handlers then run for that person.
+// Before multer, too.
 async function onBehalf(req, res, next) {
     try {
         const admin = await requireSuperAdmin(req, res);
@@ -136,10 +161,7 @@ async function onBehalf(req, res, next) {
         if (!user) return;
         const ex = await exhibitionOfArtist(user.id_user);
         if (!ex) {
-            return res.status(404).json({ error: 'Esta persona no tiene una galería preparada', code: 'no_gallery' });
-        }
-        if (!ex.prepared_by) {
-            return res.status(409).json({ error: `${user.name_user} ya gestiona su galería`, code: 'artist_manages' });
+            return res.status(404).json({ error: 'Esta persona no tiene una galería', code: 'no_gallery' });
         }
         req.galleryUser = user;
         req.galleryAdmin = admin;
@@ -151,10 +173,19 @@ async function onBehalf(req, res, next) {
     }
 }
 
-// A work hung or changed by a super admin (on behalf) needs no review.
-const reviewOnSave = (req) => (req.galleryAdmin
-    ? { status_work: 'approved', rejection_reason: null, reviewed_by: req.galleryAdmin.id_user, reviewed_at: new Date(), review_seen: true }
+// Who is changing the exhibition: the super admin on someone's behalf, or the artist.
+const actorOf = (req) => req.galleryAdmin || req.galleryUser;
+// An illustration hung or changed: approved with its exhibition (its review)
+// — at once only when the president does it.
+const reviewOnSave = (req) => (roleSnapshot(actorOf(req)).isPresident
+    ? { status_work: 'approved', rejection_reason: null, reviewed_by: actorOf(req).id_user, reviewed_at: new Date(), review_seen: true }
     : { status_work: 'pending', rejection_reason: null, reviewed_by: null, reviewed_at: null, review_seen: true });
+// Something of the exhibition changed: approved or in review → back to
+// review (every super admin approves the new version) — not the president's
+// changes. A draft or one sent back stays so until it's sent (submit).
+async function changed(req, exhibitionId) {
+    await contentReview.reopenAfterEdit('exhibition', exhibitionId, actorOf(req));
+}
 
 // ---------- shapes ----------
 
@@ -193,7 +224,11 @@ async function exhibitionOfArtist(userId, { create = false, preparedBy = null } 
     if (!ex && create) {
         try {
             // One the magazine prepares starts hidden: super admins publish it.
-            ex = await gallery_exhibition_model.create({ user_id: userId, prepared_by: preparedBy, published_exhibition: !preparedBy });
+            ex = await gallery_exhibition_model.create({
+                user_id: userId, prepared_by: preparedBy, published_exhibition: !preparedBy,
+                // Every super admin approves it before it's seen (submit).
+                review_status_exhibition: 'draft'
+            });
         } catch (err) {
             // Two requests at once (a page loading twice): the other one made it.
             if (err.name !== 'SequelizeUniqueConstraintError') throw err;
@@ -288,7 +323,9 @@ async function exhibition(req, res) {
         if (!published && !roleSnapshot(caller).isSuperAdmin) {
             return res.status(404).json({ error: 'Esta exposición no existe' });
         }
-        const shown = await piecesOf(ex.id_exhibition, { approvedOnly: true });
+        // Public: its approved illustrations; a super admin's preview of one
+        // not published (in review…): all of them.
+        const shown = await piecesOf(ex.id_exhibition, { approvedOnly: published });
         if (shown.length === 0) return res.status(404).json({ error: 'Esta exposición no existe' });
         const pieces = await withEngagement(shown, caller?.id_user);
         res.json({
@@ -328,6 +365,15 @@ async function mineData(req) {
         piece_works_max: free ? null : PIECE_WORKS_MAX,
         // Visible to everyone (super admins decide).
         published: ex.published_exhibition === true || ex.published_exhibition === 1,
+        // One the magazine prepares on their behalf (not accepted yet).
+        prepared: !!ex.prepared_by,
+        // Its review (utils/review.js): 'draft' | 'pending' | 'approved' |
+        // 'rejected', the reason it was sent back, who has approved it.
+        review_status: ex.review_status_exhibition || 'approved',
+        rejection_reason: ex.rejection_reason_exhibition || null,
+        review_state: ex.review_status_exhibition === 'pending'
+            ? (await contentReview.reviewStates('exhibition', [ex.id_exhibition], actorOf(req).id_user)).get(ex.id_exhibition) || null
+            : null,
         // Prepared on their behalf: where the invitation stands.
         ...(req.galleryAdmin ? {
             offered_at: ex.offered_at || null,
@@ -370,6 +416,7 @@ async function updateMine(req, res) {
             ...(title !== undefined ? { title: title || null } : {}),
             ...(statement !== undefined ? { statement: statement || null } : {})
         });
+        await changed(req, ex.id_exhibition);
         await reply(req, res, 'Exposición guardada');
     } catch (err) {
         console.error('gallery - updateMine:', err);
@@ -415,6 +462,7 @@ async function addPiece(req, res) {
             title_piece: title || null,
             position_piece: Number.isFinite(last) ? last + 1 : 0
         });
+        await changed(req, ex.id_exhibition);
         await reply(req, res, 'Obra creada: añádele sus ilustraciones');
     } catch (err) {
         console.error('gallery - addPiece:', err);
@@ -430,6 +478,7 @@ async function updatePiece(req, res) {
         const title = checkPieceTitle(req.body?.title, res);
         if (title === undefined) return;
         await piece.update({ title_piece: title || null });
+        await changed(req, piece.exhibition_id);
         await reply(req, res, 'Obra guardada');
     } catch (err) {
         console.error('gallery - updatePiece:', err);
@@ -446,6 +495,7 @@ async function removePiece(req, res) {
         await gallery_work_model.destroy({ where: { piece_id: piece.id_piece } });
         await piece.destroy();
         works.forEach((w) => removeWorkImage(w.image_work));
+        await changed(req, piece.exhibition_id);
         await reply(req, res, 'Obra eliminada');
     } catch (err) {
         console.error('gallery - removePiece:', err);
@@ -470,6 +520,7 @@ async function reorderPieces(req, res) {
         const ok = await saveOrder(pieces, (p) => p.id_piece, ids,
             (id, i) => gallery_piece_model.update({ position_piece: i }, { where: { id_piece: id } }));
         if (!ok) return res.status(400).json({ error: 'El orden no coincide con tus obras' });
+        await changed(req, ex.id_exhibition);
         await reply(req, res, 'Orden guardado');
     } catch (err) {
         console.error('gallery - reorderPieces:', err);
@@ -487,6 +538,7 @@ async function reorderWorks(req, res) {
         const ok = await saveOrder(works, (w) => w.id_work, ids,
             (id, i) => gallery_work_model.update({ position_work: i }, { where: { id_work: id }, silent: true }));
         if (!ok) return res.status(400).json({ error: 'El orden no coincide con las ilustraciones de la obra' });
+        await changed(req, piece.exhibition_id);
         await reply(req, res, 'Orden guardado');
     } catch (err) {
         console.error('gallery - reorderWorks:', err);
@@ -558,9 +610,8 @@ async function addWork(req, res) {
             position_work: Number.isFinite(last) ? last + 1 : 0,
             ...reviewOnSave(req)
         });
-        // Hung by a super admin: approved — the exhibition may be public now.
-        if (req.galleryAdmin) await stampPublished(piece.exhibition_id);
-        await reply(req, res, req.galleryAdmin ? 'Ilustración subida' : 'Ilustración subida: se verá cuando la revise el equipo');
+        await changed(req, piece.exhibition_id);
+        await reply(req, res, 'Ilustración subida');
     } catch (err) {
         console.error('gallery - addWork:', err);
         res.status(500).json({ error: 'Error al subir la ilustración' });
@@ -615,12 +666,10 @@ async function updateWork(req, res) {
         const reviewed = Object.keys(changes).length > 0;
         if (reviewed || move) {
             await work.update({ ...changes, ...(move || {}), ...(reviewed ? reviewOnSave(req) : {}) });
-            if (reviewed && req.galleryAdmin) await stampPublished(work.exhibition_id);
             if (oldFile) removeWorkImage(oldFile);
+            await changed(req, work.exhibition_id);
         }
-        await reply(req, res, reviewed && !req.galleryAdmin
-            ? 'Ilustración guardada: se verá cuando la revise el equipo'
-            : move && !reviewed ? 'Ilustración movida' : 'Ilustración guardada');
+        await reply(req, res, move && !reviewed ? 'Ilustración movida' : 'Ilustración guardada');
     } catch (err) {
         console.error('gallery - updateWork:', err);
         res.status(500).json({ error: 'Error al guardar la ilustración' });
@@ -635,6 +684,7 @@ async function removeWork(req, res) {
         const file = work.image_work;
         await work.destroy();
         removeWorkImage(file);
+        await changed(req, work.exhibition_id);
         await reply(req, res, 'Ilustración eliminada');
     } catch (err) {
         console.error('gallery - removeWork:', err);
@@ -643,57 +693,68 @@ async function removeWork(req, res) {
 }
 
 // ---------- review (super admins) ----------
+// The whole exhibition is approved by EVERY super admin (utils/review.js):
+// each one approves it; it's published once they all have — or at once by
+// the president («Publicar ya»); any of them can send it back with a reason.
 
-/** GET /gallery/review?status=pending|approved|rejected — super admins. */
+const pendingExhibitions = () => gallery_exhibition_model.findAll({
+    where: { review_status_exhibition: 'pending' },
+    include: [{ model: user_model, as: 'artist', attributes: [...PERSON, 'is_artist'] }],
+    order: [['updated_at', 'ASC']]
+});
+
+/** GET /gallery/review — super admins: the exhibitions waiting for review,
+ *  each with all its obras and illustrations and who has approved it. */
 async function reviewList(req, res) {
     try {
         const admin = await requireSuperAdmin(req, res);
         if (!admin) return;
-        const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
-        const works = await gallery_work_model.findAll({
-            where: { status_work: status },
-            include: [
-                {
-                    model: gallery_exhibition_model, as: 'exhibition',
-                    include: [{ model: user_model, as: 'artist', attributes: [...PERSON, 'is_artist'] }]
-                },
-                { model: gallery_piece_model, as: 'piece', attributes: ['id_piece', 'title_piece'] }
-            ],
-            order: [['updated_at', status === 'pending' ? 'ASC' : 'DESC']]
-        });
-        res.json({
-            error: null,
-            data: works.map((w) => ({
-                ...workOf(w, { withReview: true }),
-                updated_at: w.updated_at,
-                exhibition: { id_exhibition: w.exhibition?.id_exhibition, title: w.exhibition?.title || null },
-                piece: w.piece ? { id_piece: w.piece.id_piece, title_piece: w.piece.title_piece || null } : null,
-                artist: personOf(w.exhibition?.artist),
-                // false: a gallery the magazine prepares on their behalf.
-                artist_accepted: !w.exhibition?.prepared_by,
-                // Whether everyone sees its exhibition.
-                exhibition_public: isPublicExhibition(w.exhibition)
-            }))
-        });
+        const rows = await pendingExhibitions();
+        const states = await contentReview.reviewStates('exhibition', rows.map((ex) => ex.id_exhibition), admin.id_user);
+        const data = [];
+        for (const ex of rows) {
+            data.push({
+                id_exhibition: ex.id_exhibition,
+                title: ex.title || null,
+                statement: ex.statement || null,
+                artist: personOf(ex.artist),
+                // A gallery the magazine prepares on their behalf (not accepted yet).
+                prepared: !!ex.prepared_by,
+                published: ex.published_exhibition === true || ex.published_exhibition === 1,
+                pieces: await piecesOf(ex.id_exhibition),
+                review_state: states.get(ex.id_exhibition) || null,
+                updated_at: ex.updated_at
+            });
+        }
+        res.json({ error: null, data });
     } catch (err) {
         console.error('gallery - reviewList:', err);
-        res.status(500).json({ error: 'Error al cargar las ilustraciones' });
+        res.status(500).json({ error: 'Error al cargar las exposiciones' });
     }
 }
 
-/** GET /gallery/review/count — super admins: how many works wait for review. */
+// How many exhibitions wait for this super admin's approval.
+async function pendingFor(adminId) {
+    const rows = await pendingExhibitions();
+    if (!rows.length) return 0;
+    const states = await contentReview.reviewStates('exhibition', rows.map((ex) => ex.id_exhibition), adminId);
+    return rows.filter((ex) => !states.get(ex.id_exhibition)?.approved_by_me).length;
+}
+
+/** GET /gallery/review/count — super admins: exhibitions waiting for them. */
 async function reviewCount(req, res) {
     try {
         const admin = await requireSuperAdmin(req, res);
         if (!admin) return;
-        res.json({ error: null, data: { pending: await gallery_work_model.count({ where: { status_work: 'pending' } }) } });
+        res.json({ error: null, data: { pending: await pendingFor(admin.id_user) } });
     } catch (err) {
         console.error('gallery - reviewCount:', err);
-        res.status(500).json({ error: 'Error al contar las obras' });
+        res.status(500).json({ error: 'Error al contar las exposiciones' });
     }
 }
 
-/** POST /gallery/review/:id { decision: approve|reject, reason? } — super admins. */
+/** POST /gallery/review/exhibitions/:id { decision: approve|reject, reason?,
+ *  now? } — super admins (now: the president, «Publicar ya»). */
 async function review(req, res) {
     try {
         const admin = await requireSuperAdmin(req, res);
@@ -702,25 +763,47 @@ async function review(req, res) {
         if (decision !== 'approve' && decision !== 'reject') {
             return res.status(400).json({ error: "La decisión debe ser 'approve' o 'reject'" });
         }
-        const reason = cleanText(req.body?.reason).slice(0, REASON_MAX);
-        const work = await gallery_work_model.findByPk(req.params.id);
-        if (!work) return res.status(404).json({ error: 'Esta obra no existe' });
-        await work.update({
-            status_work: decision === 'approve' ? 'approved' : 'rejected',
-            rejection_reason: decision === 'reject' ? (reason || null) : null,
-            reviewed_by: admin.id_user,
-            reviewed_at: new Date(),
-            review_seen: false
-        });
-        if (decision === 'approve') await stampPublished(work.exhibition_id);
+        const ex = await gallery_exhibition_model.findByPk(req.params.id);
+        if (!ex) return res.status(404).json({ error: 'Esta exposición no existe' });
+        if (ex.review_status_exhibition !== 'pending') {
+            return res.status(409).json({ error: 'Esta exposición no está esperando revisión', code: 'not_pending' });
+        }
+        if (decision === 'reject') {
+            await contentReview.returnItem('exhibition', ex, cleanText(req.body?.reason).slice(0, REASON_MAX) || null);
+            return res.json({ error: null, success: 'Exposición devuelta a su artista' });
+        }
+        const result = await contentReview.approve('exhibition', ex, admin, { now: req.body?.now === true });
+        if (result.error) return res.status(403).json({ error: 'Solo la presidencia puede publicar sin esperar a los demás super admins', code: result.error });
         res.json({
             error: null,
-            data: workOf(work, { withReview: true }),
-            success: decision === 'approve' ? 'Obra aprobada: ya se ve en la galería' : 'Obra rechazada'
+            success: result.published ? 'Exposición aprobada y publicada' : 'Exposición aprobada: falta que la aprueben los demás super admins'
         });
     } catch (err) {
         console.error('gallery - review:', err);
-        res.status(500).json({ error: 'Error al revisar la obra' });
+        res.status(500).json({ error: 'Error al revisar la exposición' });
+    }
+}
+
+/**
+ * POST /gallery/mine/submit, /gallery/for/:userId/submit — the exhibition to
+ * review (a draft, or one sent back): every super admin approves it — a super
+ * admin sending it approves it; the president publishes it.
+ */
+async function submit(req, res) {
+    try {
+        const ex = await exhibitionOfArtist(req.galleryUser.id_user);
+        if (!ex) return res.status(404).json({ error: 'Esta persona no tiene una galería', code: 'no_gallery' });
+        if (!(await gallery_work_model.count({ where: { exhibition_id: ex.id_exhibition } }))) {
+            return res.status(409).json({ error: 'Sube al menos una ilustración antes de enviarla', code: 'empty_gallery' });
+        }
+        if (!['draft', 'rejected'].includes(ex.review_status_exhibition)) {
+            return res.status(409).json({ error: ex.review_status_exhibition === 'pending' ? 'Ya está en revisión' : 'Ya está publicada', code: 'not_draft' });
+        }
+        const { published } = await contentReview.submit('exhibition', ex, actorOf(req));
+        await reply(req, res, published ? 'Exposición publicada' : 'Exposición enviada a revisión: se publicará cuando la aprueben todos los super admins');
+    } catch (err) {
+        console.error('gallery - submit:', err);
+        res.status(500).json({ error: 'Error al enviar la exposición a revisión' });
     }
 }
 
@@ -740,15 +823,21 @@ async function feed(req, res) {
         let reviews = [];
         let activity = null;
         const ex = role.isArtist ? await exhibitionOfArtist(user.id_user) : null;
-        // Not theirs yet while the magazine prepares it.
+        // Not theirs yet while the magazine prepares it. Their exhibition was
+        // published or sent back (every super admin's review).
         if (ex && !ex.prepared_by) {
-            const works = await gallery_work_model.findAll({
-                where: { exhibition_id: ex.id_exhibition, review_seen: false, status_work: ['approved', 'rejected'] }
-            });
-            reviews = works.map((w) => workOf(w, { withReview: true }));
+            if (!ex.review_seen_exhibition && ['approved', 'rejected'].includes(ex.review_status_exhibition)) {
+                reviews = [{
+                    id_exhibition: ex.id_exhibition,
+                    status: ex.review_status_exhibition,
+                    rejection_reason: ex.rejection_reason_exhibition || null,
+                    updated_at: ex.updated_at
+                }];
+            }
             activity = await artistActivity(ex);
         }
-        const pending_review = role.isSuperAdmin ? await gallery_work_model.count({ where: { status_work: 'pending' } }) : 0;
+        // Super admins: the exhibitions waiting for their approval.
+        const pending_review = role.isSuperAdmin ? await pendingFor(user.id_user) : 0;
         res.json({ error: null, data: { reviews, pending_review, activity } });
     } catch (err) {
         console.error('gallery - feed:', err);
@@ -760,7 +849,7 @@ async function feed(req, res) {
 async function reviewsSeen(req, res) {
     try {
         const ex = await exhibitionOfArtist(req.galleryUser.id_user);
-        if (ex) await gallery_work_model.update({ review_seen: true }, { where: { exhibition_id: ex.id_exhibition, review_seen: false } });
+        if (ex && !ex.review_seen_exhibition) await ex.update({ review_seen_exhibition: true }, { silent: true });
         res.json({ error: null, data: { ok: true } });
     } catch (err) {
         console.error('gallery - reviewsSeen:', err);
@@ -779,6 +868,7 @@ const galleryShape = (ex, piecesCount, worksCount) => (ex
         id_exhibition: ex.id_exhibition, title: ex.title || null, pieces_count: piecesCount, works_count: worksCount,
         prepared: !!ex.prepared_by,
         published: ex.published_exhibition === true || ex.published_exhibition === 1,
+        review_status: ex.review_status_exhibition || 'approved',
         offered_at: ex.offered_at || null
     }
     : null);
@@ -1029,9 +1119,19 @@ async function prepareFor(req, res) {
 async function publishPrepared(req, res) {
     try {
         const published = req.body?.published === true;
-        await req.galleryExhibition.update({ published_exhibition: published });
-        if (published) await stampPublished(req.galleryExhibition.id_exhibition);
-        await reply(req, res, published ? 'Galería publicada: la ve todo el mundo' : 'Galería oculta: solo la veis las super admins');
+        const ex = req.galleryExhibition;
+        await ex.update({ published_exhibition: published });
+        // Not approved yet: publishing it is sending it to every super
+        // admin's review (the president publishes it at once).
+        let inReview = false;
+        if (published && ['draft', 'rejected'].includes(ex.review_status_exhibition)
+            && await gallery_work_model.count({ where: { exhibition_id: ex.id_exhibition } })) {
+            inReview = !(await contentReview.submit('exhibition', ex, req.galleryAdmin)).published;
+        } else if (published && ex.review_status_exhibition === 'pending') inReview = true;
+        if (published) await stampPublished(ex.id_exhibition);
+        await reply(req, res, !published ? 'Galería oculta: solo la veis las super admins'
+            : inReview ? 'Galería enviada a revisión: se publicará cuando la aprueben todos los super admins'
+            : 'Galería publicada: la ve todo el mundo');
     } catch (err) {
         console.error('gallery - publishPrepared:', err);
         res.status(500).json({ error: 'Error al guardar la exposición' });
@@ -1047,12 +1147,20 @@ async function publish(req, res) {
         if (!ex) return res.status(404).json({ error: 'Esta exposición no existe' });
         const published = req.body?.published === true;
         await ex.update({ published_exhibition: published });
+        // Not approved yet: showing it is sending it to the review.
+        let inReview = false;
+        if (published && ['draft', 'rejected'].includes(ex.review_status_exhibition)
+            && await gallery_work_model.count({ where: { exhibition_id: ex.id_exhibition } })) {
+            inReview = !(await contentReview.submit('exhibition', ex, admin)).published;
+        } else if (published && ex.review_status_exhibition === 'pending') inReview = true;
         if (published) await stampPublished(ex.id_exhibition);
         const user = await user_model.findByPk(ex.user_id);
         res.json({
             error: null,
             data: user ? invitationOf(user, await galleryOf(user.id_user)) : null,
-            success: published ? 'Galería publicada: la ve todo el mundo' : 'Galería oculta: solo la veis las super admins'
+            success: !published ? 'Galería oculta: solo la veis las super admins'
+                : inReview ? 'Galería enviada a revisión: se publicará cuando la aprueben todos los super admins'
+                : 'Galería publicada: la ve todo el mundo'
         });
     } catch (err) {
         console.error('gallery - publish:', err);
@@ -1070,6 +1178,8 @@ async function offer(req, res) {
         const user = req.galleryUser;
         const admin = req.galleryAdmin;
         const ex = req.galleryExhibition;
+        // Only one the magazine prepares is offered (an artist's own is theirs).
+        if (!ex.prepared_by) return res.status(409).json({ error: `${user.name_user} ya gestiona su galería`, code: 'artist_manages' });
         if (!(await gallery_work_model.count({ where: { exhibition_id: ex.id_exhibition } }))) {
             return res.status(409).json({ error: 'Sube al menos una ilustración antes de enviarla', code: 'empty_gallery' });
         }
@@ -1167,6 +1277,7 @@ async function respond(req, res) {
 }
 
 export default {
+    submit,
     upload, artistOnly, ownGallery, onBehalf, publishPrepared, publish, offer,
     list, exhibition,
     mine, updateMine, addPiece, updatePiece, removePiece, reorderPieces,

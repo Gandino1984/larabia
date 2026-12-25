@@ -52,17 +52,27 @@ export const gallery_exhibition_model = sequelize.define("gallery_exhibition", {
     // 045: when it first became public (published, and at least one
     // illustration approved) — its «publication date», shown in the home
     // hero like a story's. Set once; hiding it and showing it again keeps it.
-    published_at_exhibition: { type: DataTypes.DATE, allowNull: true }
+    published_at_exhibition: { type: DataTypes.DATE, allowNull: true },
+    // The magazine's review (migration 051, utils/review.js): the WHOLE
+    // exhibition is approved by every super admin (or published by the
+    // president) — 'draft' (not sent yet) | 'pending' | 'approved' |
+    // 'rejected' (sent back, with its reason). Any change to an approved or
+    // pending one sends it back to review. Those from before were approved.
+    review_status_exhibition: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'approved' },
+    rejection_reason_exhibition: { type: DataTypes.TEXT, allowNull: true },
+    // false: its artist hasn't seen the last decision yet (the bell).
+    review_seen_exhibition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }
 }, { tableName: "gallery_exhibitions", ...timestamps });
 
 const truthy = (v) => v === true || v === 1;
 /**
  * Whether everyone sees an exhibition (with at least one approved
- * illustration): published, and either its artist's (a visual artist) or
- * one the magazine prepares for someone (prepared_by). `ex.artist` must be
- * loaded (is_artist).
+ * illustration): approved by every super admin (its review), published, and
+ * either its artist's (a visual artist) or one the magazine prepares for
+ * someone (prepared_by). `ex.artist` must be loaded (is_artist).
  */
 export const isPublicExhibition = (ex) => !!ex
+    && (ex.review_status_exhibition ?? 'approved') === 'approved'
     && truthy(ex.published_exhibition)
     && (truthy(ex.artist?.is_artist) || !!ex.prepared_by);
 
@@ -193,6 +203,17 @@ export async function syncGalleryTables() {
     if (!exhibitionCols.featured_order) {
         await qi.addColumn('gallery_exhibitions', 'featured_order', { type: DataTypes.INTEGER, allowNull: true });
         console.log('>>> Added gallery_exhibitions.featured_order');
+    }
+    // 051: the review of the whole exhibition (those from before: approved).
+    for (const [col, spec] of Object.entries({
+        review_status_exhibition: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'approved' },
+        rejection_reason_exhibition: { type: DataTypes.TEXT, allowNull: true },
+        review_seen_exhibition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }
+    })) {
+        if (!exhibitionCols[col]) {
+            await qi.addColumn('gallery_exhibitions', col, spec);
+            console.log(`>>> Added gallery_exhibitions.${col}`);
+        }
     }
     await gallery_piece_model.sync();
     // Obras (migration 030): on a table from before, the illustration's obra

@@ -140,6 +140,8 @@ export async function publish(kind, item, extra = {}) {
         ...extra
     });
     await clearApprovals(kind, item[spec.id]);
+    // What else publishing it means (the exhibition: its illustrations).
+    if (spec.afterPublish) await spec.afterPublish(item);
 }
 
 /**
