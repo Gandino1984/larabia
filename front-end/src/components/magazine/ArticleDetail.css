@@ -1236,6 +1236,11 @@
   margin-bottom: 0.75rem;
 }
 .article-detail-date svg { flex-shrink: 0; }
+/* An editorial: the date centred under the title (and its subtitle). */
+.article-detail-date--under-title {
+  justify-content: center;
+  margin: 0 0 1.25rem;
+}
 
 /* Comic reader on desktop. The header bar hides while an article is open, so
    drop the top padding reserved for it: the comic sits as close to the top as

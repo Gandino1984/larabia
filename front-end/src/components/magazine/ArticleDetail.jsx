@@ -256,6 +256,15 @@ function ArticleDetail({ previewMode = false }) {
     );
   }
 
+  // Editorials (Más › Editorial) lay their header out a little differently.
+  const isEditorialArticle = normalize(selectedArticle.category_article) === 'editorial';
+  const publishedDate = selectedArticle.date_published ? (
+    <span className={`article-detail-date${isEditorialArticle ? ' article-detail-date--under-title' : ''}`}>
+      <Calendar size={18} />
+      {formatDate(selectedArticle.date_published)}
+    </span>
+  ) : null;
+
   return (
     <div className={`article-detail ${isComicArticle ? 'article-detail--comic' : ''} ${isMicroPerfil ? 'article-detail--microperfil' : ''}`}>
       <article className={`article-detail-container ${isComicArticle ? 'article-detail-container--comic' : ''}`}>
@@ -291,12 +300,7 @@ function ArticleDetail({ previewMode = false }) {
         )}
 
         <div className="article-detail-header">
-          {selectedArticle.date_published && (
-            <span className="article-detail-date">
-              <Calendar size={18} />
-              {formatDate(selectedArticle.date_published)}
-            </span>
-          )}
+          {!isEditorialArticle && publishedDate}
 
           {selectedArticle.category_article && normalize(selectedArticle.category_article) !== 'general' && (
             <span className="article-detail-category">
@@ -322,7 +326,11 @@ function ArticleDetail({ previewMode = false }) {
               <p className="article-detail-subtitle">{articleSubtitle(selectedArticle, readLang)}</p>
             )}
 
-            {articleExcerpt(selectedArticle, readLang) && (
+            {/* An editorial: its date under the title (and subtitle) — at the
+                top it hid behind the ⋯ and close buttons — and no excerpt: it
+                only teases the text on the cards, not right before it. */}
+            {isEditorialArticle && publishedDate}
+            {!isEditorialArticle && articleExcerpt(selectedArticle, readLang) && (
               <p className="article-detail-excerpt">{articleExcerpt(selectedArticle, readLang)}</p>
             )}
           </div>
