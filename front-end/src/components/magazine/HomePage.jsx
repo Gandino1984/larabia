@@ -16,7 +16,7 @@ import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { localDate } from '../../utils/locale';
 import { articleTitle, articleSubtitle, articleExcerpt, articleProjectTitle } from '../../utils/contentLang';
 import { isExhibitionSlide, heroKey, heroImageUrl, shortStatement } from '../../utils/heroItems';
-import { exhibitionTitle, exhibitionLink } from '../gallery/galleryUtils';
+import { exhibitionTitle, exhibitionStatement, exhibitionLink } from '../gallery/galleryUtils';
 import './HomePage.css';
 import { useAuthorPhoto } from '../../app_context/AuthorContext';
 
@@ -375,7 +375,7 @@ function HomePage({ ready = true }) {
   // An exhibition: its title (the artist's name when it has none), its text
   // shortened, a «Galería» badge on the image and its artist.
   const slideTitle = isExhibition ? exhibitionTitle(currentArticle) : (currentArticle ? articleTitle(currentArticle, lang) : '');
-  const slideExcerpt = isExhibition ? shortStatement(currentArticle.statement) : (currentArticle?.excerpt_article ? articleExcerpt(currentArticle, lang) : '');
+  const slideExcerpt = isExhibition ? shortStatement(exhibitionStatement(currentArticle)) : (currentArticle?.excerpt_article ? articleExcerpt(currentArticle, lang) : '');
   const slideBadges = isExhibition
     ? [t('gallery.title', 'Galería')]
     : [...(heroCategory ? [heroCategory] : []), ...heroSections];

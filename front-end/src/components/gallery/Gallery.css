@@ -640,3 +640,49 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+/* «Mi galería» in English / Basque (GalleryTranslations). */
+.gallery-tr__form {
+  display: grid;
+  gap: 1rem;
+}
+.gallery-tr__piece {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0.9rem;
+  border: var(--border-w, 1px) solid #e0e0e0;
+  border-radius: 8px;
+  min-width: 0;
+}
+.gallery-tr__piece legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+.gallery-tr__work {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: var(--border-w, 1px) solid #eeeeee;
+}
+.gallery-tr__work img {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  border-radius: 4px;
+  background: #f0f0f0;
+}
+.gallery-tr__work-texts {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+}
+@media (min-width: 700px) {
+  .gallery-tr__work {
+    grid-template-columns: 160px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+

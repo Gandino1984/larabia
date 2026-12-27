@@ -9,6 +9,8 @@
 // Readers get the version of the language they chose in the header (or the
 // article reader's own toggle), and the original where there is none.
 
+import i18n from '../i18n/config';
+
 export const CONTENT_LANGS = ['es', 'en', 'eu'];
 export const ORIGINAL_LANG = 'es';
 // Each language's name in itself, as in the header's language selector.
@@ -55,6 +57,10 @@ export const projectDescription = (p, lang) => localized(p?.description_project,
 export const blockText = (b, lang) => localized(b?.content, b?.translations_block, 'content', lang);
 export const blockCaption = (b, lang) => localized(b?.image_caption, b?.translations_block, 'caption', lang);
 export const blockAlt = (b, lang) => localized(b?.image_alt, b?.translations_block, 'alt', lang);
+// Workshops and calls (2026-12-28): their title and description, in the
+// reader's language (the header's) unless another is asked for.
+export const workshopTitle = (w, lang = i18n.language) => localized(w?.title_workshop, w?.translations_workshop, 'title', lang);
+export const workshopDescription = (w, lang = i18n.language) => localized(w?.description_workshop, w?.translations_workshop, 'description', lang) || '';
 // A micro-perfil's audio caption.
 export const blockAudioCaption = (b, lang) => localized(b?.audio_caption, b?.translations_block, 'audio_caption', lang);
 

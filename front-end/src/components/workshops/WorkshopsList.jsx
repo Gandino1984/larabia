@@ -40,6 +40,7 @@ import '../magazine/ArticleCard.css';
 import '../magazine/ProjectDetail.css';
 import '../magazine/ArticlesCarousel.css';
 import './Workshops.css';
+import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
 const resolveImg = (img) => {
@@ -251,7 +252,7 @@ function WorkshopsList() {
         {/* --cover: the blurred copy that fills the frame around the poster. */}
         <div className="workshop-card-image" style={cover ? { '--cover': `url("${cover}")` } : undefined}>
           {cover
-            ? <img src={cover} alt={w.title_workshop} onError={(e) => { e.target.style.display = 'none'; }} />
+            ? <img src={cover} alt={workshopTitle(w)} onError={(e) => { e.target.style.display = 'none'; }} />
             : <div className="workshop-card-image--placeholder"><Users size={32} /></div>}
           <span className={`workshop-badge workshop-badge--${status}`}>
             {past ? t('workshops.status.past', 'Finalizado')
@@ -280,7 +281,7 @@ function WorkshopsList() {
             {!contest && <WorkshopAccessTag workshop={w} />}
             <WorkshopReviewTag workshop={w} />
           </div>
-          <h3 className="workshop-card-title">{w.title_workshop}</h3>
+          <h3 className="workshop-card-title">{workshopTitle(w)}</h3>
           {contest ? (
             <>
               <ContestDates workshop={w} />

@@ -11,6 +11,7 @@ import { X, Send } from 'lucide-react';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import { workshopPrice, formatPrice } from '../../utils/price';
 import './WorkshopSpotDialog.css';
+import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
 const MESSAGE_MAX = 300;
 
@@ -42,7 +43,7 @@ function WorkshopSpotDialog({ workshop, onClose }) {
         <button type="button" className="spot-dialog__close" onClick={onClose} disabled={busy} aria-label={t('common.buttons.close', 'Cerrar')} title={t('common.buttons.close', 'Cerrar')}>
           <X size={20} />
         </button>
-        <h2 id="spot-dialog-title">{t('workshops.extra.dialogTitle', { title: workshop.title_workshop, defaultValue: 'Pedir una plaza en «{{title}}»' })}</h2>
+        <h2 id="spot-dialog-title">{t('workshops.extra.dialogTitle', { title: workshopTitle(workshop), defaultValue: 'Pedir una plaza en «{{title}}»' })}</h2>
         <p className="spot-dialog__text">
           {t('workshops.extra.dialogTextOnce', 'El taller está completo. El equipo de La Rabia decidirá si abre una plaza más; te avisaremos en la campana. Solo se puede pedir una vez.')}
           {workshop.can_pay && workshopPrice(workshop) > 0 && (

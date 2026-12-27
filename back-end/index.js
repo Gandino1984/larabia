@@ -338,7 +338,9 @@ Promise.all([
         for (const [table, cols] of [
             ['magazine_articles', ['sections_article', 'sections_requested_article', 'translations_article']],
             ['magazine_projects', ['sections_project', 'sections_requested_project', 'translations_project']],
-            ['article_blocks', ['translations_block']]
+            ['article_blocks', ['translations_block']],
+            // Workshops and calls in other languages (migration 052).
+            ['magazine_workshops', ['translations_workshop']]
         ]) {
             const desc = await qi.describeTable(table);
             for (const col of cols) {

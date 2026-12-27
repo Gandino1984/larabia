@@ -11,7 +11,7 @@ import { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { workImageUrl, workTitle, workSize, protectedImage } from './galleryUtils';
+import { workImageUrl, workTitle, workDescription, workSize, protectedImage } from './galleryUtils';
 import './Gallery.css';
 
 function WorkViewer({ works, index, onIndex, onClose, actions, paused = false }) {
@@ -43,7 +43,7 @@ function WorkViewer({ works, index, onIndex, onClose, actions, paused = false })
           <strong>{workTitle(work, t)}</strong>
           {workSize(work, t) && <span>{workSize(work, t)}</span>}
           <span className="work-viewer__count">{index + 1} / {works.length}</span>
-          {work.description_work && <p className="work-viewer__description">{work.description_work}</p>}
+          {workDescription(work) && <p className="work-viewer__description">{workDescription(work)}</p>}
           {actions?.(work)}
         </figcaption>
       </figure>

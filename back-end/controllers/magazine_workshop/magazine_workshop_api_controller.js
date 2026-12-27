@@ -289,7 +289,7 @@ async function create(req, res) {
         const { title_workshop, description_workshop, location_workshop, date_workshop,
             cover_image_workshop, capacity_workshop, audience_workshop, free_workshop, price_workshop, lat_workshop, lng_workshop, authors, author_name,
             kind_workshop, registration_start_workshop, registration_end_workshop, resolution_date_workshop, awards_workshop,
-            with_prizes_workshop, section_workshop } = req.body;
+            with_prizes_workshop, section_workshop, translations_workshop } = req.body;
 
         // Every super admin approves it before it's published — the
         // president's is published at once, unless they ask for the others'
@@ -319,7 +319,9 @@ async function create(req, res) {
             lng_workshop,
             author_id: admin.id_user,
             author_name: author_name || admin.name_user,
-            authors: Array.isArray(authors) ? authors : undefined
+            authors: Array.isArray(authors) ? authors : undefined,
+            // Title / description in English and Basque (utils/translations.js).
+            translations_workshop
         };
 
         const { error, data: result, success, details } = await magazineWorkshopController.create(data);
@@ -351,7 +353,7 @@ async function update(req, res) {
         const { title_workshop, description_workshop, location_workshop, date_workshop,
             cover_image_workshop, capacity_workshop, audience_workshop, free_workshop, price_workshop, lat_workshop, lng_workshop, authors, author_name,
             registration_start_workshop, registration_end_workshop, resolution_date_workshop, awards_workshop,
-            with_prizes_workshop, section_workshop } = req.body;
+            with_prizes_workshop, section_workshop, translations_workshop } = req.body;
 
         const data = {};
         if (registration_start_workshop !== undefined) data.registration_start_workshop = registration_start_workshop;
@@ -373,6 +375,7 @@ async function update(req, res) {
         if (lng_workshop !== undefined) data.lng_workshop = lng_workshop;
         if (author_name !== undefined) data.author_name = author_name;
         if (authors !== undefined) data.authors = authors;
+        if (translations_workshop !== undefined) data.translations_workshop = translations_workshop;
 
         const before = await magazine_workshop_model.findByPk(id_workshop, { attributes: ['date_workshop', 'review_status_workshop', 'kind_workshop'] });
         const { error, data: result, success: updated } = await magazineWorkshopController.update(id_workshop, data);

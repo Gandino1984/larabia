@@ -14,6 +14,7 @@ import axiosInstance from '../../utils/axiosConfig';
 import { useAuth } from '../../app_context/AuthContext';
 import { ENTRY_LIMITS, ENTRY_FILE_ACCEPT } from '../../utils/contestEntries';
 import '../openmic/OpenSpaceProposalModal.css';
+import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
 const EXTENSIONS = ENTRY_FILE_ACCEPT.split(',');
 
@@ -139,7 +140,7 @@ function ContestEntryModal({ contest, entry = null, onClose, onSent }) {
             <p>
               {editing
                 ? t('contests.entry.updatedText', { title: sent.title_entry, defaultValue: 'Hemos guardado los cambios de «{{title}}».' })
-                : t('contests.entry.sentText', { title: sent.title_entry, contest: contest.title_workshop, defaultValue: 'Hemos recibido «{{title}}»: ya participas en «{{contest}}». Puedes cambiarla o retirarla hasta que se cierren las inscripciones.' })}
+                : t('contests.entry.sentText', { title: sent.title_entry, contest: workshopTitle(contest), defaultValue: 'Hemos recibido «{{title}}»: ya participas en «{{contest}}». Puedes cambiarla o retirarla hasta que se cierren las inscripciones.' })}
             </p>
             <button type="button" className="proposal-modal__btn proposal-modal__btn--primary" onClick={onClose}>
               {t('common.buttons.close', 'Cerrar')}
@@ -149,7 +150,7 @@ function ContestEntryModal({ contest, entry = null, onClose, onSent }) {
           <>
             <h2 id="entry-modal-title">{editing ? t('contests.entry.editTitle', 'Cambiar tu obra') : t('contests.entry.title', 'Envía tu obra')}</h2>
             <p className="proposal-modal__lead">
-              {t('contests.entry.lead', { contest: contest.title_workshop, defaultValue: 'Para participar en «{{contest}}». Lee antes sus bases. Los campos con * son obligatorios.' })}
+              {t('contests.entry.lead', { contest: workshopTitle(contest), defaultValue: 'Para participar en «{{contest}}». Lee antes sus bases. Los campos con * son obligatorios.' })}
             </p>
 
             <form className="proposal-form" onSubmit={submit} noValidate>

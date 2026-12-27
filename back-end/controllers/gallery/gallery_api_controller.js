@@ -30,6 +30,7 @@
 //   preview a hidden one.
 // Refusals are 403 with a `code` (never 401, which logs the reader out).
 import multer from "multer";
+import { normalizeTranslations } from "../../utils/translations.js";
 import { Op } from "sequelize";
 import user_model from "../../models/user_model.js";
 import {
@@ -202,6 +203,8 @@ const workOf = (w, { withReview = false } = {}) => ({
     image: workImagePath(w.image_work),
     title_work: w.title_work || null,
     description_work: w.description_work || null,
+    // Title / description in English and Basque (utils/translations.js).
+    translations_work: w.translations_work || null,
     width_px: w.width_px,
     height_px: w.height_px,
     position_work: w.position_work,
@@ -219,6 +222,7 @@ const byPiecePosition = (a, b) => (a.position_piece - b.position_piece) || (a.id
 const pieceOf = (p, works, opts) => ({
     id_piece: p.id_piece,
     title_piece: p.title_piece || null,
+    translations_piece: p.translations_piece || null,
     position_piece: p.position_piece,
     works: [...works].sort(byPosition).map((w) => workOf(w, opts))
 });
@@ -285,6 +289,7 @@ export async function exhibitionCards({ where = {}, publicOnly = true } = {}) {
                 id_exhibition: ex.id_exhibition,
                 title: ex.title || null,
                 statement: ex.statement || null,
+                translations_exhibition: ex.translations_exhibition || null,
                 artist: personOf(ex.artist),
                 cover: cover ? workOf(cover) : null,
                 pieces_count: shown.length,
@@ -338,6 +343,7 @@ async function exhibition(req, res) {
                 id_exhibition: ex.id_exhibition,
                 title: ex.title || null,
                 statement: ex.statement || null,
+                translations_exhibition: ex.translations_exhibition || null,
                 artist: personOf(ex.artist),
                 published,
                 pieces
@@ -362,6 +368,7 @@ async function mineData(req) {
         id_exhibition: ex.id_exhibition,
         title: ex.title || null,
         statement: ex.statement || null,
+        translations_exhibition: ex.translations_exhibition || null,
         artist: personOf(person),
         pieces: await piecesOf(ex.id_exhibition, { withReview: true }),
         // null: no limit (super admins).
@@ -404,7 +411,7 @@ async function mine(req, res) {
     }
 }
 
-/** PATCH /gallery/mine { title, statement } — artists: the exhibition's text. */
+/** PATCH /gallery/mine { title, statement, translations } — artists: the exhibition's text. */
 async function updateMine(req, res) {
     try {
         const title = req.body?.title !== undefined ? cleanName(req.body.title) : undefined;
@@ -415,10 +422,12 @@ async function updateMine(req, res) {
         if (statement !== undefined && statement.length > STATEMENT_MAX) {
             return res.status(400).json({ error: `El texto es demasiado largo (máximo ${STATEMENT_MAX} caracteres)`, code: 'statement_too_long' });
         }
+        const translations = normalizeTranslations('exhibition', req.body?.translations);
         const ex = await exhibitionOfArtist(req.galleryUser.id_user, { create: true });
         await ex.update({
             ...(title !== undefined ? { title: title || null } : {}),
-            ...(statement !== undefined ? { statement: statement || null } : {})
+            ...(statement !== undefined ? { statement: statement || null } : {}),
+            ...(translations !== undefined ? { translations_exhibition: translations } : {})
         });
         await changed(req, ex.id_exhibition);
         await reply(req, res, 'Exposición guardada');
@@ -464,6 +473,7 @@ async function addPiece(req, res) {
         await gallery_piece_model.create({
             exhibition_id: ex.id_exhibition,
             title_piece: title || null,
+            translations_piece: normalizeTranslations('piece', req.body?.translations) ?? null,
             position_piece: Number.isFinite(last) ? last + 1 : 0
         });
         await changed(req, ex.id_exhibition);
@@ -474,14 +484,20 @@ async function addPiece(req, res) {
     }
 }
 
-/** PATCH /gallery/mine/pieces/:id { title } — artists: the obra's title (no review). */
+/** PATCH /gallery/mine/pieces/:id { title?, translations? } — artists: the obra's title (no review). */
 async function updatePiece(req, res) {
     try {
         const piece = await ownPiece(req, res);
         if (!piece) return;
-        const title = checkPieceTitle(req.body?.title, res);
-        if (title === undefined) return;
-        await piece.update({ title_piece: title || null });
+        const changes = {};
+        if (req.body?.title !== undefined) {
+            const title = checkPieceTitle(req.body.title, res);
+            if (title === undefined) return;
+            changes.title_piece = title || null;
+        }
+        const translations = normalizeTranslations('piece', req.body?.translations);
+        if (translations !== undefined) changes.translations_piece = translations;
+        await piece.update(changes);
         await changed(req, piece.exhibition_id);
         await reply(req, res, 'Obra guardada');
     } catch (err) {
@@ -571,6 +587,9 @@ function textsOf(body, res) {
         }
         out.description_work = description || null;
     }
+    // In English and Basque (a JSON string in the multipart form).
+    const translations = normalizeTranslations('work', body?.translations);
+    if (translations !== undefined) out.translations_work = translations;
     return out;
 }
 
@@ -609,6 +628,7 @@ async function addWork(req, res) {
             image_work: saved.file,
             title_work: texts.title_work ?? null,
             description_work: texts.description_work ?? null,
+            translations_work: texts.translations_work ?? null,
             width_px: saved.width,
             height_px: saved.height,
             position_work: Number.isFinite(last) ? last + 1 : 0,
@@ -645,7 +665,10 @@ async function updateWork(req, res) {
         if (!texts) return;
         const changes = {};
         for (const [key, value] of Object.entries(texts)) {
-            if ((value || null) !== (work[key] || null)) changes[key] = value;
+            const same = key === 'translations_work'
+                ? JSON.stringify(value || null) === JSON.stringify(work[key] || null)
+                : (value || null) === (work[key] || null);
+            if (!same) changes[key] = value;
         }
         let move = null;
         if (req.body?.piece_id !== undefined && Number(req.body.piece_id) !== work.piece_id) {

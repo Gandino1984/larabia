@@ -31,6 +31,7 @@ import { workshopPrice, formatPrice } from '../../utils/price';
 import { ContestDates } from './ContestInfo';
 import WorkshopShareButton from './WorkshopShareButton';
 import './WorkshopSpotlight.css';
+import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
 const TURN_MS = 13000;
 const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
@@ -134,8 +135,8 @@ function WorkshopSlide({ workshop: w, onBook, onAskSpot, onOpen, onPay, busy }) 
         <span className="ws-spot__access--top"><WorkshopAccessTag workshop={w} /></span>
         {when && <span className="ws-spot__when">{when}</span>}
       </div>
-      <h3 className="ws-spot__title">{w.title_workshop}</h3>
-      {w.description_workshop && <p className="ws-spot__desc">{w.description_workshop}</p>}
+      <h3 className="ws-spot__title">{workshopTitle(w)}</h3>
+      {workshopDescription(w) && <p className="ws-spot__desc">{workshopDescription(w)}</p>}
       <ul className="ws-spot__facts">
         {date && <li><Calendar size={16} aria-hidden="true" /><span>{date}</span></li>}
         <li><MapPin size={16} aria-hidden="true" /><span>{w.location_workshop || t('workshops.map.defaultPlace', 'Matiko, Uribarri')}</span></li>
@@ -197,8 +198,8 @@ function CallSlide({ call: w, onParticipate }) {
           <span className="ws-spot__when">{when}</span>
         </div>
       )}
-      <h3 className="ws-spot__title">{w.title_workshop}</h3>
-      {w.description_workshop && <p className="ws-spot__desc">{w.description_workshop}</p>}
+      <h3 className="ws-spot__title">{workshopTitle(w)}</h3>
+      {workshopDescription(w) && <p className="ws-spot__desc">{workshopDescription(w)}</p>}
       <div className="ws-spot__facts ws-spot__facts--call">
         <ContestDates workshop={w} />
         {w.section_workshop && (
@@ -340,7 +341,7 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
               style={cover ? { '--cover': `url("${cover}")` } : undefined}
               role="group"
               aria-roledescription={t('workshops.spotlight.slide', 'tarjeta')}
-              aria-label={`${i + 1} / ${count}: ${labelOf(item)}: ${item.title_workshop}`}
+              aria-label={`${i + 1} / ${count}: ${labelOf(item)}: ${workshopTitle(item)}`}
               aria-hidden={!isActive}
               {...(!isActive ? { inert: '' } : {})}
             >
@@ -379,7 +380,7 @@ function WorkshopSpotlight({ items, onBook, onAskSpot, onOpen, onParticipate, on
                 className={`ws-spot__dot ${i === active ? 'is-active' : ''}`}
                 onClick={() => show(i)}
                 aria-current={i === active ? 'true' : undefined}
-                aria-label={`${labelOf(item)}: ${item.title_workshop}`}
+                aria-label={`${labelOf(item)}: ${workshopTitle(item)}`}
                 title={labelOf(item)}
               />
             ))}

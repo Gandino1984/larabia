@@ -2,7 +2,9 @@
 //
 // Content in other languages. The original text of an article, its blocks and
 // a project is Spanish (its usual columns); the editor can add versions in the
-// other languages of the magazine, stored as JSON:
+// other languages of the magazine — and so can the Galería's exhibitions,
+// obras and illustrations, and the workshops and calls (2026-12-28) — stored
+// as JSON:
 //   { en: { title: '…', subtitle: '…', excerpt: '…' }, eu: { … } }
 // Readers see the version of their language, or the original (front-end
 // utils/contentLang.js).
@@ -14,7 +16,13 @@ export const TRANSLATABLE = {
     article: { title: 255, subtitle: 100, excerpt: 2000 },
     // audio_caption: a micro-perfil's audio caption (2026-12-27).
     block: { content: 200000, caption: 1000, alt: 500, audio_caption: 300 },
-    project: { title: 255, subtitle: 100, description: 10000 }
+    project: { title: 255, subtitle: 100, description: 10000 },
+    // Workshops and calls: title and description (migration 052).
+    workshop: { title: 255, description: 20000 },
+    // The Galería (migration 052): the exhibition, an obra, an illustration.
+    exhibition: { title: 120, statement: 1000 },
+    piece: { title: 150 },
+    work: { title: 150, description: 300 }
 };
 
 // Quill's empty paragraph ("<p><br></p>") or bare spaces count as nothing.

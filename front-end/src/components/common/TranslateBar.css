@@ -1,0 +1,84 @@
+/* magazine-front/src/components/common/TranslateBar.css — the language bar
+   of the workshop editor and «Mi galería» (like the creator's). */
+.tr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 1rem;
+  border: var(--border-w, 1px) solid #e0e0e0;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #1a1a1a;
+}
+.tr-bar__label {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.tr-bar__hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: #555555;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.tr-bar__mt {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.6rem;
+  border-top: var(--border-w, 1px) solid #e6e6e6;
+}
+/* A real button: caps. */
+.tr-bar__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.5rem 0.95rem;
+  border: none;
+  border-radius: 6px;
+  background: #000000;
+  color: #ffffff;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.tr-bar__btn:hover:not(:disabled),
+.tr-bar__btn:focus-visible {
+  background: #3a3a3a;
+}
+.tr-bar__btn:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+}
+.tr-bar__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.tr-bar__mt-hint {
+  flex: 1 1 14rem;
+  margin: 0;
+  color: #555555;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.tr-bar__mt-hint strong {
+  color: #8a4b00;
+}
+/* The original, under a field being translated. */
+.tr-original {
+  display: block;
+  margin-top: 0.35rem;
+  color: #666666;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

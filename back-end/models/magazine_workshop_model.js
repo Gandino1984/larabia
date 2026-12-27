@@ -108,6 +108,12 @@ const magazine_workshop_model = sequelize.define(
             type: DataTypes.JSON,
             allowNull: true
         },
+        // Title / description in other languages (utils/translations.js,
+        // migration 052).
+        translations_workshop: {
+            type: DataTypes.JSON,
+            allowNull: true
+        },
         // Convocatorias (the 'contest' kind, migration 038): it's also a
         // contest — prizes and a jury — or just a call for works. Either way
         // the works it accepts are published in one magazine section (a nav

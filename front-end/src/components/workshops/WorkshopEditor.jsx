@@ -35,6 +35,9 @@ import { isContest, formatDay, signupRange, AWARD_PLACES, awardLabel, reviewStat
 import { workshopDate, isPastWorkshop } from '../../utils/workshopFilters';
 import '../admin/ArticleEditorBlocks.css';
 import './WorkshopEditor.css';
+import TranslateBar from '../common/TranslateBar';
+import { LANG_NAMES, hasText, hasLang, withTranslation } from '../../utils/contentLang';
+import { textJob, translateJobs } from '../../utils/machineTranslate';
 
 const TOTAL_STEPS = 4;
 const TITLE_MAX = 255;
@@ -50,7 +53,7 @@ function WorkshopEditor() {
   // Talleristas' photos: their author profile's first (as in «Autoras/es»).
   const photoOf = useAuthorPhoto();
   const {
-    workshopEditor, navigateToTalleres, navigateToWorkshopDetail, navigateToAdmin
+    workshopEditor, navigateToTalleres, navigateToWorkshopDetail, navigateToAdmin, showSuccess, showError, showInfo
   } = useUI();
   const { currentUser, isSuperAdmin, isAdmin, canCreateContent, canPublishDirectly } = useAuth();
   const {
@@ -74,6 +77,10 @@ function WorkshopEditor() {
   const [coverRemoved, setCoverRemoved] = useState(false);
   const [step, setStep] = useState(1);
   const [dirty, setDirty] = useState(false);
+  // Its title and description in English / Basque, and La Rabia's translator
+  // (TranslateBar): the language being written, the versions just translated.
+  const [editLang, setEditLang] = useState('es');
+  const [mtMade, setMtMade] = useState({});
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const [mineFilter, setMineFilter] = useState('upcoming');
@@ -129,6 +136,42 @@ function WorkshopEditor() {
     setErrors((e) => ({ ...e, [field]: undefined }));
   };
   const contest = form.kind_workshop === 'contest';
+  // ---- Title and description in other languages ----
+  const translating = editLang !== 'es';
+  const trOf = (field) => form.translations_workshop?.[editLang]?.[field] || '';
+  const setTr = (field, value) => {
+    setForm((f) => ({ ...f, translations_workshop: withTranslation(f.translations_workshop, editLang, field, value) }));
+    setDirty(true);
+  };
+  const langsFilled = ['es', 'en', 'eu'].filter((l) => (l === 'es' ? hasText(form.title_workshop) : hasLang(form.translations_workshop, l)));
+  const original = (text) => (translating && hasText(text)
+    ? <span className="tr-original">{t('contentLang.original', 'Original')}: {text}</span>
+    : null);
+  // The translator fills the EMPTY title / description of `target`.
+  const ORIGINAL_FIELD = { title: 'title_workshop', description: 'description_workshop' };
+  const translateTexts = async (source, target, onProgress) => {
+    const get = (lang, field) => (lang === 'es' ? form[ORIGINAL_FIELD[field]] || '' : form.translations_workshop?.[lang]?.[field] || '');
+    const jobs = [];
+    const fields = [];
+    for (const field of ['title', 'description']) {
+      if (hasText(get(source, field)) && !hasText(get(target, field))) { jobs.push(textJob(get(source, field))); fields.push(field); }
+    }
+    if (!jobs.length) {
+      showInfo(t('mt.nothing', { lang: LANG_NAMES[target], defaultValue: 'No hay nada que traducir: lo que hay en {{lang}} ya está escrito, o el original está vacío.' }));
+      return;
+    }
+    try {
+      const out = await translateJobs(jobs, source, target, onProgress);
+      setForm((f) => out.reduce((next, text, i) => (target === 'es'
+        ? { ...next, [ORIGINAL_FIELD[fields[i]]]: text }
+        : { ...next, translations_workshop: withTranslation(next.translations_workshop, target, fields[i], text) }), f));
+      setDirty(true);
+      setMtMade((m) => ({ ...m, [target]: true }));
+      showSuccess(t('mt.done', { lang: LANG_NAMES[target], defaultValue: 'Traducción hecha ({{lang}}): léela y corrígela antes de publicar.' }));
+    } catch (err) {
+      showError(err.message || t('mt.error', 'No se pudo traducir'));
+    }
+  };
   // A convocatoria that's also a contest: prizes and a jury.
   const prizes = contest && !!form.with_prizes_workshop;
   const setAward = (place, key, value) => {
@@ -373,19 +416,22 @@ function WorkshopEditor() {
         </fieldset>
       )}
 
+      <TranslateBar value={editLang} onChange={setEditLang} filled={langsFilled} onTranslate={translateTexts} made={!!mtMade[editLang]} idPrefix="ws-tr" />
+
       <div className="form-group full-width">
-        <label htmlFor="ws-title">{t('workshops.editor.titleLabel', 'Título *')}</label>
+        <label htmlFor="ws-title">{translating ? `${t('workshops.editor.titleLabel', 'Título *').replace(' *', '')} (${LANG_NAMES[editLang]})` : t('workshops.editor.titleLabel', 'Título *')}</label>
         <input
           type="text"
           id="ws-title"
-          value={form.title_workshop}
+          lang={editLang}
+          value={translating ? trOf('title') : form.title_workshop}
           maxLength={TITLE_MAX}
-          onChange={(e) => set('title_workshop', e.target.value)}
-          placeholder={contest ? t('contests.editor.titlePlaceholder', 'Título de la convocatoria') : t('workshops.form.titlePlaceholder', 'Título del taller')}
-          className={errors.title_workshop ? 'input-error' : ''}
-          aria-invalid={!!errors.title_workshop}
+          onChange={(e) => (translating ? setTr('title', e.target.value) : set('title_workshop', e.target.value))}
+          placeholder={translating ? form.title_workshop : contest ? t('contests.editor.titlePlaceholder', 'Título de la convocatoria') : t('workshops.form.titlePlaceholder', 'Título del taller')}
+          className={!translating && errors.title_workshop ? 'input-error' : ''}
+          aria-invalid={!translating && !!errors.title_workshop}
         />
-        {errorOf('title_workshop')}
+        {translating ? original(form.title_workshop) : errorOf('title_workshop')}
       </div>
 
       {contest && (<>
@@ -503,16 +549,18 @@ function WorkshopEditor() {
       </>)}
 
       <div className="form-group full-width">
-        <label htmlFor="ws-description">{contest ? t('contests.editor.description', 'Descripción y bases') : t('workshops.form.description', 'Descripción')}</label>
+        <label htmlFor="ws-description">{contest ? t('contests.editor.description', 'Descripción y bases') : t('workshops.form.description', 'Descripción')}{translating ? ` (${LANG_NAMES[editLang]})` : ''}</label>
         <textarea
           id="ws-description"
+          lang={editLang}
           rows={contest ? 10 : 6}
-          value={form.description_workshop}
-          onChange={(e) => set('description_workshop', e.target.value)}
-          placeholder={contest
+          value={translating ? trOf('description') : form.description_workshop}
+          onChange={(e) => (translating ? setTr('description', e.target.value) : set('description_workshop', e.target.value))}
+          placeholder={translating ? form.description_workshop : contest
             ? t('contests.editor.descriptionPlaceholder', '¿De qué trata? ¿Quién puede participar, cómo y qué hay que presentar?')
             : t('workshops.form.descriptionPlaceholder', '¿De qué trata el taller?')}
         />
+        {original(form.description_workshop)}
       </div>
     </>
   );

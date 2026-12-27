@@ -31,6 +31,7 @@ import { formatDay } from '../../utils/contests';
 import { resolveCover } from './workshopForm';
 import '../openmic/OpenSpaceProposalModal.css';
 import './CallVoting.css';
+import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
 /** The call's voting state ({ works, me, open, closes_on, results_visible, call }) and its actions. */
 export function useCallVoting(callId) {
@@ -200,7 +201,7 @@ export function CallVoteEnd({ voting, articleId }) {
     <aside className="call-vote-end" aria-label={t('calls.article.endLabel', 'Votación de la convocatoria')}>
       <p className="call-vote-end__lead">
         {t('calls.article.inCall', 'Esta obra participa en la convocatoria')}{' '}
-        <button type="button" className="call-vote-end__link" onClick={openCall}>«{state.call.title_workshop}»</button>
+        <button type="button" className="call-vote-end__link" onClick={openCall}>«{workshopTitle(state.call)}»</button>
       </p>
       <div className="call-vote-end__actions">
         <CallVoteButton voting={voting} articleId={articleId} />
@@ -289,7 +290,7 @@ export function CallResultsModal({ callId, onClose }) {
           <X size={22} />
         </button>
         <h2 id="call-results-title">{t('calls.results.title', 'Resultados de la votación')}</h2>
-        {data?.call && <p className="proposal-modal__lead">«{data.call.title_workshop}»</p>}
+        {data?.call && <p className="proposal-modal__lead">«{workshopTitle(data.call)}»</p>}
 
         {failed && <p className="call-results__empty">{t('calls.results.error', 'No se pudieron cargar los resultados')}</p>}
         {!data && !failed && <p className="call-results__empty">{t('common.states.loading', 'Cargando…')}</p>}

@@ -18,6 +18,7 @@ import { isContest } from '../../utils/contests';
 import { isPastWorkshop } from '../../utils/workshopFilters';
 import { dayKey, eventsOn, firstDayFrom, monthGrid } from '../../utils/workshopCalendar';
 import './WorkshopCalendar.css';
+import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
 const monthOf = (day) => {
   const [y, m] = day.split('-').map(Number);
@@ -93,8 +94,8 @@ function WorkshopCalendar({ items, filters, onChange, contests = false }) {
     if (!cell.entries.length) return date;
     const what = cell.entries
       .map(({ w, ev }) => (isContest(w)
-        ? `${w.title_workshop} (${ev.map((e) => eventLabel[e]).join(', ')})`
-        : w.title_workshop))
+        ? `${workshopTitle(w)} (${ev.map((e) => eventLabel[e]).join(', ')})`
+        : workshopTitle(w)))
       .join('; ');
     return `${date}: ${what}`;
   };

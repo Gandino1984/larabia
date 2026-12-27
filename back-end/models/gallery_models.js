@@ -34,6 +34,8 @@ export const gallery_exhibition_model = sequelize.define("gallery_exhibition", {
     // NULL: the artist's name.
     title: { type: DataTypes.STRING(120), allowNull: true },
     statement: { type: DataTypes.TEXT, allowNull: true },
+    // Title / statement in other languages (utils/translations.js, migration 052).
+    translations_exhibition: { type: DataTypes.JSON, allowNull: true },
     // The super admin who prepared it on the artist's behalf, until they
     // accept it (then NULL: it's theirs). Declining deletes a prepared one.
     prepared_by: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
@@ -82,6 +84,7 @@ export const gallery_piece_model = sequelize.define("gallery_piece", {
     exhibition_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
     // NULL: «Sin título».
     title_piece: { type: DataTypes.STRING(150), allowNull: true },
+    translations_piece: { type: DataTypes.JSON, allowNull: true },
     position_piece: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 }
 }, {
     tableName: "gallery_pieces", ...timestamps,
@@ -99,6 +102,7 @@ export const gallery_work_model = sequelize.define("gallery_work", {
     // NULL: «Sin título».
     title_work: { type: DataTypes.STRING(150), allowNull: true },
     description_work: { type: DataTypes.STRING(WORK_DESCRIPTION_MAX), allowNull: true },
+    translations_work: { type: DataTypes.JSON, allowNull: true },
     // The image's size in pixels, read from the uploaded file.
     width_px: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     height_px: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
@@ -215,7 +219,18 @@ export async function syncGalleryTables() {
             console.log(`>>> Added gallery_exhibitions.${col}`);
         }
     }
+    // 052: texts in other languages (exhibitions here; obras and illustrations
+    // below, once their tables exist).
+    if (!exhibitionCols.translations_exhibition) {
+        await qi.addColumn('gallery_exhibitions', 'translations_exhibition', { type: DataTypes.JSON, allowNull: true });
+        console.log('>>> Added gallery_exhibitions.translations_exhibition');
+    }
     await gallery_piece_model.sync();
+    const pieceCols = await qi.describeTable('gallery_pieces');
+    if (!pieceCols.translations_piece) {
+        await qi.addColumn('gallery_pieces', 'translations_piece', { type: DataTypes.JSON, allowNull: true });
+        console.log('>>> Added gallery_pieces.translations_piece');
+    }
     // Obras (migration 030): on a table from before, the illustration's obra
     // and description — added before syncing it (its indexes need them).
     const tables = (await qi.showAllTables()).map((t) => (typeof t === 'string' ? t : t.tableName));
@@ -231,6 +246,10 @@ export async function syncGalleryTables() {
         if (!works.description_work) {
             await qi.addColumn('gallery_works', 'description_work', { type: DataTypes.STRING(WORK_DESCRIPTION_MAX), allowNull: true });
             console.log('>>> Added gallery_works.description_work');
+        }
+        if (!works.translations_work) {
+            await qi.addColumn('gallery_works', 'translations_work', { type: DataTypes.JSON, allowNull: true });
+            console.log('>>> Added gallery_works.translations_work');
         }
     }
     await gallery_work_model.sync();

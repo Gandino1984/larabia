@@ -24,7 +24,7 @@ import CommentsModal from '../magazine/CommentsModal';
 import WorkViewer from './WorkViewer';
 import GalleryActions from './GalleryActions';
 import {
-  workImageUrl, workTitle, workSize, exhibitionTitle, pieceTitle, protectedImage,
+  workImageUrl, workTitle, workDescription, workSize, exhibitionTitle, exhibitionStatement, pieceTitle, protectedImage,
   exhibitionLink, pieceLink, workLink, shareLink
 } from './galleryUtils';
 import './Gallery.css';
@@ -213,9 +213,9 @@ function ExhibitionPage() {
             <span className="gallery-artist__name">{artist?.name_user}</span>
           )}
         </span>
-        {exhibition.statement && (
+        {exhibitionStatement(exhibition) && (
           <div className="exhibition-page__statement">
-            {exhibition.statement.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
+            {exhibitionStatement(exhibition).split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
           </div>
         )}
         <div className="exhibition-page__actions">
@@ -265,7 +265,7 @@ function ExhibitionPage() {
                 <figcaption>
                   <strong>{workTitle(w, t)}</strong>
                   {workSize(w, t) && <span>{workSize(w, t)}</span>}
-                  {w.description_work && <p className="exhibition-work__description">{w.description_work}</p>}
+                  {workDescription(w) && <p className="exhibition-work__description">{workDescription(w)}</p>}
                   {workActions(w)}
                 </figcaption>
               </figure>

@@ -28,6 +28,9 @@ import { useGallery } from '../../app_context/GalleryContext';
 import { useChat } from '../../app_context/ChatContext';
 import { workImageUrl, workTitle, workSize, pieceTitle } from './galleryUtils';
 import { localDate } from '../../utils/locale';
+import TranslateBar from '../common/TranslateBar';
+import GalleryTranslations, { galleryLangsFilled, translateGalleryIntoSpanish } from './GalleryTranslations';
+import { LANG_NAMES } from '../../utils/contentLang';
 import './Gallery.css';
 
 const TITLE_MAX = 120;
@@ -53,7 +56,7 @@ function WorkRow({ work, index, total, pieces, busy, onBehalf, onSave, onDraft, 
   return (
     <li className="my-work">
       <div className="my-work__image">
-        <img src={workImageUrl(work.image)} alt={workTitle(work, t)} />
+        <img src={workImageUrl(work.image)} alt={workTitle(work, t, 'es')} />
         {progress != null && (
           <div className="my-work__progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
             <span>{progress < 100 ? `${progress}%` : t('hscroll.editor.processingImage', 'Procesando…')}</span>
@@ -104,7 +107,7 @@ function WorkRow({ work, index, total, pieces, busy, onBehalf, onSave, onDraft, 
               <span className="gallery-sr">{t('gallery.mine.moveTo', 'Mover a otra obra')}</span>
               <select value="" disabled={busy} onChange={(e) => { if (e.target.value) onMoveTo(work, Number(e.target.value)); }}>
                 <option value="">{t('gallery.mine.moveTo', 'Mover a otra obra')}…</option>
-                {others.map((p) => <option key={p.id_piece} value={p.id_piece}>{pieceTitle(p, t)}</option>)}
+                {others.map((p) => <option key={p.id_piece} value={p.id_piece}>{pieceTitle(p, t, 'es')}</option>)}
               </select>
             </label>
           )}
@@ -286,7 +289,7 @@ function PreparedPanel({ data, name, busy, onPublish, onOffer, onPreview }) {
 
 function MyGallery() {
   const { t } = useTranslation();
-  const { galleryView, navigateToGallery, navigateToExhibition, navigateToAdmin, navigateToAuthorEditor, showSuccess, showError } = useUI();
+  const { galleryView, navigateToGallery, navigateToExhibition, navigateToAdmin, navigateToAuthorEditor, showSuccess, showError, showInfo } = useUI();
   const { currentUser, isSuperAdmin, isPresident } = useAuth();
   const { isArtist, feed, markReviewsSeen, openInviteModal } = useGallery();
   const chat = useChat();
@@ -304,6 +307,9 @@ function MyGallery() {
   const [busy, setBusy] = useState(false);
   const [uploads, setUploads] = useState({}); // { [id_work | 'new-<id_piece>']: 0–100 }
   const [newPieceTitle, setNewPieceTitle] = useState('');
+  // The language its texts are written in: ES = this editor; EN / EU = their
+  // versions (GalleryTranslations, 2026-12-28).
+  const [editLang, setEditLang] = useState('es');
   // Titles / descriptions typed but not saved: { [id]: … }.
   const pieceDrafts = useRef({});
   const workDrafts = useRef({});
@@ -421,7 +427,7 @@ function MyGallery() {
   };
   const savePieceTitle = (piece, value) => run(() => axiosInstance.patch(`${base}/pieces/${piece.id_piece}`, { title: value }, auth()));
   const removePiece = (piece) => {
-    if (!window.confirm(t('gallery.mine.confirmDeletePiece', { title: pieceTitle(piece, t), count: piece.works.length, defaultValue: '¿Quitar la obra «{{title}}» y sus {{count}} ilustraciones? No se puede deshacer.' }))) return;
+    if (!window.confirm(t('gallery.mine.confirmDeletePiece', { title: pieceTitle(piece, t, 'es'), count: piece.works.length, defaultValue: '¿Quitar la obra «{{title}}» y sus {{count}} ilustraciones? No se puede deshacer.' }))) return;
     run(() => axiosInstance.delete(`${base}/pieces/${piece.id_piece}`, auth()));
   };
   const orderPieces = (index, d) => {
@@ -439,13 +445,29 @@ function MyGallery() {
   const saveWork = (work, texts) => run(() => axiosInstance.patch(`${base}/works/${work.id_work}`, texts, auth()));
   const moveTo = (work, pieceId) => run(() => axiosInstance.patch(`${base}/works/${work.id_work}`, { piece_id: pieceId }, auth()));
   const removeWork = (work) => {
-    if (!window.confirm(t('gallery.mine.confirmDelete', { title: workTitle(work, t), defaultValue: '¿Quitar «{{title}}» de tu exposición? No se puede deshacer.' }))) return;
+    if (!window.confirm(t('gallery.mine.confirmDelete', { title: workTitle(work, t, 'es'), defaultValue: '¿Quitar «{{title}}» de tu exposición? No se puede deshacer.' }))) return;
     run(() => axiosInstance.delete(`${base}/works/${work.id_work}`, auth()));
   };
   const orderWorks = (piece, index, d) => {
     const ids = piece.works.map((w) => w.id_work);
     [ids[index], ids[index + d]] = [ids[index + d], ids[index]];
     run(() => axiosInstance.patch(`${base}/pieces/${piece.id_piece}/order`, { ids }, auth()), { quiet: true });
+  };
+
+  // ES tab: «Traducir al castellano desde …» fills the empty originals from
+  // that version and saves them.
+  const translateIntoSpanish = async (source, _target, onProgress) => {
+    try {
+      const d = await translateGalleryIntoSpanish({ data, source, base, auth, onProgress });
+      if (!d) {
+        showInfo(t('mt.nothing', { lang: LANG_NAMES.es, defaultValue: 'No hay nada que traducir: lo que hay en {{lang}} ya está escrito, o el original está vacío.' }));
+        return;
+      }
+      apply(d, { texts: true });
+      showSuccess(t('gallery.tr.intoSpanishDone', 'Traducción al castellano guardada: léela y corrígela si hace falta.'));
+    } catch (err) {
+      showError(err.response?.data?.error || err.message || t('mt.error', 'No se pudo traducir'));
+    }
   };
 
   // Seen by everyone: approved by every super admin and not hidden.
@@ -549,8 +571,12 @@ function MyGallery() {
             </button>
           )}
         </div>
+      ) : editLang !== 'es' ? (
+        <GalleryTranslations data={data} lang={editLang} onLangChange={setEditLang} base={base} auth={auth}
+          onApply={(d) => apply(d, { texts: true })} />
       ) : (
         <>
+          <TranslateBar value="es" onChange={setEditLang} filled={galleryLangsFilled(data)} onTranslate={translateIntoSpanish} idPrefix="gallery-tr" />
           <form id="exhibition-form" className="gallery-form" onSubmit={saveAll}>
             <div className="gallery-form__field">
               <label htmlFor="exhibition-title">{t('gallery.mine.exhibitionTitle', 'Título de la exposición')}</label>

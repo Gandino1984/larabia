@@ -1,12 +1,13 @@
 // back-end/controllers/translate/translate_api_controller.js
 //
 // POST /translate { source, target, segments: ["a paragraph", …] } — the
-// magazine team (editors and up): La Rabia's own translator, a service on our
+// magazine team (editors and up) and the Galería's artists (they write their
+// exhibition and can teach workshops — 2026-12-28): La Rabia's own translator, a service on our
 // own server (translator/ — Opus-MT and HiTZ models), no outside company.
 // The creator sends the paragraphs of a publication a few at a time (each
 // request stays well under the proxy's 60 s) and the editor reviews the
 // result before publishing. Nothing is stored here, and no text is logged.
-import { requireCreator } from '../../utils/authHelper.js';
+import { getRequestUser, roleSnapshot } from '../../utils/authHelper.js';
 
 const TRANSLATOR_URL = (process.env.TRANSLATOR_URL || 'http://larabia_translator:8000').replace(/\/$/, '');
 const LANGS = ['es', 'en', 'eu'];
@@ -17,8 +18,11 @@ const TIMEOUT_MS = 55_000;
 
 async function translate(req, res) {
     try {
-        const user = await requireCreator(req, res);
-        if (!user) return;
+        const user = await getRequestUser(req);
+        const roles = roleSnapshot(user);
+        if (!user || !(roles.canCreateContent || roles.isArtist)) {
+            return res.status(403).json({ error: 'Solo el equipo de la revista puede hacer esto', code: 'creator_required' });
+        }
         const { source, target } = req.body || {};
         const segments = req.body?.segments;
         if (!LANGS.includes(source) || !LANGS.includes(target) || source === target) {

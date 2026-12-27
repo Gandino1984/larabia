@@ -5,6 +5,7 @@
 import { DEFAULT_CENTER } from '../maps/mapPin';
 import { serverDate } from '../../utils/locale';
 import { AWARD_PLACES, parseAwards, dayOf } from '../../utils/contests';
+import { parseTranslations } from '../../utils/contentLang';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
 
@@ -53,6 +54,8 @@ export const toForm = (w, kind = 'workshop') => ({
   section_workshop: w?.section_workshop || '',
   title_workshop: w?.title_workshop || '',
   description_workshop: w?.description_workshop || '',
+  // Title / description in English and Basque (utils/contentLang.js).
+  translations_workshop: parseTranslations(w?.translations_workshop),
   location_workshop: w?.location_workshop || '',
   date_day: toLocalDay(w?.date_workshop),
   date_time: toLocalTime(w?.date_workshop),
@@ -86,6 +89,7 @@ export const toPayload = (form, authors) => (form.kind_workshop === 'contest' ? 
     prize: form.awards_workshop[p].prize.trim(),
     winner: form.awards_workshop[p].winner.trim()
   }])),
+  translations_workshop: form.translations_workshop || null,
   authors: authors.map((a, i) => ({ user_id: a.id_user, author_order: i }))
 } : {
   kind_workshop: 'workshop',
@@ -101,6 +105,7 @@ export const toPayload = (form, authors) => (form.kind_workshop === 'contest' ? 
     : Number(String(form.price_workshop).replace(',', '.')),
   lat_workshop: form.lat_workshop,
   lng_workshop: form.lng_workshop,
+  translations_workshop: form.translations_workshop || null,
   authors: authors.map((a, i) => ({ user_id: a.id_user, author_order: i }))
 });
 

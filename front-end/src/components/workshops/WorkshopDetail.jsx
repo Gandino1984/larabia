@@ -36,6 +36,7 @@ import { isContest, contestPhase, formatDay, reviewStateOf } from '../../utils/c
 import '../magazine/ArticleCard.css';
 import '../magazine/ProjectDetail.css';
 import './Workshops.css';
+import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
 const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
 const resolveImg = (img) => {
@@ -295,11 +296,11 @@ function WorkshopDetail() {
         </div>
         {cover && (
           <div className={`workshop-detail-cover ${isPastWorkshop(w) ? 'is-past' : ''}`}>
-            <img src={cover} alt={w.title_workshop} onError={(e) => { e.target.style.display = 'none'; }} />
+            <img src={cover} alt={workshopTitle(w)} onError={(e) => { e.target.style.display = 'none'; }} />
           </div>
         )}
 
-        <h1 className="workshop-detail-title">{w.title_workshop}</h1>
+        <h1 className="workshop-detail-title">{workshopTitle(w)}</h1>
 
         {/* A contest its managers see before it's published: where its
             review stands (sent back: why). */}
@@ -350,8 +351,8 @@ function WorkshopDetail() {
           </div>
         )}
 
-        {w.description_workshop && (
-          <p className="workshop-detail-description">{w.description_workshop}</p>
+        {workshopDescription(w) && (
+          <p className="workshop-detail-description">{workshopDescription(w)}</p>
         )}
 
         {/* A convocatoria: where the works it accepts are published. */}
@@ -374,7 +375,7 @@ function WorkshopDetail() {
         )}
 
         {/* Where it takes place (set by its creator on the map). */}
-        {!contest && <WorkshopMap lat={w.lat_workshop} lng={w.lng_workshop} label={w.location_workshop || w.title_workshop} />}
+        {!contest && <WorkshopMap lat={w.lat_workshop} lng={w.lng_workshop} label={w.location_workshop || workshopTitle(w)} />}
 
         {/* Reservation action (a contest: its sign-up) */}
         <div className={`workshop-reserve-box ${boxFocus ? 'is-focused' : ''}`}>

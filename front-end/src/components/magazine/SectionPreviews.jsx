@@ -17,7 +17,8 @@ import { useNav } from '../../app_context/NavContext';
 import { DEFAULT_NAV, navLabel, navCycleLabel } from '../../app_context/navConfig';
 import SectionPreviewRow from './SectionPreviewRow';
 import axiosInstance from '../../utils/axiosConfig';
-import { exhibitionTitle } from '../gallery/galleryUtils';
+import { exhibitionTitle, exhibitionStatement } from '../gallery/galleryUtils';
+import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 import { inSection } from '../../utils/sections';
 import { isPastWorkshop } from '../../utils/workshopFilters';
 import './SectionPreviews.css';
@@ -181,8 +182,8 @@ function SectionPreviews() {
         ? (workshops || []).filter((w) => (w.review_status_workshop || 'approved') === 'approved' && !isPastWorkshop(w)).map((w) => ({
             key: `workshop-${w.id_workshop}`,
             kind: w.kind_workshop === 'contest' ? 'contest' : 'workshop',
-            title: w.title_workshop,
-            description: w.description_workshop,
+            title: workshopTitle(w, lang),
+            description: workshopDescription(w, lang),
             image: resolveImage(w.cover_image_workshop),
             raw: w,
           }))
@@ -204,7 +205,7 @@ function SectionPreviews() {
             key: `exhibition-${ex.id_exhibition}`,
             kind: 'exhibition',
             title: exhibitionTitle(ex),
-            description: ex.statement,
+            description: exhibitionStatement(ex),
             image: resolveImage(ex.cover?.image),
             raw: ex,
           }))

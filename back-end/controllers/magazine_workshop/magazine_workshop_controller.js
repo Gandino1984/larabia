@@ -18,6 +18,7 @@ import { entryArticles } from "./call_works.js";
 import { standingOn } from "./workshop_allowance.js";
 import magazine_article_model from "../../models/magazine_article_model.js";
 import * as review from "../../utils/review.js";
+import { normalizeTranslations } from "../../utils/translations.js";
 
 // The API's dates are UTC strings without a zone («2026-11-20 17:00:00»).
 const utcDate = (v) => (v instanceof Date ? v : v ? new Date(String(v).replace(' ', 'T') + 'Z') : null);
@@ -447,6 +448,7 @@ async function create(data) {
             price_workshop: price,
             lat_workshop: coord(data.lat_workshop, 90),
             lng_workshop: coord(data.lng_workshop, 180),
+            translations_workshop: normalizeTranslations('workshop', data.translations_workshop) ?? null,
             active_workshop: true,
             ...(contest ? {
                 ...CONTEST_FIXED,
@@ -493,6 +495,7 @@ async function update(id_workshop, data) {
         }
         if (data.lat_workshop !== undefined) fields.lat_workshop = coord(data.lat_workshop, 90);
         if (data.lng_workshop !== undefined) fields.lng_workshop = coord(data.lng_workshop, 180);
+        if (data.translations_workshop !== undefined) fields.translations_workshop = normalizeTranslations('workshop', data.translations_workshop);
         if (data.audience_workshop !== undefined) {
             fields.audience_workshop = AUDIENCES.includes(data.audience_workshop) ? data.audience_workshop : 'general';
         }
