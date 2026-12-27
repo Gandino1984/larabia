@@ -999,6 +999,21 @@ function ArticleEditorBlocks() {
     clearEditorialCategory();
   };
 
+  // Step 2's category picker. «Editorial» makes it an editorial (as the type
+  // card of step 4 does: no project, no sections — with the same warnings);
+  // another category on an editorial makes it a plain article again (same
+  // blocks, nothing lost).
+  const handleCategoryChange = (e) => {
+    const { value } = e.target;
+    if (value === 'editorial') {
+      chooseContentType('editorial');
+      clearFieldError('category_article');
+      return;
+    }
+    if (articleContentType === 'editorial') chooseContentType('regular');
+    handleInputChange(e);
+  };
+
   const handleWizardProjectCoverChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
@@ -1517,6 +1532,8 @@ function ArticleEditorBlocks() {
   const isEditorialType = articleContentType === 'editorial';
 
   const status = editingArticle?.status_article || 'draft';
+  // In review or published: it can't become an editorial nor stop being one.
+  const editorialLocked = !!editingArticle && status !== 'draft';
   const statusLabel = (s) => (
     s === 'published' ? t('editor.status.published')
       : s === 'pending_approval' ? t('editor.review.statusShort')
@@ -1839,16 +1856,20 @@ function ArticleEditorBlocks() {
             id="pub-category"
             name="category_article"
             value={formData.category_article}
-            onChange={handleInputChange}
-            disabled={articleContentType === 'microperfil' || isEditorialType}
+            onChange={handleCategoryChange}
+            disabled={articleContentType === 'microperfil' || (isEditorialType && editorialLocked)}
             title={articleContentType === 'microperfil' ? t('editor.microperfil.categoryLocked')
-              : isEditorialType ? t('editorial.editor.categoryLocked', 'Una editorial lleva siempre la categoría «Editorial».') : undefined}
+              : isEditorialType && editorialLocked ? t('editorial.editor.typeLocked', 'Pásala a borrador para cambiar entre editorial y otro tipo.') : undefined}
             className={`${formData.category_article === 'general' ? 'select-placeholder' : ''} ${fieldErrors.category_article ? 'input-error' : ''}`}
             aria-label={t('editor.wizard.publicationCategory', 'Categoría de la publicación')}
             aria-invalid={!!fieldErrors.category_article}
           >
             <option value="general">{editingArticle ? t('editor.category.general') : t('editor.wizard.pickCategory', 'Elige una categoría…')}</option>
-            {PICKABLE_CATEGORIES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
+            {PICKABLE_CATEGORIES.map(([value, key]) => (
+              // In review or published, it doesn't become an editorial (the
+              // server refuses it too).
+              <option key={value} value={value} disabled={value === 'editorial' && !isEditorialType && editorialLocked}>{t(key)}</option>
+            ))}
             {/* A category that is now a section (Internacional…) on an older
                 publication — or an editorial's — : keep it so saving doesn't
                 change it. */}
@@ -1860,6 +1881,9 @@ function ArticleEditorBlocks() {
           </select>
           {fieldErrors.category_article && <span className="field-error-msg" role="alert">{fieldErrors.category_article}</span>}
         </div>
+        {isEditorialType && (
+          <p className="pub-step-note">{t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')}</p>
+        )}
       </fieldset>
 
       {/* An editorial is published in Editorial only: no sections. */}

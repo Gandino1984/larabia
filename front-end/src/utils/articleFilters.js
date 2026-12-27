@@ -25,10 +25,12 @@ export const CATEGORIES = [
   ['terrenito en pluton', 'editor.category.microAbierto'],
   ['micro-perfiles', 'editor.category.microperfiles'], ['talleres', 'editor.category.talleres']
 ];
-// The ones offered in the creator's category picker: 'editorial' is a
-// content type of its own there (an editorial — back-end
-// utils/editorialReview.js), never picked as a category.
-export const PICKABLE_CATEGORIES = CATEGORIES.filter(([value]) => value !== 'editorial');
+// The ones offered in the creator's category picker — all of them. Picking
+// «Editorial» there makes the publication an editorial (a content type of its
+// own too, step 4 — back-end utils/editorialReview.js): it used to be offered
+// only as a type, so from «Publica» nobody found it among the categories
+// (2026-12-27).
+export const PICKABLE_CATEGORIES = CATEGORIES;
 // Former categories that are magazine SECTIONS now (header buttons, chosen
 // apart — utils/sections.js). Older publications may still carry them.
 const SECTION_CATEGORIES = [
