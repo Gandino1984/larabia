@@ -231,6 +231,7 @@ Always: the phone's EXIF rotation applied, metadata dropped (no GPS or camera da
 **Sections** (`back-end/utils/sections.js`, `front-end/src/utils/sections.js`):
 
 - The section list comes from the menu: the buttons of type "article category", plus Espacio abierto and Micro-perfiles.
+- They're chosen with a dropdown (`components/common/SectionPicker.jsx` — the creator's step 2, a new project, the project window, Admin › Pendientes): «+ Añadir una sección…» lists every section not chosen yet with where it sits in the menu («Más › Distrito 02 › Micro-perfiles»); the chosen ones show underneath as chips with ✕ (2026-12-27; they were toggle chips).
 - Each publication stores its *approved* sections and the sections it *requested* (JSON columns). A super admin settles the requests.
 
 **Invited authors** (`back-end/controllers/user/author_invitation_controller.js`):

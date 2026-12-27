@@ -1836,7 +1836,7 @@ function ArticleEditorBlocks() {
           <div className="form-group">
             <span className="pub-field-label">{t('sections.editor.legendProject', 'Secciones de la revista del proyecto')}</span>
             <p className="pub-step-hint">
-              {t('sections.editor.hintProject', 'El proyecto aparece siempre en «Proyectos». Marca, si quieres, otras secciones del menú en las que también debe aparecer.')}
+              {t('sections.editor.hintProject', 'El proyecto aparece siempre en «Proyectos». Si quieres, añade en el desplegable otras secciones del menú en las que también debe aparecer.')}
             </p>
             <SectionPicker
               catalog={sectionCatalog}
@@ -1891,7 +1891,7 @@ function ArticleEditorBlocks() {
       <fieldset className="pub-fieldset">
         <legend>{t('sections.editor.legend', 'Secciones de la revista')}</legend>
         <p className="pub-step-hint">
-          {t('sections.editor.hintArticle', 'Tu publicación aparece siempre en «Artículos». Marca, si quieres, otras secciones del menú en las que también debe aparecer.')}
+          {t('sections.editor.hintArticle', 'Tu publicación aparece siempre en «Artículos». Si quieres, añade en el desplegable otras secciones del menú en las que también debe aparecer.')}
         </p>
         <SectionPicker
           catalog={sectionCatalog}
@@ -2810,7 +2810,7 @@ function ArticleEditorBlocks() {
               <div className="form-group">
                 <label>{t('sections.editor.legend', 'Secciones de la revista')}</label>
                 <p className="pub-step-hint">
-                  {t('sections.editor.hintProject', 'El proyecto aparece siempre en «Proyectos». Marca, si quieres, otras secciones del menú en las que también debe aparecer.')}
+                  {t('sections.editor.hintProject', 'El proyecto aparece siempre en «Proyectos». Si quieres, añade en el desplegable otras secciones del menú en las que también debe aparecer.')}
                 </p>
                 <SectionPicker
                   catalog={sectionCatalog}

@@ -231,6 +231,7 @@ Siempre: se aplica el giro EXIF del móvil, se quitan los metadatos (no se guard
 **Secciones** (`back-end/utils/sections.js`, `front-end/src/utils/sections.js`):
 
 - La lista de secciones sale del menú: los botones de tipo «categoría de artículos», más Espacio abierto y Micro-perfiles.
+- Se eligen con un desplegable (`components/common/SectionPicker.jsx` — paso 2 del creador, proyecto nuevo, ventana de proyecto, Admin › Pendientes): «+ Añadir una sección…» muestra todas las secciones que faltan, con su sitio en el menú («Más › Distrito 02 › Micro-perfiles»); las elegidas quedan debajo como etiquetas con ✕ (2026-12-27; antes eran botones que se marcaban).
 - Cada publicación guarda sus secciones *aprobadas* y las *pedidas* (columnas JSON). Un super admin resuelve las peticiones.
 
 **Autoras invitadas** (`back-end/controllers/user/author_invitation_controller.js`):
