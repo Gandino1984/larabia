@@ -18,6 +18,7 @@ It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.on
 - [Security: hardening](#security-hardening-security-review-2026-12-19)
 - [Security: uploads](#security-uploads-security-review-2026-12-20)
 - [Images](#images)
+- [Translator](#translator)
 - [How the main pieces work](#how-the-main-pieces-work)
 - [Languages (i18n)](#languages-i18n)
 - [Local development](#local-development)
@@ -218,6 +219,15 @@ Every uploaded image is stored by one function, `back-end/utils/imageOptimize.js
 | `background` | the landing's background | 2560 px | 80 |
 
 Always: the phone's EXIF rotation applied, metadata dropped (no GPS or camera data kept), smart chroma subsampling, effort 4. A PNG (a drawing, a logo) is also tried as lossless WebP and kept that way when smaller. A WebP, AVIF or PNG that needs no resizing, has no metadata and would only grow is kept as it came. WebP can't go past 16,383 px a side: a longer comic strip is stored as a mozjpeg JPEG (quality 85) at full size — 8 MB → 2.4 MB on the strips already uploaded. Animated GIFs are kept as they are. Covers, author photos, the logo and the background get **a new file name on every upload** (`article_<id>_<time>.webp`, `logo-light-<time>.webp`…) and the old file is deleted: with a fixed name the browser kept showing the old image until a reload. Files people send to be read, not shown (open-space proposals, contest entries), and the soundscapes' drawings are kept as they come.
+
+## Translator
+
+La Rabia's own translator (2026-12-27): **Spanish ↔ English and Spanish ↔ Basque** (English ↔ Basque through Spanish) on our own server, with no outside service and no cost per use. It drafts a publication's versions for the editor to review — it never publishes anything.
+
+- **The service** (`translator/`, container `larabia_translator`): a small Python server with open Marian models baked into the image — Opus-MT (University of Helsinki) for Spanish ↔ English and HiTZ (UPV/EHU) for Spanish ↔ Basque, all Apache-2.0, at fixed revisions. No port published, not on the proxy network: only the back-end reaches it. Two cores and 2.5 GB at most (it uses ~1.6 GB with the four models). It works offline. Details in `translator/README.md`.
+- **The API**: `POST /translate { source, target, segments }` — the magazine team only (editors and up), at most 3,000 characters a request (each takes a few seconds, far from the proxy's 60 s), 300 requests per 15 minutes. Nothing is stored and no text is logged.
+- **In the creator**: the language bar (steps 1, 3 and 5, and the project window) has **«Traducir del castellano»** on the EN / EU tabs, and **«Traducir al castellano desde …»** on the ES tab when a version exists. It translates the whole publication at once — title, subtitle, excerpt, text blocks (headings, lists and alignment kept; bold or italics only when they wrap a whole paragraph), image captions and alt texts — or the project's title, subtitle and description. **It only fills empty fields**: nothing the editor wrote is replaced. Then it says «Traducción automática: léela y corrígela antes de publicar». Front: `front-end/src/utils/machineTranslate.js`.
+- **Quality** (local test with the magazine's texts): a good draft for reportage and essays; literary texts and idioms come out very literal; Basque is poorer than English but reads naturally. Always reviewed.
 
 ## How the main pieces work
 
@@ -424,6 +434,7 @@ The schema is in `back-end/migrations/` ([README](back-end/migrations/README.md)
 
 - **Paisaje sonoro** (the soundscape engine): **Cristian Vergara**, 2026. It's integrated with his permission ([origin](https://github.com/zuriai-org/paisaje-sonoro-public)).
 - Maps © OpenStreetMap contributors.
+- **Translator models** (Apache-2.0): Opus-MT, by the Language Technology Research Group of the University of Helsinki (Spanish ↔ English), and the HiTZ Center & IXA group of the University of the Basque Country UPV/EHU (Spanish ↔ Basque).
 
 ## License
 

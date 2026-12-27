@@ -55,5 +55,7 @@ export const LIMITS = [
     ['/user/toggle-newsletter', rateLimit({ windowMs: 15 * MIN, max: 20 })],
     ['/user/newsletter/unsubscribe', rateLimit({ windowMs: 15 * MIN, max: 20 })],
     // Comments on articles (the Galería's have their own limit).
-    ['/engagement/comments', rateLimit({ windowMs: 10 * MIN, max: 20, methods: ['POST'] })]
+    ['/engagement/comments', rateLimit({ windowMs: 10 * MIN, max: 20, methods: ['POST'] })],
+    // The translator (a few paragraphs a request: a long article is ~20).
+    ['/translate', rateLimit({ windowMs: 15 * MIN, max: 300, methods: ['POST'] })]
 ];

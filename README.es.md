@@ -18,6 +18,7 @@ Nació dentro de [uribarri.online](https://github.com/Gandino1984/uribarri.onlin
 - [Seguridad: refuerzos](#seguridad-refuerzos-revisión-de-seguridad-2026-12-19)
 - [Seguridad: subidas de archivos](#seguridad-subidas-de-archivos-revisión-de-seguridad-2026-12-20)
 - [Imágenes](#imágenes)
+- [Traductor](#traductor)
 - [Cómo funcionan las piezas principales](#cómo-funcionan-las-piezas-principales)
 - [Idiomas (i18n)](#idiomas-i18n)
 - [Desarrollo en local](#desarrollo-en-local)
@@ -218,6 +219,15 @@ Todas las imágenes que se suben se guardan con una sola función, `back-end/uti
 | `background` | el fondo de la portada | 2560 px | 80 |
 
 Siempre: se aplica el giro EXIF del móvil, se quitan los metadatos (no se guardan GPS ni datos de cámara), submuestreo de color inteligente, esfuerzo 4. Un PNG (un dibujo, un logo) se prueba también como WebP sin pérdida y se queda así si pesa menos. Un WebP, AVIF o PNG que no hay que reducir, sin metadatos y que solo crecería se guarda tal cual. WebP no admite más de 16.383 px por lado: una tira de cómic más larga se guarda como JPEG mozjpeg (calidad 85) a su tamaño — 8 MB → 2,4 MB en las tiras ya subidas. Los GIF animados quedan tal cual. Las portadas, las fotos de autor/a, el logo y el fondo reciben **un nombre de archivo nuevo en cada subida** (`article_<id>_<hora>.webp`, `logo-light-<hora>.webp`…) y el archivo anterior se borra: con un nombre fijo el navegador seguía mostrando la imagen vieja hasta recargar. Los archivos que se envían para leerlos, no para mostrarlos (propuestas de Espacio abierto, obras de convocatorias), y los dibujos de los paisajes sonoros se guardan tal como llegan.
+
+## Traductor
+
+El traductor propio de La Rabia (2026-12-27): **castellano ↔ inglés y castellano ↔ euskera** (inglés ↔ euskera pasando por el castellano) en nuestro propio servidor, sin servicios externos y sin coste por uso. Hace un borrador de las versiones de una publicación para que el editor lo revise; nunca publica nada.
+
+- **El servicio** (`translator/`, contenedor `larabia_translator`): un servidor pequeño en Python con modelos abiertos Marian dentro de la imagen — Opus-MT (Universidad de Helsinki) para castellano ↔ inglés y HiTZ (UPV/EHU) para castellano ↔ euskera, todos Apache-2.0, en revisiones fijas. Sin puerto publicado ni acceso desde el proxy: solo lo alcanza el back-end. Dos núcleos y 2,5 GB como máximo (usa ~1,6 GB con los cuatro modelos). Funciona sin internet. Detalles en `translator/README.es.md`.
+- **La API**: `POST /translate { source, target, segments }` — solo el equipo de la revista (editoras/es en adelante), como mucho 3.000 caracteres por petición (cada una tarda unos segundos, lejos de los 60 s del proxy), 300 peticiones cada 15 minutos. No guarda nada ni escribe textos en los registros.
+- **En el creador**: la barra de idioma (pasos 1, 3 y 5, y la ventana de proyecto) tiene **«Traducir del castellano»** en las pestañas EN / EU, y **«Traducir al castellano desde …»** en la pestaña ES cuando hay una versión. Traduce la publicación entera de una vez —título, subtítulo, extracto, bloques de texto (mantiene títulos, listas y alineación; negritas o cursivas solo si envuelven el párrafo entero), pies de foto y textos alternativos— o el título, subtítulo y descripción del proyecto. **Solo rellena los campos vacíos**: no sustituye nada de lo que haya escrito el editor. Después avisa: «Traducción automática: léela y corrígela antes de publicar». Front: `front-end/src/utils/machineTranslate.js`.
+- **Calidad** (prueba en local con textos de la revista): buen borrador para reportaje y ensayo; los textos literarios y las frases hechas salen muy literales; el euskera es más pobre que el inglés pero se lee con naturalidad. Siempre se revisa.
 
 ## Cómo funcionan las piezas principales
 
@@ -424,6 +434,7 @@ El esquema está en `back-end/migrations/` ([README](back-end/migrations/README.
 
 - **Paisaje sonoro** (el motor de paisajes sonoros): **Cristian Vergara**, 2026. Integrado con su permiso ([origen](https://github.com/zuriai-org/paisaje-sonoro-public)).
 - Mapas © colaboradores de OpenStreetMap.
+- **Modelos del traductor** (Apache-2.0): Opus-MT, del Language Technology Research Group de la Universidad de Helsinki (castellano ↔ inglés), y el centro HiTZ y el grupo IXA de la Universidad del País Vasco UPV/EHU (castellano ↔ euskera).
 
 ## Licencia
 

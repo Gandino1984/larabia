@@ -2338,6 +2338,57 @@
   line-height: 1.5;
 }
 
+/* La Rabia's own translator (utils/machineTranslate.js): its buttons under
+   the language switch. A real button: caps. */
+.pub-mt {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.6rem;
+  border-top: var(--border-w, 1px) solid #e6e6e6;
+}
+.pub-mt__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.5rem 0.95rem;
+  border: none;
+  border-radius: 6px;
+  background: #000000;
+  color: #ffffff;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.pub-mt__btn:hover:not(:disabled),
+.pub-mt__btn:focus-visible {
+  background: #3a3a3a;
+}
+.pub-mt__btn:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+}
+.pub-mt__btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.pub-mt__hint {
+  flex: 1 1 14rem;
+  margin: 0;
+  color: #555555;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.pub-mt__hint strong {
+  color: #8a4b00;
+}
+
 /* The original, under a field being translated. */
 .pub-original {
   display: block;

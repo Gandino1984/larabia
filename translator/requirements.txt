@@ -1,0 +1,9 @@
+# The versions the local test ran with (2026-12-27). HiTZ's models need
+# transformers ≤ 4.26: with newer ones their shared vocabulary isn't loaded
+# and they repeat one word forever. torch comes from the CPU index (Dockerfile).
+transformers==4.26.1
+tokenizers==0.13.3
+sentencepiece==0.1.99
+sacremoses==0.1.1
+numpy==1.26.4
+huggingface_hub==0.36.2

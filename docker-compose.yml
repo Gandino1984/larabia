@@ -1,8 +1,9 @@
 # ============================================================
 # larabia-magazine — docker-compose
 #
-# Three services: db (MySQL 8), back-end (Node/Express), front-end (nginx).
-# All three attach to the existing `nginx-proxy` network on the VPS so the
+# Four services: db (MySQL 8), back-end (Node/Express), front-end (nginx) and
+# translator (La Rabia's own translator: translator/, internal only). The web
+# ones attach to the existing `nginx-proxy` network on the VPS so the
 # external reverse proxy + Let's Encrypt companion can route + issue certs.
 #
 # Stage 1 deployment (test on existing subdomain):
@@ -82,6 +83,8 @@ services:
       - LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
       # File upload size limit, must match Express body limit.
       - CLIENT_MAX_BODY_SIZE=20M
+      # La Rabia's own translator (the translator service below).
+      - TRANSLATOR_URL=http://larabia_translator:8000
     volumes:
       # Bind uploads so writes survive container rebuilds.
       - ./back-end/uploads:/app/back-end/uploads
@@ -115,6 +118,21 @@ services:
       - larabia_front_assets:/usr/share/nginx/asset-store
     networks:
       - proxy
+
+  # La Rabia's own translator (translator/server.py): Spanish ↔ English and
+  # Spanish ↔ Basque with open models baked into the image (Opus-MT, HiTZ —
+  # Apache-2.0). No port published, not on the proxy network: only the
+  # back-end reaches it. Two cores and 2.5 GB at most (it uses ~1.6 GB).
+  translator:
+    build: ./translator
+    container_name: larabia_translator
+    restart: unless-stopped
+    environment:
+      - TRANSLATOR_THREADS=2
+    cpus: 2.0
+    mem_limit: 2500m
+    networks:
+      - larabia_internal
 
 volumes:
   larabia_mysql_data:

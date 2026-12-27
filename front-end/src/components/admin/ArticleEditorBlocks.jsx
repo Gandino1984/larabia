@@ -7,7 +7,7 @@ import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import {
   Plus, Save, ArrowLeft, Edit, Trash2, FileText, Image as ImageIcon, Video, FolderPlus, FolderOpen, File as FileIcon,
-  X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink, Newspaper, UserCheck
+  X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink, Newspaper, UserCheck, Languages
 } from 'lucide-react';
 import TextBlock from './blocks/TextBlock';
 import ImageBlock from './blocks/ImageBlock';
@@ -15,6 +15,7 @@ import IframeBlock from './blocks/IframeBlock';
 import LangSwitch from '../common/LangSwitch';
 import { PROJECT_TYPES, PROJECT_FORMATS } from '../../utils/projectKinds';
 import { CONTENT_LANGS, LANG_NAMES, parseTranslations, hasText, hasLang, withTranslation } from '../../utils/contentLang';
+import { textJob, htmlJob, translateJobs } from '../../utils/machineTranslate';
 import HScrollEditor from './HScrollEditor';
 import MicroPerfilEditor, { AUDIO_CAPTION_MAX } from './MicroPerfilEditor';
 import { isPieceComplete, pieceForSave } from '../../paisaje/integration/soundscape';
@@ -209,6 +210,10 @@ function ArticleEditorBlocks() {
   // The language being written: the original (es) or a version in another
   // language — in the creator's steps, and in the project modal.
   const [editLang, setEditLang] = useState('es');
+  // La Rabia's own translator (utils/machineTranslate.js): what it's doing
+  // now ({ scope, target, done, total }) and the versions it has just made.
+  const [mt, setMt] = useState(null);
+  const [mtMade, setMtMade] = useState({});
   const [projectEditLang, setProjectEditLang] = useState('es');
   const [selectedProjectAuthorToAdd, setSelectedProjectAuthorToAdd] = useState('');
 
@@ -1578,7 +1583,89 @@ function ArticleEditorBlocks() {
   const projectLangsFilled = (project) => CONTENT_LANGS.filter((l) => (l === 'es'
     ? hasText(project.title_project)
     : hasLang(project.translations_project, l)));
-  const langBar = (filled, value = editLang, onChange = setEditLang) => (
+  // Fill one language's EMPTY fields with the translator's version of
+  // another one (nothing the editor wrote is replaced). scope: 'article' (the
+  // publication: title, subtitle, excerpt, text blocks, image captions and
+  // alt texts), 'wizardProject' or 'modalProject' (title, subtitle,
+  // description).
+  const machineTranslate = async (scope, source, target) => {
+    if (mt) return;
+    const jobs = [];
+    const applies = [];
+    const add = (orig, dest, makeJob, apply) => {
+      if (hasText(orig) && !hasText(dest)) { jobs.push(makeJob(orig)); applies.push(apply); }
+    };
+    const trIn = (translations, lang, field) => parseTranslations(translations)[lang]?.[field] || '';
+    if (scope === 'article') {
+      const get = (lang, field) => (lang === 'es' ? formData[`${field}_article`] || '' : trIn(formData.translations_article, lang, field));
+      ['title', 'subtitle', 'excerpt'].forEach((field) => add(get(source, field), get(target, field), textJob, (text) => setFormData((prev) => (target === 'es'
+        ? { ...prev, [`${field}_article`]: text }
+        : { ...prev, translations_article: withTranslation(prev.translations_article, target, field, text) }))));
+      blocks.forEach((b) => {
+        const getB = (lang, field, orig) => (lang === 'es' ? b[orig] || '' : trIn(b.translations_block, lang, field));
+        const setB = (field, orig) => (text) => setBlocks((prev) => prev.map((x) => (!sameBlock(x, b) ? x : target === 'es'
+          ? { ...x, [orig]: text }
+          : { ...x, translations_block: withTranslation(x.translations_block, target, field, text) })));
+        if (b.block_type === 'text') add(getB(source, 'content', 'content'), getB(target, 'content', 'content'), htmlJob, setB('content', 'content'));
+        if (b.block_type === 'image') {
+          add(getB(source, 'caption', 'image_caption'), getB(target, 'caption', 'image_caption'), textJob, setB('caption', 'image_caption'));
+          add(getB(source, 'alt', 'image_alt'), getB(target, 'alt', 'image_alt'), textJob, setB('alt', 'image_alt'));
+        }
+      });
+    } else {
+      const project = scope === 'wizardProject' ? wizardProject : newProjectData;
+      const setProject = scope === 'wizardProject' ? setWizardProject : setNewProjectData;
+      const get = (lang, field) => (lang === 'es' ? project[`${field}_project`] || '' : trIn(project.translations_project, lang, field));
+      ['title', 'subtitle', 'description'].forEach((field) => add(get(source, field), get(target, field), textJob, (text) => setProject((prev) => (target === 'es'
+        ? { ...prev, [`${field}_project`]: text }
+        : { ...prev, translations_project: withTranslation(prev.translations_project, target, field, text) }))));
+    }
+    if (!jobs.length) {
+      showInfo(t('mt.nothing', { lang: LANG_NAMES[target], defaultValue: 'No hay nada que traducir: lo que hay en {{lang}} ya está escrito, o el original está vacío.' }));
+      return;
+    }
+    setMt({ scope, target, done: 0, total: 1 });
+    try {
+      const out = await translateJobs(jobs, source, target, (done, total) => setMt({ scope, target, done, total }));
+      out.forEach((text, i) => applies[i](text));
+      setMtMade((prev) => ({ ...prev, [`${scope}-${target}`]: true }));
+      showSuccess(t('mt.done', { lang: LANG_NAMES[target], defaultValue: 'Traducción hecha ({{lang}}): léela y corrígela antes de publicar.' }));
+    } catch (err) {
+      showError(err.message || t('mt.error', 'No se pudo traducir'));
+    } finally {
+      setMt(null);
+    }
+  };
+  // The translator's buttons under the language switch: from the original
+  // into the language being written, or into Spanish from a version.
+  const mtActions = (scope, value, filled) => {
+    const sources = value === 'es' ? filled.filter((l) => l !== 'es') : (filled.includes('es') ? ['es'] : []);
+    if (!sources.length) return null;
+    const busy = mt && mt.scope === scope && mt.target === value;
+    const pct = busy ? Math.round((mt.done / Math.max(1, mt.total)) * 100) : 0;
+    return (
+      <div className="pub-mt">
+        {sources.map((src) => (
+          <button key={src} type="button" className="pub-mt__btn" onClick={() => machineTranslate(scope, src, value)} disabled={!!mt}>
+            <Languages size={16} aria-hidden="true" />
+            <span>
+              {busy
+                ? t('mt.busy', { pct, defaultValue: 'Traduciendo… {{pct}} %' })
+                : value === 'es'
+                  ? t('mt.toSpanish', { lang: LANG_NAMES[src], defaultValue: 'Traducir al castellano desde {{lang}}' })
+                  : t('mt.fromSpanish', 'Traducir del castellano')}
+            </span>
+          </button>
+        ))}
+        <p className="pub-mt__hint">
+          {mtMade[`${scope}-${value}`]
+            ? <strong>{t('mt.review', 'Traducción automática: léela y corrígela antes de publicar.')}</strong>
+            : t('mt.onlyEmpty', 'Con el traductor propio de La Rabia. Solo rellena los campos vacíos.')}
+        </p>
+      </div>
+    );
+  };
+  const langBar = (filled, value = editLang, onChange = setEditLang, scope = 'article') => (
     <div className="pub-lang-bar">
       <span className="pub-lang-bar__label">{t('contentLang.writing', 'Idioma en el que escribes')}</span>
       <LangSwitch value={value} onChange={onChange} filled={filled} label={t('contentLang.writing', 'Idioma en el que escribes')} />
@@ -1587,6 +1674,7 @@ function ArticleEditorBlocks() {
           ? t('contentLang.originalHint', 'El original, en castellano. Si quieres, añade la versión en inglés o en euskera: lo que dejes vacío se leerá en castellano.')
           : t('contentLang.translatingHint', { lang: LANG_NAMES[value], defaultValue: 'Escribes la versión en {{lang}}. Lo que dejes vacío se leerá en el original.' })}
       </p>
+      {mtActions(scope, value, filled)}
     </div>
   );
   // The original, under a field being translated.
@@ -1705,7 +1793,7 @@ function ArticleEditorBlocks() {
 
       {projectMode === 'new' && (
         <div className="pub-new-project">
-          {langBar(projectLangsFilled(wizardProject))}
+          {langBar(projectLangsFilled(wizardProject), editLang, setEditLang, 'wizardProject')}
           <div className="form-group">
             <label htmlFor="pub-project-title">{t('editor.project.titleLabel')}{langSuffix(editLang)}</label>
             <input
@@ -2699,7 +2787,7 @@ function ArticleEditorBlocks() {
                   </span>
                 </div>
               )}
-              {langBar(projectLangsFilled(newProjectData), projectEditLang, setProjectEditLang)}
+              {langBar(projectLangsFilled(newProjectData), projectEditLang, setProjectEditLang, 'modalProject')}
               <div className="form-group">
                 <label htmlFor="project_title">{t('editor.project.titleLabel')}{langSuffix(projectEditLang)}</label>
                 <input
