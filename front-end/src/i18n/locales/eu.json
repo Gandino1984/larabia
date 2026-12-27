@@ -2170,6 +2170,7 @@
   "editor.microperfil.instagramLabel": "Instagram (aukerakoa)",
   "editor.microperfil.instagramPlaceholder": "@erabiltzailea",
   "editor.microperfil.instagramHint": "Erabiltzailea (@erabiltzailea) edo bere profilaren esteka.",
+  "editor.microperfil.sameInAllLangs": "Irudia, audioa, webgunea eta Instagram berdinak dira hizkuntza guztietan: hemen oinak bakarrik itzultzen dira.",
   "paisaje.editor.audio.titleLabel": "Audioaren izenburua (aukerakoa)",
   "paisaje.editor.audio.titlePlaceholder": "Adibidez: Kerman, Artxanda mendian",
   "paisaje.editor.audio.titleHint": "Play botoiaren eskuinean agertzen da entzuten den bitartean. Hutsik uzten baduzu, artikuluaren izenburua erabiltzen da.",

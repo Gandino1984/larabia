@@ -20,6 +20,10 @@ Modelos Marian NMT, Apache-2.0, en revisiones fijas (`models.py`), que se descar
 
 No publica ningún puerto y el contenedor no está en la red del proxy. No escribe textos en los registros.
 
+## Nombres que nunca se traducen
+
+`TRANSLATOR_PROTECT` (por defecto `La Rabia|LA RABIA`): cada uno se cambia por un marcador que los modelos copian (`XQZ0`, `XQZ1`…) y se restaura al terminar; «La Rabia» salía como «Rabies». Un sufijo en euskera queda pegado (`La Rabia-k`). Solo el nombre con mayúsculas: «la rabia», la palabra, se traduce.
+
 ## Recursos
 
 Dos hilos (`TRANSLATOR_THREADS`), `cpus: 2` y `mem_limit: 2500m` en `docker-compose.yml`. Unos 0,9 GB con los dos modelos precargados (es → en, es → eu), 1,6 GB con los cuatro. Un bloque de 436 palabras tarda ~19 s al inglés con dos núcleos. Imagen de ~2,2 GB.

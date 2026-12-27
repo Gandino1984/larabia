@@ -20,6 +20,10 @@ Marian NMT models, Apache-2.0, at fixed revisions (`models.py`), downloaded whil
 
 No port is published and the container isn't on the proxy network. No text is logged.
 
+## Names never translated
+
+`TRANSLATOR_PROTECT` (default `La Rabia|LA RABIA`): each is swapped for a token the models copy (`XQZ0`, `XQZ1`…) and put back after translating — «La Rabia» used to come out as «Rabies». A Basque suffix stays attached (`La Rabia-k`). Only the capitalised name: «la rabia», the word, is translated.
+
 ## Resources
 
 Two threads (`TRANSLATOR_THREADS`), `cpus: 2` and `mem_limit: 2500m` in `docker-compose.yml`. About 0.9 GB with the two models preloaded (es → en, es → eu), 1.6 GB with all four. A 436-word paragraph block takes ~19 s to English on two cores. Image ~2.2 GB.

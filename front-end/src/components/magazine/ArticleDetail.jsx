@@ -19,7 +19,7 @@ import { categoryLabel } from '../../utils/articleFilters';
 import { localDate } from '../../utils/locale';
 import {
   articleLangs, articleTitle, articleSubtitle, articleExcerpt, articleProjectTitle,
-  blockText, blockCaption, blockAlt, baseLang
+  blockText, blockCaption, blockAlt, blockAudioCaption, baseLang
 } from '../../utils/contentLang';
 import './ArticleDetail.css';
 // Paisaje sonoro article format (engine by Cristian Vergara): loaded on demand.
@@ -430,8 +430,8 @@ function ArticleDetail({ previewMode = false }) {
                             />
                           )}
                           {/* Micro-perfiles: what the audio is, and where to find the person. */}
-                          {block.interaction_type === 'audio' && block.interaction_data && block.audio_caption && (
-                            <p className="image-audio-caption">{block.audio_caption}</p>
+                          {block.interaction_type === 'audio' && block.interaction_data && blockAudioCaption(block, readLang) && (
+                            <p className="image-audio-caption" lang={readLang}>{blockAudioCaption(block, readLang)}</p>
                           )}
                           {(block.profile_website || block.profile_instagram) && (
                             <div className="microperfil-links">

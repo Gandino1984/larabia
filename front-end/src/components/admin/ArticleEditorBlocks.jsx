@@ -27,7 +27,11 @@ import SectionPicker from '../common/SectionPicker';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sectionsOf, requestedSectionsOf, sameKey, sectionList } from '../../utils/sections';
 import { CATEGORIES, PICKABLE_CATEGORIES, EMPTY_ARTICLE_FILTERS, applyArticleFilters, categoryLabelKey, categoryLabel as categoryName } from '../../utils/articleFilters';
-import axios from 'axios';
+// The shared client: it sends the signed session (utils/axiosConfig.js). A
+// bare axios sent only x-user-id, which the server refuses since sessions are
+// signed — the creator's projects (list, create, save, cover, review, delete)
+// failed with 401 (2026-12-28).
+import axiosInstance from '../../utils/axiosConfig';
 import './ArticleEditorBlocks.css';
 import { userPhotoUrl } from '../../utils/userPhoto';
 
@@ -327,7 +331,7 @@ function ArticleEditorBlocks() {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
       // Send identity so the back-end applies role visibility: authors also get
       // their own draft/pending projects (not just published ones) to attach to.
-      const response = await axios.get(`${apiUrl}/magazine-project`, {
+      const response = await axiosInstance.get(`${apiUrl}/magazine-project`, {
         headers: { 'x-user-id': currentUser?.id_user }
       });
 
@@ -374,7 +378,7 @@ function ArticleEditorBlocks() {
     if (editingProjectId && !hadNewFile) {
       try {
         const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-        await axios.delete(`${apiUrl}/magazine-project/remove-cover-image/${editingProjectId}`, {
+        await axiosInstance.delete(`${apiUrl}/magazine-project/remove-cover-image/${editingProjectId}`, {
           headers: { 'x-user-id': currentUser?.id_user }
         });
         await fetchProjects();
@@ -441,7 +445,7 @@ function ArticleEditorBlocks() {
     const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
     const formData = new FormData();
     formData.append('image', projectCoverFile);
-    await axios.post(`${apiUrl}/magazine-project/upload-cover-image`, formData, {
+    await axiosInstance.post(`${apiUrl}/magazine-project/upload-cover-image`, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
         'x-user-id': currentUser?.id_user,
@@ -460,7 +464,7 @@ function ArticleEditorBlocks() {
     const payload = buildProjectPayload();
     if (editingProjectId) {
       if (statusOverride) payload.status_project = statusOverride;
-      const res = await axios.patch(`${apiUrl}/magazine-project/update/${editingProjectId}`, payload, authHeader);
+      const res = await axiosInstance.patch(`${apiUrl}/magazine-project/update/${editingProjectId}`, payload, authHeader);
       await uploadProjectCover(editingProjectId);
       // What it is now (a published one edited goes back to review — back-end
       // utils/review.js).
@@ -469,7 +473,7 @@ function ArticleEditorBlocks() {
     }
     lastProjectStatus.current = 'draft';
     payload.status_project = statusOverride || 'draft';
-    const response = await axios.post(`${apiUrl}/magazine-project/create`, payload, authHeader);
+    const response = await axiosInstance.post(`${apiUrl}/magazine-project/create`, payload, authHeader);
     const id = response.data?.data?.id_project;
     if (id) setEditingProjectId(id);
     await uploadProjectCover(id);
@@ -536,7 +540,7 @@ function ArticleEditorBlocks() {
   const fetchProjectArticles = async (projectId) => {
     try {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-      const response = await axios.get(`${apiUrl}/magazine-article`, {
+      const response = await axiosInstance.get(`${apiUrl}/magazine-article`, {
         params: { project_id: projectId, status: 'all' },
         headers: { 'x-user-id': currentUser?.id_user }
       });
@@ -560,7 +564,7 @@ function ArticleEditorBlocks() {
   const backToProjectPage = async (projectId) => {
     try {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-      const res = await axios.get(`${apiUrl}/magazine-project/by-id/${projectId}`, { headers: { 'x-user-id': currentUser?.id_user } });
+      const res = await axiosInstance.get(`${apiUrl}/magazine-project/by-id/${projectId}`, { headers: { 'x-user-id': currentUser?.id_user } });
       if (res.data?.data) setPageProject(res.data.data);
     } catch (error) {
       console.error('Error reloading the project:', error);
@@ -626,7 +630,7 @@ function ArticleEditorBlocks() {
         // A draft is sent to review; one already in review or published that
         // was edited went back to review by itself.
         if (!lastProjectStatus.current || lastProjectStatus.current === 'draft') {
-          await axios.post(`${apiUrl}/magazine-project/submit-for-approval/${id}`, askReview ? { review: true } : {}, authHeader);
+          await axiosInstance.post(`${apiUrl}/magazine-project/submit-for-approval/${id}`, askReview ? { review: true } : {}, authHeader);
           showSuccess(t('editor.project.submittedForReview'));
         } else {
           showInfo(t('review.editor.backInReview', 'Guardado. Vuelve a revisión: se publicará cuando lo aprueben todos los super admins.'));
@@ -654,7 +658,7 @@ function ArticleEditorBlocks() {
 
     try {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-      await axios.delete(`${apiUrl}/magazine-project/remove-by-id/${project.id_project}`, {
+      await axiosInstance.delete(`${apiUrl}/magazine-project/remove-by-id/${project.id_project}`, {
         headers: { 'x-user-id': currentUser?.id_user }
       });
       showSuccess(t('editor.project.deleteSuccess'));
@@ -1060,13 +1064,13 @@ function ArticleEditorBlocks() {
       author_name: primary?.name_user || currentUser.name_user,
       authors: authorIds.map((id, index) => ({ user_id: id, author_order: index }))
     };
-    const response = await axios.post(`${apiUrl}/magazine-project/create`, payload, authHeader);
+    const response = await axiosInstance.post(`${apiUrl}/magazine-project/create`, payload, authHeader);
     const id = response.data?.data?.id_project;
     if (!id) throw new Error(response.data?.error || 'No project id returned');
     if (wizardProjectCoverFile) {
       const fd = new FormData();
       fd.append('image', wizardProjectCoverFile);
-      await axios.post(`${apiUrl}/magazine-project/upload-cover-image`, fd, {
+      await axiosInstance.post(`${apiUrl}/magazine-project/upload-cover-image`, fd, {
         headers: { 'Content-Type': 'multipart/form-data', 'x-user-id': currentUser?.id_user, 'x-project-id': id }
       });
     }
@@ -1174,7 +1178,7 @@ function ArticleEditorBlocks() {
         await submitForApproval(article_id, { review: presidentReview });
         if (createdProjectId) {
           try {
-            await axios.post(`${apiUrl}/magazine-project/submit-for-approval/${createdProjectId}`, presidentReview ? { review: true } : {}, authHeader);
+            await axiosInstance.post(`${apiUrl}/magazine-project/submit-for-approval/${createdProjectId}`, presidentReview ? { review: true } : {}, authHeader);
           } catch (error) {
             console.error('Error submitting the new project for review:', error);
           }
@@ -1610,6 +1614,8 @@ function ArticleEditorBlocks() {
         if (b.block_type === 'image') {
           add(getB(source, 'caption', 'image_caption'), getB(target, 'caption', 'image_caption'), textJob, setB('caption', 'image_caption'));
           add(getB(source, 'alt', 'image_alt'), getB(target, 'alt', 'image_alt'), textJob, setB('alt', 'image_alt'));
+          // A micro-perfil's audio caption.
+          add(getB(source, 'audio_caption', 'audio_caption'), getB(target, 'audio_caption', 'audio_caption'), textJob, setB('audio_caption', 'audio_caption'));
         }
       });
     } else {
@@ -2238,13 +2244,18 @@ function ArticleEditorBlocks() {
             </Suspense>
           </LoadFailBoundary>
         ) : articleContentType === 'microperfil' ? (
-          // Dedicated micro-perfil UI (single image + caption + optional audio)
-          <MicroPerfilEditor
-            block={blocks[0]}
-            onChange={(newBlock) => setBlocks([newBlock])}
-            onUploadImage={uploadBlockImage}
-            onUploadAudio={uploadPanelAudio}
-          />
+          // Dedicated micro-perfil UI (single image + caption + optional audio);
+          // its captions in English / Basque too (and the translator).
+          <>
+            {langBar(articleLangsFilled)}
+            <MicroPerfilEditor
+              block={blocks[0]}
+              onChange={(newBlock) => setBlocks([newBlock])}
+              onUploadImage={uploadBlockImage}
+              onUploadAudio={uploadPanelAudio}
+              lang={editLang}
+            />
+          </>
         ) : (
           // Regular Block Editor for non-comic articles
           <>

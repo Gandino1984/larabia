@@ -55,6 +55,8 @@ export const projectDescription = (p, lang) => localized(p?.description_project,
 export const blockText = (b, lang) => localized(b?.content, b?.translations_block, 'content', lang);
 export const blockCaption = (b, lang) => localized(b?.image_caption, b?.translations_block, 'caption', lang);
 export const blockAlt = (b, lang) => localized(b?.image_alt, b?.translations_block, 'alt', lang);
+// A micro-perfil's audio caption.
+export const blockAudioCaption = (b, lang) => localized(b?.audio_caption, b?.translations_block, 'audio_caption', lang);
 
 /** Does this translations object have anything in `lang`? */
 export const hasLang = (translations, lang) => {

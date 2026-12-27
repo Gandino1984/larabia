@@ -10,6 +10,11 @@
 # Each segment is a paragraph of plain text: it's split into sentences, and
 # those are translated in small batches. One translation at a time (a lock):
 # the server has other work to do.
+#
+# Names that must never be translated (the magazine's: «La Rabia» came out as
+# «Rabies») are swapped for a token the models copy as it is (XQZ0, XQZ1…)
+# and put back afterwards — a Basque suffix stays attached (XQZ0k → La
+# Rabiak). Only the capitalised name: «la rabia», the word, is translated.
 import json
 import os
 import re
@@ -28,6 +33,28 @@ MAX_SEGMENTS = 80
 MAX_CHARS = 12000          # per request
 MAX_SEGMENT_CHARS = 5000
 BATCH = 8
+
+PROTECTED = [t.strip() for t in os.environ.get('TRANSLATOR_PROTECT', 'La Rabia|LA RABIA').split('|') if t.strip()]
+_PROTECT_RE = re.compile('|'.join(re.escape(t) for t in sorted(PROTECTED, key=len, reverse=True))) if PROTECTED else None
+
+
+def protect(text):
+    """→ (text with tokens, [the names in order])."""
+    if not _PROTECT_RE:
+        return text, []
+    found = []
+
+    def swap(m):
+        found.append(m.group(0))
+        return f'XQZ{len(found) - 1}'
+    return _PROTECT_RE.sub(swap, text), found
+
+
+def restore(text, found):
+    for i, name in enumerate(found):
+        text = re.sub(rf'XQZ{i}(?!\d)', name, text)
+    return text
+
 
 _models = {}
 _load_lock = threading.Lock()
@@ -75,15 +102,17 @@ def translate_sentences(texts, source, target):
 def translate_segments(segments, source, target):
     if source == target:
         return list(segments)
-    pieces, owners = [], []
+    pieces, owners, names = [], [], []
     for n, seg in enumerate(segments):
         for s in sentences(seg):
-            pieces.append(s)
+            text, found = protect(s)
+            pieces.append(text)
             owners.append(n)
+            names.append(found)
     done = translate_sentences(pieces, source, target) if pieces else []
     out = [[] for _ in segments]
-    for n, t in zip(owners, done):
-        out[n].append(t.strip())
+    for n, t, found in zip(owners, done, names):
+        out[n].append(restore(t.strip(), found))
     return [' '.join(parts) for parts in out]
 
 

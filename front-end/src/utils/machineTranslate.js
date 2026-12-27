@@ -8,11 +8,12 @@
 // HTML keeps its structure: each paragraph, heading or list item is translated
 // on its own and put back in its place (alignment, lists and headings stay).
 // Bold, italics or colour inside a paragraph are lost — unless they wrap the
-// whole paragraph. Requests stay small (≈1,400 characters): each one takes a
-// few seconds, far from the proxy's 60 s.
+// whole paragraph. Requests stay small (≈1,000 characters, ~7 s on the
+// server) and may take up to 58 s: the shared client's 10 s cut them short
+// (2026-12-28), the proxy allows 60.
 import axiosInstance from './axiosConfig';
 
-const BATCH_CHARS = 1400;
+const BATCH_CHARS = 1000;
 const BATCH_SEGMENTS = 20;
 const BLOCK_TAGS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE']);
 const INLINE_TAGS = new Set(['STRONG', 'B', 'EM', 'I', 'U', 'SPAN', 'S']);
@@ -121,7 +122,7 @@ export async function translateJobs(jobs, source, target, onProgress) {
   for (const batch of batches) {
     let res;
     try {
-      res = await axiosInstance.post('/translate', { source, target, segments: batch.map((k) => flat[k][1]) });
+      res = await axiosInstance.post('/translate', { source, target, segments: batch.map((k) => flat[k][1]) }, { timeout: 58000 });
     } catch (err) {
       const e = new Error(err.response?.data?.error || err.message);
       e.code = err.response?.data?.code || 'network';

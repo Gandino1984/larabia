@@ -12,7 +12,8 @@ export const CONTENT_LANGS = ['en', 'eu'];
 // Fields each kind of content can translate, with their maximum length.
 export const TRANSLATABLE = {
     article: { title: 255, subtitle: 100, excerpt: 2000 },
-    block: { content: 200000, caption: 1000, alt: 500 },
+    // audio_caption: a micro-perfil's audio caption (2026-12-27).
+    block: { content: 200000, caption: 1000, alt: 500, audio_caption: 300 },
     project: { title: 255, subtitle: 100, description: 10000 }
 };
 

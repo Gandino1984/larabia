@@ -2170,6 +2170,7 @@
   "editor.microperfil.instagramLabel": "Instagram (opcional)",
   "editor.microperfil.instagramPlaceholder": "@usuario",
   "editor.microperfil.instagramHint": "El usuario (@usuario) o el enlace a su perfil.",
+  "editor.microperfil.sameInAllLangs": "La imagen, el audio, la web e Instagram son los mismos en todos los idiomas: aquí solo se traducen los pies.",
   "paisaje.editor.audio.titleLabel": "Título del audio (opcional)",
   "paisaje.editor.audio.titlePlaceholder": "Por ejemplo: Kerman, en el monte de Artxanda",
   "paisaje.editor.audio.titleHint": "Aparece a la derecha del botón de play mientras suena. Si lo dejas vacío, se usa el título del artículo.",

@@ -7,10 +7,16 @@
 // that same block via the interaction_* fields, exactly like comic-panel
 // audio, and the rest in audio_caption / profile_website / profile_instagram
 // (the server checks and normalises them).
+//
+// `lang` (utils/contentLang.js): 'es' edits the original; 'en' / 'eu' edit
+// that language's captions only (translations_block: caption, audio_caption),
+// with the original under each — the image, the audio, the web and Instagram
+// are the same in every language (2026-12-27).
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, X, Music, Globe, Instagram } from 'lucide-react';
 import { AUDIO_ACCEPT, isAcceptedAudio } from '../../utils/audioUpload';
+import { LANG_NAMES, hasText, parseTranslations, withTranslation } from '../../utils/contentLang';
 import './MicroPerfilEditor.css';
 
 const CAPTION_MAX = 700;
@@ -23,7 +29,7 @@ const resolveUrl = (u) => {
   return `${apiUrl}${u.startsWith('/') ? u : '/' + u}`;
 };
 
-function MicroPerfilEditor({ block, onChange, onUploadImage, onUploadAudio }) {
+function MicroPerfilEditor({ block, onChange, onUploadImage, onUploadAudio, lang = 'es' }) {
   const { t } = useTranslation();
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
@@ -32,10 +38,49 @@ function MicroPerfilEditor({ block, onChange, onUploadImage, onUploadAudio }) {
   const b = block || {};
   const imagePreview = resolveUrl(b.image_url);
   const hasAudio = b.interaction_type === 'audio' && !!b.interaction_data;
-  const caption = b.image_caption || '';
-  const audioCaption = b.audio_caption || '';
+  const translating = lang !== 'es';
+  const tr = parseTranslations(b.translations_block)[lang] || {};
+  const caption = (translating ? tr.caption : b.image_caption) || '';
+  const audioCaption = (translating ? tr.audio_caption : b.audio_caption) || '';
+  const inLang = translating ? ` (${LANG_NAMES[lang]})` : '';
 
   const update = (patch) => onChange({ ...b, block_type: 'image', block_order: 0, ...patch });
+  // A caption: the original, or this language's version.
+  const setCaption = (field, value) => (translating
+    ? update({ translations_block: withTranslation(b.translations_block, lang, field === 'image_caption' ? 'caption' : 'audio_caption', value) })
+    : update({ [field]: value }));
+  const original = (text) => (translating && hasText(text)
+    ? <span className="mp-original">{t('contentLang.original', 'Original')}: {text}</span>
+    : null);
+
+  if (translating) {
+    return (
+      <div className="microperfil-editor">
+        {imagePreview && (
+          <div className="mp-field">
+            <div className="cover-image-preview"><img src={imagePreview} alt="" /></div>
+          </div>
+        )}
+        <div className="mp-field">
+          <label className="mp-field-label" htmlFor="mp-caption">{t('editor.microperfil.captionLabel')}{inLang}</label>
+          <textarea id="mp-caption" className="mp-caption" rows="5" maxLength={CAPTION_MAX} lang={lang}
+            value={caption} placeholder={b.image_caption || ''} onChange={(e) => setCaption('image_caption', e.target.value)} />
+          <span className={`mp-counter ${caption.length >= CAPTION_MAX ? 'mp-counter--max' : ''}`}>{caption.length}/{CAPTION_MAX}</span>
+          {original(b.image_caption)}
+        </div>
+        {(hasAudio || hasText(b.audio_caption)) && (
+          <div className="mp-field">
+            <label className="mp-field-label" htmlFor="mp-audio-caption">{t('editor.microperfil.audioCaptionLabel', 'Pie del audio (opcional)')}{inLang}</label>
+            <textarea id="mp-audio-caption" className="mp-caption" rows="2" maxLength={AUDIO_CAPTION_MAX} lang={lang}
+              value={audioCaption} placeholder={b.audio_caption || ''} onChange={(e) => setCaption('audio_caption', e.target.value)} />
+            <span className={`mp-counter ${audioCaption.length >= AUDIO_CAPTION_MAX ? 'mp-counter--max' : ''}`}>{audioCaption.length}/{AUDIO_CAPTION_MAX}</span>
+            {original(b.audio_caption)}
+          </div>
+        )}
+        <p className="mp-audio-hint">{t('editor.microperfil.sameInAllLangs', 'La imagen, el audio, la web e Instagram son los mismos en todos los idiomas: aquí solo se traducen los pies.')}</p>
+      </div>
+    );
+  }
 
   const handleImage = async (e) => {
     const file = e.target.files?.[0];
@@ -119,7 +164,7 @@ function MicroPerfilEditor({ block, onChange, onUploadImage, onUploadAudio }) {
           maxLength={CAPTION_MAX}
           value={caption}
           placeholder={t('editor.microperfil.captionPlaceholder')}
-          onChange={(e) => update({ image_caption: e.target.value })}
+          onChange={(e) => setCaption('image_caption', e.target.value)}
         />
         <span className={`mp-counter ${caption.length >= CAPTION_MAX ? 'mp-counter--max' : ''}`}>
           {caption.length}/{CAPTION_MAX}
@@ -172,7 +217,7 @@ function MicroPerfilEditor({ block, onChange, onUploadImage, onUploadAudio }) {
           maxLength={AUDIO_CAPTION_MAX}
           value={audioCaption}
           placeholder={t('editor.microperfil.audioCaptionPlaceholder', 'Qué se escucha: quién habla, dónde se grabó…')}
-          onChange={(e) => update({ audio_caption: e.target.value })}
+          onChange={(e) => setCaption('audio_caption', e.target.value)}
         />
         <span className={`mp-counter ${audioCaption.length >= AUDIO_CAPTION_MAX ? 'mp-counter--max' : ''}`}>
           {audioCaption.length}/{AUDIO_CAPTION_MAX}

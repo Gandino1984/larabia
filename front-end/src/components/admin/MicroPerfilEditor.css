@@ -126,3 +126,13 @@
   font-size: 0.95rem;
   font-family: inherit;
 }
+
+/* Translating: the original under each caption. */
+.mp-original {
+  display: block;
+  margin-top: 0.35rem;
+  color: #666666;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
