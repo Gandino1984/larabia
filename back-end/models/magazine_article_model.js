@@ -57,6 +57,11 @@ const magazine_article_model = sequelize.define(
             allowNull: true,
             comment: 'Array of tags for the article'
         },
+        // The ids of the articles its author relates it to (utils/relatedArticles.js).
+        related_article: {
+            type: DataTypes.JSON,
+            allowNull: true
+        },
         // Magazine sections (header buttons) the article also appears in —
         // approved / requested by the author (utils/sections.js).
         sections_article: {

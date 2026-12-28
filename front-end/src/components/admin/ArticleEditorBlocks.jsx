@@ -35,6 +35,7 @@ import { blockFields, blockKey, isBlockComplete } from '../../utils/articleBlock
 import useDraftAutosave from './useDraftAutosave';
 import MyPublications, { SEE_ALL } from './MyPublications';
 import { adminImageUrl } from './permissions/AdminKit';
+import RelatedPicker, { relatedOf } from './RelatedPicker';
 import { CoverFrame, Fold, GrowingText, useCurtain, useStage } from './CineKit';
 import './ArticleEditorBlocks.css';
 import './CreatorCine.css';
@@ -172,6 +173,7 @@ function ArticleEditorBlocks() {
     excerpt_article: '',
     category_article: 'general',
     tags_article: [],
+    related_article: [], // their ids (RelatedPicker.jsx)
     authors: [currentUser?.id_user].filter(Boolean),
     project_id: '',
     status_article: 'draft',
@@ -298,6 +300,7 @@ function ArticleEditorBlocks() {
         excerpt_article: selectedArticle.excerpt_article || '',
         category_article: startingCategory(selectedArticle),
         tags_article: startingTags(selectedArticle),
+        related_article: relatedOf(selectedArticle),
         authors: authorIds,
         project_id: selectedArticle.project_id || '',
         status_article: selectedArticle.status_article,
@@ -1458,6 +1461,7 @@ function ArticleEditorBlocks() {
       excerpt_article: article.excerpt_article || '',
       category_article: startingCategory(article),
       tags_article: startingTags(article),
+      related_article: relatedOf(article),
       authors: authorIds,
       project_id: article.project_id || '',
       status_article: article.status_article,
@@ -1514,6 +1518,7 @@ function ArticleEditorBlocks() {
       excerpt_article: '',
       category_article: 'general',
       tags_article: [],
+      related_article: [],
       authors: [currentUser?.id_user].filter(Boolean),
       project_id: '',
       status_article: 'draft',
@@ -2576,6 +2581,15 @@ function ArticleEditorBlocks() {
             </>
           ))}
         </dl>
+
+        <RelatedPicker
+          value={formData.related_article}
+          onChange={(related_article) => setFormData(prev => ({ ...prev, related_article }))}
+          articles={editorArticles}
+          ownId={editingArticle?.id_article}
+          isMine={isArticleAuthor}
+          statusLabel={statusLabel}
+        />
 
         {/* An editorial goes in the hero only if a super admin puts it there
             (Admin › Portada). */}

@@ -13,6 +13,7 @@ router.get("/hero", magazineArticleApiController.getHero);                  // s
 router.get("/pending", magazineArticleApiController.getPending);            // super-admin: approval queue
 router.get("/by-category/:category", magazineArticleApiController.getByCategory);
 router.get("/by-id/:id_article", magazineArticleApiController.getById);
+router.get("/related/:id_article", magazineArticleApiController.getRelated);
 router.get("/editors", magazineArticleApiController.getEditors);
 router.get("/pending-invitations", magazineArticleApiController.getPendingInvitations);
 

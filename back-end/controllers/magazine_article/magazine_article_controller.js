@@ -17,6 +17,7 @@ import { gallery_exhibition_model } from '../../models/gallery_models.js';
 import { exhibitionCards } from '../gallery/gallery_api_controller.js';
 import { isEditorial, EDITORIAL, notEditorial } from '../../utils/editorialReview.js';
 import * as review from '../../utils/review.js';
+import { findRelated } from '../../utils/relatedArticles.js';
 
 const EMPTY_ROLE_CTX = Object.freeze({
     userId: null,
@@ -203,6 +204,46 @@ async function loadBatchLegacyAuthors(articles, authorsMap) {
     }
 }
 
+// What the lists' articles carry besides their own fields: project and authors.
+async function withDetails(articles) {
+    const articleIds = articles.map(a => a.id_article);
+
+    // Batch fetch: projects, authors, and legacy authors — 3 queries total regardless of article count
+    const projectIds = [...new Set(articles.map(a => a.project_id).filter(Boolean))];
+    const projectMap = {};
+    if (projectIds.length > 0) {
+        const projects = await magazine_project_model.findAll({
+            where: { id_project: projectIds },
+            attributes: ['id_project', 'title_project', 'translations_project']
+        });
+        for (const p of projects) {
+            projectMap[p.id_project] = p;
+        }
+    }
+
+    const authorsMap = await loadBatchArticleAuthors(articleIds);
+    const legacyUsersMap = await loadBatchLegacyAuthors(articles, authorsMap);
+
+    return articles.map(article => {
+        const authors = authorsMap.get(article.id_article) || [];
+        const legacyUser = authors.length === 0 && article.author_id
+            ? (legacyUsersMap[article.author_id] || null)
+            : null;
+        return {
+            ...article.toJSON(),
+            project_title: projectMap[article.project_id]?.title_project || null,
+            project_translations: projectMap[article.project_id]?.translations_project || null,
+            authors,
+            author: authors.length > 0 ? authors[0] : (legacyUser ? {
+                id_user: legacyUser.id_user,
+                name_user: legacyUser.name_user,
+                image_user: legacyUser.image_user
+            } : null),
+            author_name: authors.length > 0 ? authors[0].name_user : article.author_name
+        };
+    });
+}
+
 async function getAll(filters = {}, roleCtx = EMPTY_ROLE_CTX) {
     try {
         const whereClause = await buildVisibilityWhere(roleCtx, filters.status);
@@ -238,42 +279,7 @@ async function getAll(filters = {}, roleCtx = EMPTY_ROLE_CTX) {
             return { error: null, data: [] };
         }
 
-        const articleIds = articles.map(a => a.id_article);
-
-        // Batch fetch: projects, authors, and legacy authors — 3 queries total regardless of article count
-        const projectIds = [...new Set(articles.map(a => a.project_id).filter(Boolean))];
-        const projectMap = {};
-        if (projectIds.length > 0) {
-            const projects = await magazine_project_model.findAll({
-                where: { id_project: projectIds },
-                attributes: ['id_project', 'title_project', 'translations_project']
-            });
-            for (const p of projects) {
-                projectMap[p.id_project] = p;
-            }
-        }
-
-        const authorsMap = await loadBatchArticleAuthors(articleIds);
-        const legacyUsersMap = await loadBatchLegacyAuthors(articles, authorsMap);
-
-        const articlesWithDetails = articles.map(article => {
-            const authors = authorsMap.get(article.id_article) || [];
-            const legacyUser = authors.length === 0 && article.author_id
-                ? (legacyUsersMap[article.author_id] || null)
-                : null;
-            return {
-                ...article.toJSON(),
-                project_title: projectMap[article.project_id]?.title_project || null,
-                project_translations: projectMap[article.project_id]?.translations_project || null,
-                authors,
-                author: authors.length > 0 ? authors[0] : (legacyUser ? {
-                    id_user: legacyUser.id_user,
-                    name_user: legacyUser.name_user,
-                    image_user: legacyUser.image_user
-                } : null),
-                author_name: authors.length > 0 ? authors[0].name_user : article.author_name
-            };
-        });
+        const articlesWithDetails = await withDetails(articles);
 
         console.log("-> magazine_article_controller.js - getAll() - Artículos encontrados =", articlesWithDetails.length);
 
@@ -347,6 +353,15 @@ async function getById(id_article, roleCtx = EMPTY_ROLE_CTX) {
     }
 }
 
+// The published articles related to one, both ways (utils/relatedArticles.js),
+// for whoever may read it: at its foot.
+async function getRelated(id_article, roleCtx = EMPTY_ROLE_CTX) {
+    const article = id_article && await magazine_article_model.findByPk(id_article);
+    if (!article || !(await canReadArticle(article, roleCtx))) return { error: "Artículo no disponible" };
+    const where = { [Op.and]: [await buildVisibilityWhere(roleCtx), { status_article: 'published' }] };
+    return { data: await withDetails(await findRelated(article, where)) };
+}
+
 async function getByCategory(category, roleCtx = EMPTY_ROLE_CTX) {
     try {
         if (!category) {
@@ -367,43 +382,7 @@ async function getByCategory(category, roleCtx = EMPTY_ROLE_CTX) {
             return { data: [], message: "No hay artículos en esta categoría" };
         }
 
-        const categoryArticleIds = articles.map(a => a.id_article);
-
-        const categoryProjectIds = [...new Set(articles.map(a => a.project_id).filter(Boolean))];
-        const categoryProjectMap = {};
-        if (categoryProjectIds.length > 0) {
-            const projects = await magazine_project_model.findAll({
-                where: { id_project: categoryProjectIds },
-                attributes: ['id_project', 'title_project', 'translations_project']
-            });
-            for (const p of projects) {
-                categoryProjectMap[p.id_project] = p;
-            }
-        }
-
-        const categoryAuthorsMap = await loadBatchArticleAuthors(categoryArticleIds);
-        const categoryLegacyUsersMap = await loadBatchLegacyAuthors(articles, categoryAuthorsMap);
-
-        const articlesWithDetails = articles.map(article => {
-            const authors = categoryAuthorsMap.get(article.id_article) || [];
-            const legacyUser = authors.length === 0 && article.author_id
-                ? (categoryLegacyUsersMap[article.author_id] || null)
-                : null;
-            return {
-                ...article.toJSON(),
-                project_title: categoryProjectMap[article.project_id]?.title_project || null,
-                project_translations: categoryProjectMap[article.project_id]?.translations_project || null,
-                authors,
-                author: authors.length > 0 ? authors[0] : (legacyUser ? {
-                    id_user: legacyUser.id_user,
-                    name_user: legacyUser.name_user,
-                    image_user: legacyUser.image_user
-                } : null),
-                author_name: authors.length > 0 ? authors[0].name_user : article.author_name
-            };
-        });
-
-        return { data: articlesWithDetails };
+        return { data: await withDetails(articles) };
     } catch (err) {
         console.error("-> magazine_article_controller.js - getByCategory() - Error =", err);
         return { error: "Error al obtener artículos por categoría" };
@@ -1293,6 +1272,7 @@ export default {
     getAll,
     getById,
     getByCategory,
+    getRelated,
     getFeatured,
     create,
     update,

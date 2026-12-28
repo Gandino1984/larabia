@@ -2543,5 +2543,14 @@
   "contests.editor.stepsLabel": "Open call steps",
   "workshops.editor.mine.editing": "You were editing",
   "workshops.editor.mine.search": "Search by title, place or host",
-  "workshops.editor.mine.noMatch": "Nothing matches your search."
+  "workshops.editor.mine.noMatch": "Nothing matches your search.",
+  "related.title": "Related articles",
+  "related.hint": "If it has to do with other articles in the magazine, find them here: they’ll link to each other at the foot of each one. Optional; up to {{max}}.",
+  "related.search": "Search by title or author",
+  "related.none": "No article matches “{{query}}”.",
+  "related.more": "Showing {{shown}} of {{n}}: type a little more to narrow it down.",
+  "related.remove": "Remove “{{title}}”",
+  "related.full": "It already has {{max}}, the maximum. Remove one to add another.",
+  "related.later": "it’ll show once it’s published",
+  "related.missing": "Article not available"
 }

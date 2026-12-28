@@ -336,7 +336,8 @@ Promise.all([
         // Magazine sections of articles and projects (migration 017) and
         // content in other languages (migration 019).
         for (const [table, cols] of [
-            ['magazine_articles', ['sections_article', 'sections_requested_article', 'translations_article']],
+            ['magazine_articles', ['sections_article', 'sections_requested_article', 'translations_article',
+                'related_article']], // …and related articles (migration 054)
             ['magazine_projects', ['sections_project', 'sections_requested_project', 'translations_project']],
             ['article_blocks', ['translations_block']],
             // Workshops and calls in other languages (migration 052).

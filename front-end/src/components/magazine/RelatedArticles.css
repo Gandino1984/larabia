@@ -1,0 +1,123 @@
+/* At the foot of an article: the ones related to it, on the page's dark
+   background, under the white sheet (the landing's look). */
+.related {
+  padding: 3rem 0.5rem 2rem;
+  color: #ffffff;
+}
+.related__heading {
+  margin: 0 0 1.5rem;
+  padding-top: 1.5rem;
+  border-top: var(--border-w, 1px) solid rgba(255, 255, 255, 0.2);
+  color: inherit;
+  font-family: 'Alfa Slab One', serif;
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.related__list {
+  display: grid;
+  gap: 2rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.related__list > li {
+  min-width: 0;
+  opacity: 0;
+  transform: translateY(34px);
+}
+.related.is-seen .related__list > li {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.7s, transform 0.7s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--i, 0) * 110ms);
+}
+.related__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+}
+.related__card:disabled {
+  color: inherit;
+  opacity: 1;
+  cursor: default;
+}
+.related__card:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 6px;
+}
+.related__cover {
+  display: block;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 0.5rem;
+  overflow: hidden;
+  background: #1a1a1a;
+}
+.related__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.related__label,
+.related__by {
+  color: #c7c7c7;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.related__title {
+  font-family: 'Alfa Slab One', serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+  .related__card:hover:not(:disabled) .related__cover img {
+    transform: scale(1.04);
+  }
+}
+@media (min-width: 600px) {
+  .related__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .related {
+    padding: 4rem 0 3rem;
+  }
+  .related__heading {
+    font-size: 1.7rem;
+  }
+  .related__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* A comic's page has no sides of its own. */
+.article-detail--comic .related {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-right: 1.1rem;
+  padding-left: 1.1rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .related__list > li,
+  .related.is-seen .related__list > li {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .related__cover img {
+    transition: none;
+  }
+}

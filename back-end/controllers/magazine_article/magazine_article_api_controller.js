@@ -9,6 +9,7 @@ import { isArticleAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
 import { normalizeTranslations, cleanLang } from "../../utils/translations.js";
 import { cleanTags } from '../../utils/tags.js';
+import { cleanRelated } from '../../utils/relatedArticles.js';
 import { isEditorial } from "../../utils/editorialReview.js";
 import { reopenAfterEdit } from "../../utils/review.js";
 import { stillDraft } from "../../utils/onlyDraft.js";
@@ -84,6 +85,19 @@ async function getById(req, res) {
             error: "Error al obtener el artículo",
             details: err.message
         });
+    }
+}
+
+// GET /related/:id_article — the published articles related to it, both ways.
+async function getRelated(req, res) {
+    try {
+        const callerUser = await getRequestUser(req);
+        const { error, data } = await magazineArticleController.getRelated(positiveId(req.params.id_article), roleSnapshot(callerUser));
+        if (error) return res.status(404).json({ error });
+        res.json({ error: null, data });
+    } catch (err) {
+        console.error("-> magazine_article_api_controller.js - getRelated() - Error =", err);
+        res.status(500).json({ error: "Error al obtener los artículos" });
     }
 }
 
@@ -192,6 +206,7 @@ async function create(req, res) {
             cover_image_article,
             category_article,
             tags_article,
+            related_article,
             date_published,
             status_article,
             featured_article,
@@ -204,6 +219,8 @@ async function create(req, res) {
         if (subtitle.error) return res.status(400).json({ error: subtitle.error, code: 'subtitle_too_long' });
         const tags = cleanTags(tags_article);
         if (tags.error) return res.status(400).json({ error: tags.error, code: 'bad_tags' });
+        const related = await cleanRelated(related_article);
+        if (related.error) return res.status(400).json({ error: related.error, code: 'bad_related' });
 
         if (!title_article || !content_article) {
             return res.status(400).json({
@@ -227,6 +244,7 @@ async function create(req, res) {
             cover_image_article: cover_image_article || null,
             category_article: category_article || 'general',
             tags_article: tags.value?.length ? tags.value : null,
+            related_article: related.value ?? null,
             date_published: date_published || null,
             status_article: status_article || 'draft',
             featured_article: featured_article || false,
@@ -296,6 +314,7 @@ async function update(req, res) {
             cover_image_article,
             category_article,
             tags_article,
+            related_article,
             date_published,
             status_article,
             featured_article,
@@ -309,6 +328,8 @@ async function update(req, res) {
         if (subtitle.error) return res.status(400).json({ error: subtitle.error, code: 'subtitle_too_long' });
         const tags = cleanTags(tags_article);
         if (tags.error) return res.status(400).json({ error: tags.error, code: 'bad_tags' });
+        const related = await cleanRelated(related_article, id_article);
+        if (related.error) return res.status(400).json({ error: related.error, code: 'bad_related' });
 
         const updateData = {};
         if (title_article !== undefined) updateData.title_article = title_article;
@@ -322,6 +343,7 @@ async function update(req, res) {
         if (cover_image_article !== undefined) updateData.cover_image_article = cover_image_article;
         if (category_article !== undefined) updateData.category_article = category_article;
         if (tags.value !== undefined) updateData.tags_article = tags.value.length ? tags.value : null;
+        if (related.value !== undefined) updateData.related_article = related.value;
         if (date_published !== undefined) updateData.date_published = date_published;
         if (status_article !== undefined) updateData.status_article = status_article;
         if (featured_article !== undefined) updateData.featured_article = featured_article;
@@ -819,6 +841,7 @@ export default {
     getAll,
     getById,
     getByCategory,
+    getRelated,
     getFeatured,
     create,
     update,

@@ -2543,5 +2543,14 @@
   "contests.editor.stepsLabel": "Pasos de la convocatoria",
   "workshops.editor.mine.editing": "Estabas editando",
   "workshops.editor.mine.search": "Buscar por título, lugar o tallerista",
-  "workshops.editor.mine.noMatch": "Nada coincide con lo que buscas."
+  "workshops.editor.mine.noMatch": "Nada coincide con lo que buscas.",
+  "related.title": "Artículos relacionados",
+  "related.hint": "Si tiene que ver con otros artículos de la revista, búscalos aquí: se enlazarán entre sí al pie de cada uno. Es opcional; hasta {{max}}.",
+  "related.search": "Busca por título o autoría",
+  "related.none": "Ningún artículo coincide con «{{query}}».",
+  "related.more": "Se ven {{shown}} de {{n}}: escribe algo más para acotar.",
+  "related.remove": "Quitar «{{title}}»",
+  "related.full": "Ya tiene {{max}}, el máximo. Quita uno para poner otro.",
+  "related.later": "se verá cuando se publique",
+  "related.missing": "Artículo no disponible"
 }

@@ -11,6 +11,7 @@ import { Calendar, Eye, X, Trash2, Minimize, Edit, ArrowLeft, Share2, ThumbsUp, 
 import HScrollViewer from './HScrollViewer';
 import { useCallVoting, CallVoteButton, CallVoteEnd } from '../workshops/CallVoting';
 import CommentsModal from './CommentsModal';
+import RelatedArticles from './RelatedArticles';
 import OptionsReveal from './OptionsReveal';
 import AuthorChip from '../common/AuthorChip';
 import LoadFailBoundary from '../common/LoadFailBoundary';
@@ -484,6 +485,7 @@ function ArticleDetail({ previewMode = false }) {
           <CallVoteEnd voting={callVoting} articleId={selectedArticle.id_article} />
         </div>
       </article>
+      <RelatedArticles articleId={selectedArticle.id_article} preview={previewMode} />
     </div>
   );
 }

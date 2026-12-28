@@ -2543,5 +2543,14 @@
   "contests.editor.stepsLabel": "Deialdiaren urratsak",
   "workshops.editor.mine.editing": "Hau editatzen ari zinen",
   "workshops.editor.mine.search": "Bilatu izenburuaren, lekuaren edo tailerristaren arabera",
-  "workshops.editor.mine.noMatch": "Ez dago bilaketarekin bat datorrenik."
+  "workshops.editor.mine.noMatch": "Ez dago bilaketarekin bat datorrenik.",
+  "related.title": "Lotutako artikuluak",
+  "related.hint": "Aldizkariko beste artikulu batzuekin zerikusirik badu, bilatu hemen: elkarri lotuta agertuko dira, bakoitzaren amaieran. Aukerakoa da; gehienez {{max}}.",
+  "related.search": "Bilatu izenburuz edo egilez",
+  "related.none": "Ez dago «{{query}}» bilaketarekin bat datorren artikulurik.",
+  "related.more": "{{n}} artikulutik {{shown}} ikusten dira: idatzi zerbait gehiago zehazteko.",
+  "related.remove": "Kendu «{{title}}»",
+  "related.full": "Badu gehienezkoa: {{max}}. Kendu bat beste bat jartzeko.",
+  "related.later": "argitaratzen denean ikusiko da",
+  "related.missing": "Artikulua ez dago eskuragarri"
 }
