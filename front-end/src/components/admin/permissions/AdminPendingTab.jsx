@@ -8,7 +8,7 @@ import { usePendingReview } from '../../../app_context/PendingReviewContext';
 import { useSectionCatalog } from '../../../app_context/useSectionCatalog';
 import { sectionsOf, requestedSectionsOf, sectionList } from '../../../utils/sections';
 import SectionPicker from '../../common/SectionPicker';
-import { categoryLabel } from '../../../utils/articleFilters';
+import { articleLabelNames } from '../../../utils/articleFilters';
 import { projectTypeLabel, projectFormatLabel } from '../../../utils/projectKinds';
 import { useWorkshop } from '../../../app_context/WorkshopContext';
 import { formatDay, signupRange } from '../../../utils/contests';
@@ -342,7 +342,7 @@ function AdminPendingTab() {
                         <p className="admin-pending-card__excerpt">{article.excerpt_article}</p>
                       )}
                       <p className="admin-pending-card__meta">
-                        {t('editor.category.label', 'Categoría')}: <strong>{article.category_article ? categoryLabel(article.category_article, t) : t('admin.pending.noCategory', 'sin categoría')}</strong>
+                        {t('tags.label', 'Etiquetas')}: <strong>{articleLabelNames(article, t).join(', ') || t('admin.pending.noCategory', 'sin etiquetas')}</strong>
                         {article.is_premium ? ' · Premium' : ''}
                       </p>
                       {reviewProgress(article)}

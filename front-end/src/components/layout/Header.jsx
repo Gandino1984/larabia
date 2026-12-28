@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSpring, animated, to } from '@react-spring/web';
 import { useTranslation } from 'react-i18next';
 import { articleTitle, articleExcerpt, projectTitle } from '../../utils/contentLang';
-import { categoryLabel } from '../../utils/articleFilters';
+import { articleLabels, articleLabelNames } from '../../utils/articleFilters';
 import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
 import { useMagazine } from '../../app_context/MagazineContext';
@@ -340,9 +340,8 @@ function Header({ ready = true }) {
       articleTitle(article, lang)?.toLowerCase().includes(searchLower) ||
       articleExcerpt(article, lang)?.toLowerCase().includes(searchLower) ||
       article.content_article?.toLowerCase().includes(searchLower) ||
-      article.category_article?.toLowerCase().includes(searchLower) ||
       article.author_name?.toLowerCase().includes(searchLower) ||
-      article.tags_article?.some(tag => tag.toLowerCase().includes(searchLower))
+      [...articleLabels(article), ...articleLabelNames(article, t)].some(label => label.toLowerCase().includes(searchLower))
     );
   }) : [];
 
@@ -671,8 +670,8 @@ function Header({ ready = true }) {
                           >
                             <div className="search-result-content">
                               <h4 className="search-result-title">{articleTitle(article, lang)}</h4>
-                              {article.category_article && article.category_article.toLowerCase() !== 'general' && (
-                                <span className="search-result-category">{categoryLabel(article.category_article, t)}</span>
+                              {articleLabels(article).length > 0 && (
+                                <span className="search-result-category">{articleLabelNames(article, t).join(', ')}</span>
                               )}
                               {article.excerpt_article && (
                                 <p className="search-result-excerpt">
@@ -887,8 +886,8 @@ function Header({ ready = true }) {
                                 >
                                   <div className="mobile-search-result-text">
                                     <h4 className="mobile-search-result-title">{articleTitle(article, lang)}</h4>
-                                    {article.category_article && article.category_article.toLowerCase() !== 'general' && (
-                                      <span className="mobile-search-result-category">{categoryLabel(article.category_article, t)}</span>
+                                    {articleLabels(article).length > 0 && (
+                                      <span className="mobile-search-result-category">{articleLabelNames(article, t).join(', ')}</span>
                                     )}
                                     {(article.authors?.length > 0 || article.author_name) && (
                                       <span className="mobile-search-result-author">

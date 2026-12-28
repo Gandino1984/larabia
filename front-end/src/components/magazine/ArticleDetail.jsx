@@ -15,7 +15,7 @@ import OptionsReveal from './OptionsReveal';
 import AuthorChip from '../common/AuthorChip';
 import LoadFailBoundary from '../common/LoadFailBoundary';
 import LangSwitch from '../common/LangSwitch';
-import { categoryLabel } from '../../utils/articleFilters';
+import { articleLabelNames } from '../../utils/articleFilters';
 import { localDate } from '../../utils/locale';
 import {
   articleLangs, articleTitle, articleSubtitle, articleExcerpt, articleProjectTitle,
@@ -302,10 +302,10 @@ function ArticleDetail({ previewMode = false }) {
         <div className="article-detail-header">
           {!isEditorialArticle && publishedDate}
 
-          {selectedArticle.category_article && normalize(selectedArticle.category_article) !== 'general' && (
-            <span className="article-detail-category">
-              {categoryLabel(selectedArticle.category_article, t)}
-            </span>
+          {articleLabelNames(selectedArticle, t).length > 0 && (
+            <div className="article-detail-labels">
+              {articleLabelNames(selectedArticle, t).map((label) => <span key={label} className="article-detail-category">{label}</span>)}
+            </div>
           )}
 
           <div className="article-detail-heading" lang={readLang}>
@@ -483,19 +483,6 @@ function ArticleDetail({ previewMode = false }) {
           )}
           <CallVoteEnd voting={callVoting} articleId={selectedArticle.id_article} />
         </div>
-
-        {selectedArticle.tags_article && selectedArticle.tags_article.length > 0 && (
-          <div className="article-detail-tags">
-            <h3>{t('article.detail.tags')}</h3>
-            <div className="tags-list">
-              {selectedArticle.tags_article.map((tag, index) => (
-                <span key={index} className="tag">
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
       </article>
     </div>
   );

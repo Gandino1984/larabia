@@ -545,6 +545,7 @@ const heroItem = (a, authorsMap, extra = {}) => ({
     title_article: a.title_article,
     cover_image_article: a.cover_image_article,
     category_article: a.category_article,
+    tags_article: a.tags_article,
     date_published: a.date_published,
     featured_order: a.featured_order,
     authors: (authorsMap.get(a.id_article) || []).map((u) => u.name_user),

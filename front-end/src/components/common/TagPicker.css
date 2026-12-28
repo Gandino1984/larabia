@@ -1,0 +1,57 @@
+/* magazine-front/src/components/common/TagPicker.css */
+
+.tag-picker__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  border-radius: 8px;
+}
+.tag-picker__list:focus {
+  outline: none;
+}
+.tag-picker__list.has-error {
+  outline: var(--border-w, 1px) solid #c62828;
+  outline-offset: 6px;
+}
+
+/* Names, not actions: they keep their case. */
+.tag-picker__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.35rem 0.95rem;
+  border: var(--border-w, 1px) solid #bdbdbd;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-transform: none;
+  cursor: pointer;
+}
+.tag-picker__tag.is-on {
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+}
+.tag-picker__tag:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+}
+.tag-picker__tag:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  .tag-picker__tag:hover:not(:disabled) {
+    border-color: #000000;
+  }
+}
+
+.tag-picker__count {
+  margin: 0.75rem 0 0;
+  color: #555555;
+  font-size: 0.85rem;
+}

@@ -4,6 +4,17 @@ import dotenv from 'dotenv';
 import config from '../config/environment.js';
 import magazine_metadata_model from '../models/magazine_metadata_model.js';
 
+// What labels an article in an e-mail: its category (unless «general») and its
+// tags — or the magazine's name.
+const emailLabels = (article) => {
+  const category = article.category_article && article.category_article !== 'general'
+    ? [article.category_article === 'terrenito en pluton' ? 'Espacio abierto' : article.category_article]
+    : [];
+  const tags = Array.isArray(article.tags_article) ? article.tags_article : [];
+  const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return [...new Set([...category, ...tags])].map(escape).join(' · ') || BRAND;
+};
+
 dotenv.config();
 
 const BRAND_COLOR = '#111';
@@ -741,7 +752,7 @@ export const sendNewsletterEmail = async (subscriberEmail, subscriberName, artic
         : '';
       return `
         <div style="border:1px solid #e8e8e8; border-radius:10px; padding:24px; margin-bottom:20px; background:#fff;">
-          <p style="margin:0 0 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:#888;">${article.category_article || BRAND}</p>
+          <p style="margin:0 0 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:#888;">${emailLabels(article)}</p>
           <h2 style="margin:0 0 10px; font-size:20px; color:#111; font-family:Georgia,serif; line-height:1.3;">${article.title_article}</h2>
           ${authors ? `<p style="margin:0 0 12px; font-size:13px; color:#666;">Por ${authors}</p>` : ''}
           ${excerpt ? `<p style="margin:0 0 16px; font-size:15px; color:#444; line-height:1.6;">${excerpt}</p>` : ''}

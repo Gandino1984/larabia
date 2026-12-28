@@ -8,6 +8,7 @@ import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdm
 import { isArticleAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
 import { normalizeTranslations, cleanLang } from "../../utils/translations.js";
+import { cleanTags } from '../../utils/tags.js';
 import { isEditorial } from "../../utils/editorialReview.js";
 import { reopenAfterEdit } from "../../utils/review.js";
 
@@ -200,6 +201,8 @@ async function create(req, res) {
         } = req.body;
         const subtitle = cleanSubtitle(subtitle_article);
         if (subtitle.error) return res.status(400).json({ error: subtitle.error, code: 'subtitle_too_long' });
+        const tags = cleanTags(tags_article);
+        if (tags.error) return res.status(400).json({ error: tags.error, code: 'bad_tags' });
 
         if (!title_article || !content_article) {
             return res.status(400).json({
@@ -222,7 +225,7 @@ async function create(req, res) {
             project_id: project_id || null,
             cover_image_article: cover_image_article || null,
             category_article: category_article || 'general',
-            tags_article: tags_article || null,
+            tags_article: tags.value?.length ? tags.value : null,
             date_published: date_published || null,
             status_article: status_article || 'draft',
             featured_article: featured_article || false,
@@ -301,6 +304,8 @@ async function update(req, res) {
         } = req.body;
         const subtitle = cleanSubtitle(subtitle_article);
         if (subtitle.error) return res.status(400).json({ error: subtitle.error, code: 'subtitle_too_long' });
+        const tags = cleanTags(tags_article);
+        if (tags.error) return res.status(400).json({ error: tags.error, code: 'bad_tags' });
 
         const updateData = {};
         if (title_article !== undefined) updateData.title_article = title_article;
@@ -313,7 +318,7 @@ async function update(req, res) {
         if (project_id !== undefined) updateData.project_id = project_id || null;
         if (cover_image_article !== undefined) updateData.cover_image_article = cover_image_article;
         if (category_article !== undefined) updateData.category_article = category_article;
-        if (tags_article !== undefined) updateData.tags_article = tags_article;
+        if (tags.value !== undefined) updateData.tags_article = tags.value.length ? tags.value : null;
         if (date_published !== undefined) updateData.date_published = date_published;
         if (status_article !== undefined) updateData.status_article = status_article;
         if (featured_article !== undefined) updateData.featured_article = featured_article;

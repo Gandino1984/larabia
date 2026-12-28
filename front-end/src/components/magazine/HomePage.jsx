@@ -10,7 +10,7 @@ import SectionPreviews from './SectionPreviews';
 import ScrollHint from '../common/ScrollHint';
 import RollText from '../common/RollText';
 import SubscriberMark from '../common/SubscriberMark';
-import { categoryLabel } from '../../utils/articleFilters';
+import { articleLabels, categoryLabel } from '../../utils/articleFilters';
 import { inSection, sameKey } from '../../utils/sections';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { localDate } from '../../utils/locale';
@@ -356,12 +356,10 @@ function HomePage({ ready = true }) {
   // A Galería exhibition (Admin › Portada mixes them with the stories).
   const isExhibition = isExhibitionSlide(currentArticle);
   const slideKey = currentArticle ? heroKey(currentArticle) : null;
-  // The story's category, translated when it's one of the known ones
-  // ("general" isn't shown)…
-  const category = isExhibition ? null : currentArticle?.category_article;
-  const heroCategory = category && category.toLowerCase() !== 'general' && !HERO_SECTIONS.some((key) => sameKey(key, category))
-    ? categoryLabel(category, t)
-    : null;
+  // The story's tags, translated…
+  const heroLabels = isExhibition ? [] : articleLabels(currentArticle)
+    .filter((label) => !HERO_SECTIONS.some((key) => sameKey(key, label)))
+    .map((label) => categoryLabel(label, t));
   // …and the sections of HERO_SECTIONS it's in (older stories: as their
   // category), named as in the header menu.
   const heroSections = currentArticle && !isExhibition
@@ -378,7 +376,7 @@ function HomePage({ ready = true }) {
   const slideExcerpt = isExhibition ? shortStatement(exhibitionStatement(currentArticle)) : (currentArticle?.excerpt_article ? articleExcerpt(currentArticle, lang) : '');
   const slideBadges = isExhibition
     ? [t('gallery.title', 'Galería')]
-    : [...(heroCategory ? [heroCategory] : []), ...heroSections];
+    : [...heroLabels, ...heroSections];
   const slidePeople = isExhibition
     ? (currentArticle.artist ? [currentArticle.artist] : [])
     : (currentArticle?.authors || []);

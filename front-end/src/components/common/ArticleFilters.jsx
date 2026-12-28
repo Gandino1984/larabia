@@ -1,7 +1,7 @@
 // magazine-front/src/components/common/ArticleFilters.jsx
 //
 // Filter bar for article lists (Artículos section + "Mis publicaciones"):
-// Categoría · Proyecto · Autor/a · Año · Mes · Ordenar, plus "Limpiar
+// Etiqueta · Proyecto · Autor/a · Año · Mes · Ordenar, plus "Limpiar
 // filtros". The options come from the given articles. On small screens the
 // bar folds behind a "Filtros" button. Logic: utils/articleFilters.js.
 import { useMemo, useState } from 'react';
@@ -58,7 +58,7 @@ function ArticleFilters({ articles, filters, onChange, defaultSort = 'newest', t
 
       <div className="article-filters__bar">
         <label className="article-filters__field">
-          <span>{t('filters.category', 'Categoría')}</span>
+          <span>{t('filters.category', 'Etiqueta')}</span>
           <select value={filters.category} onChange={(e) => set('category', e.target.value)}>
             <option value="">{t('filters.allF', 'Todas')}</option>
             {options.categories.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}

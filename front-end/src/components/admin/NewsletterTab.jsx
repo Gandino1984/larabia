@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
+import { articleLabelNames } from '../../utils/articleFilters';
 import axiosInstance from '../../utils/axiosConfig';
 import { Users, Send, CheckSquare, Square, Search } from 'lucide-react';
 import './NewsletterTab.css';
@@ -132,7 +133,7 @@ function NewsletterTab() {
                 <span className="nt-article-info">
                   <span className="nt-article-title">{article.title_article}</span>
                   <span className="nt-article-meta">
-                    {article.category_article} &middot; {article.authors?.map(a => a.name_user).join(', ') || article.author_name}
+                    {articleLabelNames(article, t).map((label) => `${label} · `).join('')}{article.authors?.map(a => a.name_user).join(', ') || article.author_name}
                   </span>
                 </span>
               </button>

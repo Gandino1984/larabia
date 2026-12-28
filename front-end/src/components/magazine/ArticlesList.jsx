@@ -10,7 +10,7 @@ import ArticleEngagementBar from './ArticleEngagementBar';
 import { useDragScroll } from '../../hooks/useDragScroll';
 import ArticleFilters from '../common/ArticleFilters';
 import SubscriberMark from '../common/SubscriberMark';
-import { EMPTY_ARTICLE_FILTERS, applyArticleFilters, countActiveFilters, categoryLabel } from '../../utils/articleFilters';
+import { EMPTY_ARTICLE_FILTERS, applyArticleFilters, countActiveFilters, articleLabels, articleLabelNames } from '../../utils/articleFilters';
 import { inSection, sectionLabel } from '../../utils/sections';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import SectionProjects from './SectionProjects';
@@ -153,10 +153,9 @@ function ArticlesList() {
           normalize(article.title_article).includes(q) ||
           normalize(article.excerpt_article).includes(q) ||
           normalize(article.content_article).includes(q) ||
-          normalize(article.category_article).includes(q) ||
           normalize(article.author_name).includes(q) ||
           article.authors?.some((a) => normalize(a.name_user).includes(q)) ||
-          article.tags_article?.some((tag) => normalize(tag).includes(q))
+          [...articleLabels(article), ...articleLabelNames(article, t)].some((label) => normalize(label).includes(q))
         );
       })
     : orderedArticles;
@@ -220,9 +219,7 @@ function ArticlesList() {
           onError={(e) => { e.target.src = '/logoFondoNegro.jpg'; }}
         />
         <div className="list-badges">
-          {article.category_article && normalize(article.category_article) !== 'general' && (
-            <span className="list-type-badge">{categoryLabel(article.category_article, t)}</span>
-          )}
+          {articleLabelNames(article, t).map((label) => <span key={label} className="list-type-badge">{label}</span>)}
           {article.featured_article && (
             <span className="list-featured-badge">{t('article.detail.featured')}</span>
           )}

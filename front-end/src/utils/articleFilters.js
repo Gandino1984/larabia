@@ -1,7 +1,7 @@
 // magazine-front/src/utils/articleFilters.js
 //
 // Shared filtering + sorting for article lists (the Artículos section and the
-// creator's "Mis publicaciones"): category, project, author, year / month,
+// creator's "Mis publicaciones"): tag (category), project, author, year / month,
 // and the sort order. Pure functions — the UI lives in ArticleFilters.jsx.
 
 export const EMPTY_ARTICLE_FILTERS = {
@@ -13,7 +13,11 @@ export const EMPTY_ARTICLE_FILTERS = {
   sort: ''
 };
 
-// Publication categories: [value, i18n key] (also the creator's category list).
+// Every label an article can carry: [value, i18n key]. Most are TAGS, which
+// the author picks in the creator (ARTICLE_TAGS); three aren't: «Editorial»
+// and «Micro-perfiles» come from the publication's type, and «Espacio abierto»
+// is a section. Those are kept in category_article — as is the only label of
+// articles from before the tags (2026-12-28).
 export const CATEGORIES = [
   ['reportaje', 'editor.category.reportage'], ['multimedia', 'editor.category.multimedia'],
   ['cultura', 'editor.category.culture'], ['sociedad', 'editor.category.society'],
@@ -25,12 +29,11 @@ export const CATEGORIES = [
   ['terrenito en pluton', 'editor.category.microAbierto'],
   ['micro-perfiles', 'editor.category.microperfiles'], ['talleres', 'editor.category.talleres']
 ];
-// The ones offered in the creator's category picker — all of them. Picking
-// «Editorial» there makes the publication an editorial (a content type of its
-// own too, step 4 — back-end utils/editorialReview.js): it used to be offered
-// only as a type, so from «Publica» nobody found it among the categories
-// (2026-12-27).
-export const PICKABLE_CATEGORIES = CATEGORIES;
+const NOT_TAGS = ['editorial', 'micro-perfiles', 'terrenito en pluton'];
+export const ARTICLE_TAGS = CATEGORIES.map(([value]) => value).filter((value) => !NOT_TAGS.includes(value));
+// How many an article carries (the maximum is the server's too: utils/tags.js).
+export const TAGS_MIN = 2;
+export const TAGS_MAX = 3;
 // Former categories that are magazine SECTIONS now (header buttons, chosen
 // apart — utils/sections.js). Older publications may still carry them.
 const SECTION_CATEGORIES = [
@@ -55,6 +58,29 @@ export function categoryLabel(value, t) {
     || (p.includes('terrenito') ? 'editor.category.microAbierto' : null);
   return key ? t(key) : value;
 }
+
+const asTag = (value) => ARTICLE_TAGS.find((tag) => plainCategory(tag) === plainCategory(value));
+const storedTags = (article) => {
+  let tags = article?.tags_article;
+  if (typeof tags === 'string') { try { tags = JSON.parse(tags); } catch { tags = null; } }
+  return Array.isArray(tags) ? tags.filter((tag) => typeof tag === 'string' && tag) : [];
+};
+
+/** Everything that labels an article: its category (unless «general») and its tags. */
+export function articleLabels(article) {
+  const category = article?.category_article;
+  const all = [...(category && plainCategory(category) !== 'general' ? [category] : []), ...storedTags(article)];
+  return all.filter((value, i) => all.findIndex((v) => plainCategory(v) === plainCategory(value)) === i);
+}
+/** The same, as readers see them in their language. */
+export const articleLabelNames = (article, t) => articleLabels(article).map((value) => categoryLabel(value, t));
+
+/** For the creator: the article's tags (an older one's category, if it's a tag now)… */
+export const startingTags = (article) => articleLabels(article)
+  .map((value) => asTag(value) || (storedTags(article).includes(value) ? value : null))
+  .filter(Boolean).slice(0, TAGS_MAX);
+/** …and what stays as its category. */
+export const startingCategory = (article) => (asTag(article?.category_article) ? 'general' : article?.category_article || 'general');
 
 /** Value used for "articles without a project" in the project filter. */
 export const NO_PROJECT = 'none';
@@ -85,7 +111,7 @@ export function buildFilterOptions(articles, filters = EMPTY_ARTICLE_FILTERS) {
   let withoutProject = false;
 
   for (const a of articles) {
-    if (a.category_article) categories.add(a.category_article);
+    articleLabels(a).forEach((label) => categories.add(label));
     if (a.project_id) projects.set(String(a.project_id), a.project_title || `#${a.project_id}`);
     else withoutProject = true;
     for (const au of articleAuthors(a)) if (!authors.has(au.id)) authors.set(au.id, au.name);
@@ -118,7 +144,7 @@ export const countActiveFilters = (f) =>
 /** Filter + sort. `defaultSort` applies when the user hasn't picked one. */
 export function applyArticleFilters(articles, f, defaultSort = 'newest') {
   const filtered = articles.filter((a) => {
-    if (f.category && a.category_article !== f.category) return false;
+    if (f.category && !articleLabels(a).some((label) => plainCategory(label) === plainCategory(f.category))) return false;
     if (f.project) {
       if (f.project === NO_PROJECT ? !!a.project_id : String(a.project_id) !== f.project) return false;
     }

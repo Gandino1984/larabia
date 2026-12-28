@@ -12,7 +12,7 @@ import { useAuth } from '../../../app_context/AuthContext';
 import { useUI } from '../../../app_context/UIContext';
 import { useMagazine } from '../../../app_context/MagazineContext';
 import { localDate } from '../../../utils/locale';
-import { categoryLabel } from '../../../utils/articleFilters';
+import { articleLabelNames } from '../../../utils/articleFilters';
 import { isExhibitionSlide, heroKey, heroImageUrl } from '../../../utils/heroItems';
 import { exhibitionTitle } from '../../gallery/galleryUtils';
 import './AdminHeroTab.css';
@@ -139,7 +139,7 @@ function AdminHeroTab() {
       t('gallery.worksCount', { count: a.pieces_count })
     ]
     : [
-      a.category_article && a.category_article !== 'general' ? categoryLabel(a.category_article, t) : null,
+      articleLabelNames(a, t).join(', ') || null,
       a.date_published ? localDate(a.date_published, { day: 'numeric', month: 'short', year: 'numeric' }) : null,
       (a.authors?.length ? a.authors.join(', ') : a.author_name) || null
     ]).filter(Boolean).join(' · ');

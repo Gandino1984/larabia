@@ -7,7 +7,7 @@ import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
 import ArticleEngagementBar from './ArticleEngagementBar';
 import SubscriberMark from '../common/SubscriberMark';
-import { categoryLabel } from '../../utils/articleFilters';
+import { articleLabelNames } from '../../utils/articleFilters';
 import { projectTypeLabel } from '../../utils/projectKinds';
 import { articleTitle, articleSubtitle, articleExcerpt, articleProjectTitle } from '../../utils/contentLang';
 import { localDate } from '../../utils/locale';
@@ -24,7 +24,6 @@ function CardAuthorAvatar({ author }) {
   return <SubscriberMark userId={author?.id_user}>{avatar}</SubscriberMark>;
 }
 
-const normalize = (s) => s?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') ?? '';
 
 function ArticleCard({ article, typeBadge, featuredBadge }) {
   const { t, i18n } = useTranslation();
@@ -85,22 +84,20 @@ function ArticleCard({ article, typeBadge, featuredBadge }) {
         />
         {(() => {
           // Prefer an explicit type badge (e.g. the project's type); otherwise
-          // fall back to the article's category (hidden when it's "general").
-          const typeLabel = typeBadge
-            ? projectTypeLabel(typeBadge, t)
-            : (article.category_article && normalize(article.category_article) !== 'general'
-                ? categoryLabel(article.category_article, t)
-                : null);
+          // fall back to the article's tags (utils/articleFilters.js).
+          const labels = typeBadge
+            ? [projectTypeLabel(typeBadge, t)]
+            : articleLabelNames(article, t);
           const isFeatured = featuredBadge || article.featured_article;
-          if (!typeLabel && !isFeatured) return null;
+          if (!labels.length && !isFeatured) return null;
           return (
             <div className="article-badges">
               {isFeatured && (
                 <span className="article-badge article-featured-badge">{t('article.detail.featured')}</span>
               )}
-              {typeLabel && (
-                <span className="article-badge article-category">{typeLabel}</span>
-              )}
+              {labels.map((label) => (
+                <span key={label} className="article-badge article-category">{label}</span>
+              ))}
             </div>
           );
         })()}

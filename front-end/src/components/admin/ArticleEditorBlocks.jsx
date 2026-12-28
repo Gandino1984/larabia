@@ -26,7 +26,8 @@ import ArticleFilters from '../common/ArticleFilters';
 import SectionPicker from '../common/SectionPicker';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sectionsOf, requestedSectionsOf, sameKey, sectionList } from '../../utils/sections';
-import { CATEGORIES, PICKABLE_CATEGORIES, EMPTY_ARTICLE_FILTERS, applyArticleFilters, categoryLabelKey, categoryLabel as categoryName } from '../../utils/articleFilters';
+import { TAGS_MIN, TAGS_MAX, EMPTY_ARTICLE_FILTERS, applyArticleFilters, articleLabelNames, startingTags, startingCategory } from '../../utils/articleFilters';
+import TagPicker from '../common/TagPicker';
 // The shared client: it sends the signed session (utils/axiosConfig.js). A
 // bare axios sent only x-user-id, which the server refuses since sessions are
 // signed — the creator's projects (list, create, save, cover, review, delete)
@@ -68,7 +69,7 @@ const isBlockComplete = (block) => {
 // A line under the title of an article or a project (back-end utils/subtitle.js).
 const SUBTITLE_MAX = 100;
 const EMPTY_WIZARD_PROJECT = { title_project: '', subtitle_project: '', description_project: '', type_project: '', format_project: '', sections: [], translations_project: {} };
-const TOTAL_STEPS = 6;
+const TOTAL_STEPS = 5;
 
 function ArticleEditorBlocks() {
   const { currentUser, isArticleAuthor, isSuperAdmin, canPublishDirectly, canCreateContent } = useAuth();
@@ -170,6 +171,7 @@ function ArticleEditorBlocks() {
     subtitle_article: '',
     excerpt_article: '',
     category_article: 'general',
+    tags_article: [],
     authors: [currentUser?.id_user].filter(Boolean),
     project_id: '',
     status_article: 'draft',
@@ -255,7 +257,7 @@ function ArticleEditorBlocks() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showEditor, editorPreset, openEditorToEdit]);
 
-  // The content mark (step 5) clears as soon as there is some content.
+  // The content mark (step 4) clears as soon as there is some content.
   useEffect(() => {
     if (blocks.some(isBlockComplete)) clearFieldError('content');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -295,7 +297,8 @@ function ArticleEditorBlocks() {
         title_article: selectedArticle.title_article,
         subtitle_article: selectedArticle.subtitle_article || '',
         excerpt_article: selectedArticle.excerpt_article || '',
-        category_article: selectedArticle.category_article || 'general',
+        category_article: startingCategory(selectedArticle),
+        tags_article: startingTags(selectedArticle),
         authors: authorIds,
         project_id: selectedArticle.project_id || '',
         status_article: selectedArticle.status_article,
@@ -854,6 +857,8 @@ function ArticleEditorBlocks() {
   // What still blocks a step: the field at fault and why (null when it's
   // complete). Steps 1–3 gate the "Next" button; content is only required to
   // publish.
+  // An editorial or a micro-perfil is labelled by its type: no tags.
+  const usesTags = !['editorial', 'microperfil'].includes(articleContentType);
   const stepProblem = (n) => {
     const problem = (field, message) => ({ field, message });
     if (n === 1) {
@@ -869,19 +874,21 @@ function ArticleEditorBlocks() {
       return editingArticle ? null
         : problem('project_mode', t('editor.wizard.need.projectMode', 'Elige si la publicación va en un proyecto nuevo, en uno existente o en ninguno'));
     }
-    if (n === 2) {
+    if (n === 3) {
       if (projectMode === 'new' && !wizardProject.type_project) {
         return problem('project_type', t('editor.wizard.need.projectType', 'Elige el tipo del proyecto'));
       }
-      if (!editingArticle && (!formData.category_article || formData.category_article === 'general')) {
-        return problem('category_article', t('editor.wizard.need.category', 'Elige la categoría de la publicación'));
+      // Something already published from before the tags can be corrected
+      // without choosing them.
+      if (usesTags && formData.tags_article.length < TAGS_MIN && editingArticle?.status_article !== 'published') {
+        return problem('tags_article', t('tags.need', { min: TAGS_MIN, defaultValue: 'Elige al menos {{min}} etiquetas' }));
       }
       if (formData.authors.length === 0) {
         return problem('authors', t('editor.wizard.need.authors', 'Añade al menos una autora o autor'));
       }
       return null;
     }
-    if (n === 3) {
+    if (n === 2) {
       if (!formData.title_article.trim()) return problem('title_article', t('editor.wizard.need.title', 'Escribe un título'));
       if (formData.title_article.length > 200) {
         return problem('title_article', t('editor.wizard.need.titleLong', { count: formData.title_article.length, defaultValue: 'El título es demasiado largo ({{count}}/200 caracteres)' }));
@@ -904,7 +911,7 @@ function ArticleEditorBlocks() {
     project_title: 'pub-project-title',
     project_id: 'pub-project',
     project_type: 'pub-project-type',
-    category_article: 'pub-category',
+    tags_article: 'pub-tags',
     authors: 'pub-add-author',
     title_article: 'title',
     subtitle_article: 'subtitle',
@@ -988,7 +995,7 @@ function ArticleEditorBlocks() {
   // complete (any step while editing a saved publication).
   const canVisitStep = (n) => !!editingArticle || [1, 2, 3].filter(k => k < n).every(k => !stepIssue(k));
 
-  // Step 4: changing the content type clears content that isn't of that type.
+  // Step 3: changing the content type clears content that isn't of that type.
   const chooseContentType = (type) => {
     clearFieldError('content');
     if (type === articleContentType) return;
@@ -1015,21 +1022,6 @@ function ArticleEditorBlocks() {
     setArticleContentType(type);
     clearMicroPerfilCategory();
     clearEditorialCategory();
-  };
-
-  // Step 2's category picker. «Editorial» makes it an editorial (as the type
-  // card of step 4 does: no project, no sections — with the same warnings);
-  // another category on an editorial makes it a plain article again (same
-  // blocks, nothing lost).
-  const handleCategoryChange = (e) => {
-    const { value } = e.target;
-    if (value === 'editorial') {
-      chooseContentType('editorial');
-      clearFieldError('category_article');
-      return;
-    }
-    if (articleContentType === 'editorial') chooseContentType('regular');
-    handleInputChange(e);
   };
 
   const handleWizardProjectCoverChange = (e) => {
@@ -1095,9 +1087,9 @@ function ArticleEditorBlocks() {
   //   'review'        — the president sends it to the others' review
   //   'update-review' — the president saves changes and asks for their review
   const saveArticle = async (intent) => {
-    // A new publication needs its project (step 1) and a title (step 3) even as
+    // A new publication needs its project (step 1) and a title (step 2) even as
     // a draft; publishing needs every step complete plus some content.
-    const required = intent === 'draft' ? [1, 3] : [1, 2, 3];
+    const required = intent === 'draft' ? [1, 2] : [1, 2, 3];
     for (const n of required) {
       const problem = stepProblem(n);
       if (problem) {
@@ -1108,7 +1100,7 @@ function ArticleEditorBlocks() {
     if (intent !== 'draft') {
       const issue = contentIssue();
       if (issue) {
-        flagProblem('content', issue, 5);
+        flagProblem('content', issue, 4);
         return;
       }
     }
@@ -1146,6 +1138,7 @@ function ArticleEditorBlocks() {
       const targetStatus = publishNow ? 'published' : (intent === 'update' || intent === 'update-review') ? currentStatus : 'draft';
       const articleData = {
         ...formData,
+        tags_article: usesTags ? formData.tags_article : [],
         // The president asks for the review of their changes.
         ...(presidentReview && intent === 'update-review' ? { send_to_review: true } : {}),
         // The legacy primary author is whoever signs first (a super admin may
@@ -1394,7 +1387,8 @@ function ArticleEditorBlocks() {
       title_article: article.title_article,
       subtitle_article: article.subtitle_article || '',
       excerpt_article: article.excerpt_article || '',
-      category_article: article.category_article || 'general',
+      category_article: startingCategory(article),
+      tags_article: startingTags(article),
       authors: authorIds,
       project_id: article.project_id || '',
       status_article: article.status_article,
@@ -1447,6 +1441,7 @@ function ArticleEditorBlocks() {
       subtitle_article: '',
       excerpt_article: '',
       category_article: 'general',
+      tags_article: [],
       authors: [currentUser?.id_user].filter(Boolean),
       project_id: '',
       status_article: 'draft',
@@ -1535,11 +1530,10 @@ function ArticleEditorBlocks() {
 
   const STEPS = [
     { n: 1, short: t('editor.wizard.step.project', 'Inicio'), long: t('editor.wizard.step.projectLong', 'Idioma y proyecto') },
-    { n: 2, short: t('editor.wizard.step.classification', 'Clasificación'), long: t('editor.wizard.step.classificationLong', 'Clasificación y autoras/es') },
-    { n: 3, short: t('editor.wizard.step.basics', 'Portada y título'), long: t('editor.wizard.step.basicsLong', 'Portada, título y extracto') },
-    { n: 4, short: t('editor.wizard.step.type', 'Tipo'), long: t('editor.wizard.step.typeLong', 'Tipo de contenido') },
-    { n: 5, short: t('editor.wizard.step.content', 'Contenido'), long: t('editor.wizard.step.contentLong', 'Contenido') },
-    { n: 6, short: t('editor.wizard.step.review', 'Publicar'), long: t('editor.wizard.step.reviewLong', 'Revisar y publicar') }
+    { n: 2, short: t('editor.wizard.step.basics', 'Portada y título'), long: t('editor.wizard.step.basicsLong', 'Portada, título y extracto') },
+    { n: 3, short: t('editor.wizard.step.classification', 'Tipo y etiquetas'), long: t('editor.wizard.step.classificationLong', 'Tipo, etiquetas y autoras/es') },
+    { n: 4, short: t('editor.wizard.step.content', 'Contenido'), long: t('editor.wizard.step.contentLong', 'Contenido') },
+    { n: 5, short: t('editor.wizard.step.review', 'Publicar'), long: t('editor.wizard.step.reviewLong', 'Revisar y publicar') }
   ];
   const CONTENT_TYPES = [
     { key: 'regular', Icon: FileText, title: t('editor.contentType.regular'), desc: t('editor.wizard.type.regularDesc', 'Texto, imágenes y vídeos organizados en bloques.') },
@@ -1553,8 +1547,6 @@ function ArticleEditorBlocks() {
   const isEditorialType = articleContentType === 'editorial';
 
   const status = editingArticle?.status_article || 'draft';
-  // In review or published: it can't become an editorial nor stop being one.
-  const editorialLocked = !!editingArticle && status !== 'draft';
   const statusLabel = (s) => (
     s === 'published' ? t('editor.status.published')
       : s === 'pending_approval' ? t('editor.review.statusShort')
@@ -1568,10 +1560,6 @@ function ArticleEditorBlocks() {
     || selectedProject.author_id === currentUser?.id_user
     || selectedProject.authors?.some(a => a.id_user === currentUser?.id_user)
   );
-  const categoryLabel = (() => {
-    const key = categoryLabelKey(formData.category_article);
-    return key ? t(key) : (formData.category_article || t('editor.category.general'));
-  })();
   const publishIssues = [1, 2, 3].map(stepIssue).filter(Boolean);
   const pendingContent = contentIssue();
   if (pendingContent) publishIssues.push(pendingContent);
@@ -1767,7 +1755,7 @@ function ArticleEditorBlocks() {
       <p className="pub-step-note">
         {t('editorial.editor.projectNote', 'Estás escribiendo una editorial: no va en ningún proyecto. Se publica en Editorial cuando la aprueban todos los super admins.')}
       </p>
-      <button type="button" className="pub-link" onClick={() => setStep(4)}>
+      <button type="button" className="pub-link" onClick={() => setStep(3)}>
         {t('editorial.editor.changeType', 'Cambiar el tipo de publicación')}
       </button>
     </>
@@ -1963,9 +1951,45 @@ function ArticleEditorBlocks() {
     </>
   );
 
-  // ---- Step 2: classification + authors ----------------------------------
+  // ---- Step 3: the content type comes first -----------------------------
+  const typeChoice = (
+    <fieldset className="pub-fieldset">
+      <legend>{t('editor.wizard.step.typeLong', 'Tipo de contenido')}</legend>
+      <p className="pub-step-hint">{t('editor.wizard.typeHint', 'Elige cómo se va a leer tu publicación.')}</p>
+      <div className="pub-choice-grid pub-choice-grid--3">
+        {CONTENT_TYPES.map(({ key, Icon, title, desc }) => {
+          // In review or published, a publication doesn't become an editorial
+          // nor stops being one (the server refuses it too).
+          const locked = !!editingArticle && status !== 'draft' && key !== articleContentType
+            && (key === 'editorial' || isEditorialType);
+          return (
+          <button
+            key={key}
+            type="button"
+            className={`pub-choice ${articleContentType === key ? 'is-selected' : ''}`}
+            onClick={() => chooseContentType(key)}
+            aria-pressed={articleContentType === key}
+            disabled={locked}
+            title={locked ? t('editorial.editor.typeLocked', 'Pásala a borrador para cambiar entre editorial y otro tipo.') : undefined}
+          >
+            <Icon size={28} />
+            <span className="pub-choice__title">{title}</span>
+            <span className="pub-choice__desc">{desc}</span>
+          </button>
+          );
+        })}
+      </div>
+      {isEditorialType && (
+        <p className="pub-step-note">{t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')}</p>
+      )}
+    </fieldset>
+  );
+
+  // ---- Step 3: type, tags, sections, authors -----------------------------
   const stepClassification = (
     <>
+      {typeChoice}
+
       {projectMode === 'new' && (
         <fieldset className="pub-fieldset">
           <legend>{t('editor.wizard.projectClassification', 'Clasificación del proyecto')}</legend>
@@ -1992,8 +2016,8 @@ function ArticleEditorBlocks() {
                 onChange={(e) => {
                   const format = e.target.value;
                   setWizardProject(prev => ({ ...prev, format_project: format }));
-                  // A comic project suggests the comic content type (step 4).
-                  if (format === 'cómic' && !blocks.some(isBlockComplete)) setArticleContentType('cómic');
+                  // A comic project suggests the comic type, if none was picked.
+                  if (format === 'cómic' && articleContentType === 'regular' && !blocks.some(isBlockComplete)) setArticleContentType('cómic');
                 }}
                 className={!wizardProject.format_project ? 'select-placeholder' : ''}
               >
@@ -2018,42 +2042,21 @@ function ArticleEditorBlocks() {
         </fieldset>
       )}
 
+      {usesTags && (
       <fieldset className="pub-fieldset">
-        <legend>{t('editor.wizard.publicationCategory', 'Categoría de la publicación')}</legend>
-        <div className="form-group">
-          <select
-            id="pub-category"
-            name="category_article"
-            value={formData.category_article}
-            onChange={handleCategoryChange}
-            disabled={articleContentType === 'microperfil' || (isEditorialType && editorialLocked)}
-            title={articleContentType === 'microperfil' ? t('editor.microperfil.categoryLocked')
-              : isEditorialType && editorialLocked ? t('editorial.editor.typeLocked', 'Pásala a borrador para cambiar entre editorial y otro tipo.') : undefined}
-            className={`${formData.category_article === 'general' ? 'select-placeholder' : ''} ${fieldErrors.category_article ? 'input-error' : ''}`}
-            aria-label={t('editor.wizard.publicationCategory', 'Categoría de la publicación')}
-            aria-invalid={!!fieldErrors.category_article}
-          >
-            <option value="general">{editingArticle ? t('editor.category.general') : t('editor.wizard.pickCategory', 'Elige una categoría…')}</option>
-            {PICKABLE_CATEGORIES.map(([value, key]) => (
-              // In review or published, it doesn't become an editorial (the
-              // server refuses it too).
-              <option key={value} value={value} disabled={value === 'editorial' && !isEditorialType && editorialLocked}>{t(key)}</option>
-            ))}
-            {/* A category that is now a section (Internacional…) on an older
-                publication — or an editorial's — : keep it so saving doesn't
-                change it. */}
-            {formData.category_article !== 'general' && !PICKABLE_CATEGORIES.some(([value]) => value === formData.category_article) && (
-              <option value={formData.category_article}>
-                {categoryLabelKey(formData.category_article) ? t(categoryLabelKey(formData.category_article)) : formData.category_article}
-              </option>
-            )}
-          </select>
-          {fieldErrors.category_article && <span className="field-error-msg" role="alert">{fieldErrors.category_article}</span>}
-        </div>
-        {isEditorialType && (
-          <p className="pub-step-note">{t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')}</p>
-        )}
+        <legend>{t('tags.label', 'Etiquetas')}</legend>
+        <p className="pub-step-hint">
+          {t('tags.hint', { min: TAGS_MIN, max: TAGS_MAX, defaultValue: 'Dicen de un vistazo de qué va la publicación. Elige entre {{min}} y {{max}}.' })}
+        </p>
+        <TagPicker
+          id="pub-tags"
+          value={formData.tags_article}
+          onChange={(tags_article) => { setFormData(prev => ({ ...prev, tags_article })); clearFieldError('tags_article'); }}
+          invalid={!!fieldErrors.tags_article}
+        />
+        {fieldErrors.tags_article && <span className="field-error-msg" role="alert">{fieldErrors.tags_article}</span>}
       </fieldset>
+      )}
 
       {/* An editorial is published in Editorial only: no sections. */}
       {!isEditorialType && (
@@ -2139,7 +2142,7 @@ function ArticleEditorBlocks() {
     </>
   );
 
-  // ---- Step 3: cover, title, excerpt -------------------------------------
+  // ---- Step 2: cover, title, excerpt -------------------------------------
   const stepBasics = (
     <>
       <div className="form-group full-width cover-image-group">
@@ -2240,46 +2243,13 @@ function ArticleEditorBlocks() {
     </>
   );
 
-  // ---- Step 4: content type ----------------------------------------------
-  const stepType = (
-    <>
-      <p className="pub-step-hint">{t('editor.wizard.typeHint', 'Elige cómo se va a leer tu publicación.')}</p>
-      <div className="pub-choice-grid pub-choice-grid--3">
-        {CONTENT_TYPES.map(({ key, Icon, title, desc }) => {
-          // In review or published, a publication doesn't become an editorial
-          // nor stops being one (the server refuses it too).
-          const locked = !!editingArticle && status !== 'draft' && key !== articleContentType
-            && (key === 'editorial' || isEditorialType);
-          return (
-          <button
-            key={key}
-            type="button"
-            className={`pub-choice ${articleContentType === key ? 'is-selected' : ''}`}
-            onClick={() => chooseContentType(key)}
-            aria-pressed={articleContentType === key}
-            disabled={locked}
-            title={locked ? t('editorial.editor.typeLocked', 'Pásala a borrador para cambiar entre editorial y otro tipo.') : undefined}
-          >
-            <Icon size={28} />
-            <span className="pub-choice__title">{title}</span>
-            <span className="pub-choice__desc">{desc}</span>
-          </button>
-          );
-        })}
-      </div>
-      {isEditorialType && (
-        <p className="pub-step-note">{t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')}</p>
-      )}
-    </>
-  );
-
-  // ---- Step 5: content ---------------------------------------------------
+  // ---- Step 4: content ---------------------------------------------------
   const stepContent = (
     <>
       <p className="pub-step-hint">
         {CONTENT_TYPES.find(c => c.key === articleContentType)?.title}
         {' · '}
-        <button type="button" className="pub-link" onClick={() => setStep(4)}>
+        <button type="button" className="pub-link" onClick={() => setStep(3)}>
           {t('editor.wizard.changeType', 'Cambiar tipo')}
         </button>
       </p>
@@ -2409,11 +2379,20 @@ function ArticleEditorBlocks() {
           {reviewProjectName}
           <button type="button" className="pub-link" onClick={() => setStep(1)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
         </dd>
-        <dt>{t('editor.category.label')}</dt>
+        <dt>{t('editor.wizard.step.typeLong', 'Tipo de contenido')}</dt>
         <dd>
-          {categoryLabel}
-          <button type="button" className="pub-link" onClick={() => setStep(2)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
+          {CONTENT_TYPES.find(c => c.key === articleContentType)?.title}
+          <button type="button" className="pub-link" onClick={() => setStep(3)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
         </dd>
+        {usesTags && (
+          <>
+            <dt>{t('tags.label', 'Etiquetas')}</dt>
+            <dd>
+              {articleLabelNames(formData, t).join(', ') || '—'}
+              <button type="button" className="pub-link" onClick={() => setStep(3)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
+            </dd>
+          </>
+        )}
         <dt>{t('sections.review.label', 'Secciones')}</dt>
         {isEditorialType ? (
           <dd>{t('editorial.editor.reviewSection', 'Editorial (Más › Editorial)')}</dd>
@@ -2423,7 +2402,7 @@ function ArticleEditorBlocks() {
           {!isSuperAdmin && formData.sections.length > 0 && !sameSections(formData.sections, editingArticle ? sectionsOf(editingArticle) : []) && (
             <> · {t('sections.review.pending', 'pendiente de aprobación')}</>
           )}
-          <button type="button" className="pub-link" onClick={() => setStep(2)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
+          <button type="button" className="pub-link" onClick={() => setStep(3)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
         </dd>
         )}
         <dt>{t('editor.authors.label')}</dt>
@@ -2438,7 +2417,7 @@ function ArticleEditorBlocks() {
         <dd>
           {formData.title_article || '—'}
           {formData.subtitle_article && <span className="pub-review__subtitle">{formData.subtitle_article}</span>}
-          <button type="button" className="pub-link" onClick={() => setStep(3)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
+          <button type="button" className="pub-link" onClick={() => setStep(2)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
         </dd>
         <dt>{t('editor.wizard.coverLabel', 'Imagen de portada')}</dt>
         <dd>
@@ -2446,12 +2425,10 @@ function ArticleEditorBlocks() {
             ? <img src={coverImagePreview} alt="" className="pub-review__cover" />
             : t('editor.wizard.review.noCover', 'Sin portada')}
         </dd>
-        <dt>{t('editor.wizard.step.typeLong', 'Tipo de contenido')}</dt>
-        <dd>{CONTENT_TYPES.find(c => c.key === articleContentType)?.title}</dd>
         <dt>{t('editor.wizard.step.content', 'Contenido')}</dt>
         <dd>
           {reviewContent}
-          <button type="button" className="pub-link" onClick={() => setStep(5)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
+          <button type="button" className="pub-link" onClick={() => setStep(4)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
         </dd>
         <dt>{t('editor.status.label')}</dt>
         <dd>
@@ -2716,11 +2693,10 @@ function ArticleEditorBlocks() {
                 <h2 id="pub-step-title" className="pub-step-title">{STEPS[step - 1].long}</h2>
               </div>
               {step === 1 && stepProject}
-              {step === 2 && stepClassification}
-              {step === 3 && stepBasics}
-              {step === 4 && stepType}
-              {step === 5 && stepContent}
-              {step === 6 && stepReview}
+              {step === 2 && stepBasics}
+              {step === 3 && stepClassification}
+              {step === 4 && stepContent}
+              {step === 5 && stepReview}
             </section>
 
             <div className="pub-wizard-footer">
@@ -2793,7 +2769,7 @@ function ArticleEditorBlocks() {
                       <h4>{article.title_article}</h4>
                       <p className="article-meta">
                         <span className={`status status-${article.status_article}`}>{statusLabel(article.status_article)}</span>
-                        <span className="category-badge">{categoryName(article.category_article, t)}</span>
+                        {articleLabelNames(article, t).map((label) => <span key={label} className="category-badge">{label}</span>)}
                       </p>
                       {/* In review: how many super admins have approved it. */}
                       {article.status_article === 'pending_approval' && article.review_state && (

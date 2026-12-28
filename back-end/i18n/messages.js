@@ -509,6 +509,8 @@ export const MESSAGES = {
     "La URL de la imagen es obligatoria para paneles de cómic": { en: "Comic panels need the image’s URL", eu: "Komiki-panelek irudiaren URLa behar dute" },
     "La URL del iframe es obligatoria para bloques de iframe": { en: "Iframe blocks need the iframe’s URL", eu: "Iframe-blokeek iframearen URLa behar dute" },
     "La URL del iframe es obligatoria para paneles de cómic de tipo iframe": { en: "Iframe comic panels need the iframe’s URL", eu: "Iframe motako komiki-panelek iframearen URLa behar dute" },
+    "Las etiquetas no son válidas": { en: "The tags aren't valid", eu: "Etiketak ez dira baliozkoak" },
+    "Una publicación lleva como mucho 3 etiquetas": { en: "A publication has at most 3 tags", eu: "Argitalpen batek gehienez 3 etiketa ditu" },
     "La categoría es obligatoria": { en: "The category is required", eu: "Kategoria derrigorrezkoa da" },
     "La contraseña actual debe tener exactamente 4 dígitos": { en: "The current password must have exactly 4 digits", eu: "Egungo pasahitzak 4 digitu izan behar ditu zehazki" },
     "La contraseña actual es incorrecta": { en: "The current password is wrong", eu: "Egungo pasahitza okerra da" },
