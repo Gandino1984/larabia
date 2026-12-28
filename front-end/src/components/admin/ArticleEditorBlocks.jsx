@@ -1,12 +1,12 @@
 // magazine-front/src/components/admin/ArticleEditorBlocks.jsx
 import { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app_context/AuthContext';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import {
-  Plus, Save, ArrowLeft, Edit, Trash2, FileText, Image as ImageIcon, Video,
+  Plus, Save, ArrowLeft, FileText, Image as ImageIcon, Video,
   X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink, Newspaper, UserCheck, Languages
 } from 'lucide-react';
 import TextBlock from './blocks/TextBlock';
@@ -21,9 +21,8 @@ import MicroPerfilEditor, { AUDIO_CAPTION_MAX } from './MicroPerfilEditor';
 // Paisaje sonoro editor (engine + 4 converters + d3-geo): loaded on demand.
 const PaisajeEditor = lazy(() => import('../../paisaje/integration/PaisajeEditor'));
 import LoadFailBoundary from '../common/LoadFailBoundary';
-import SectionPicker from '../common/SectionPicker';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
-import { sectionsOf, requestedSectionsOf, sameKey, sectionList } from '../../utils/sections';
+import { sectionsOf, requestedSectionsOf, sameSections, sectionList, startingSections } from '../../utils/sections';
 import { TAGS_MIN, TAGS_MAX, EMPTY_ARTICLE_FILTERS, applyArticleFilters, articleLabelNames, startingTags, startingCategory } from '../../utils/articleFilters';
 import TagPicker from '../common/TagPicker';
 // The shared client: it sends the signed session (utils/axiosConfig.js). A
@@ -36,10 +35,12 @@ import useDraftAutosave from './useDraftAutosave';
 import MyPublications, { SEE_ALL } from './MyPublications';
 import { adminImageUrl } from './permissions/AdminKit';
 import RelatedPicker, { relatedOf } from './RelatedPicker';
+import ProjectEditor from './ProjectEditor';
+import SectionsField from './SectionsField';
+import AuthorsField from './AuthorsField';
 import { CoverFrame, Fold, GrowingText, useCurtain, useStage } from './CineKit';
 import './ArticleEditorBlocks.css';
 import './CreatorCine.css';
-import { userPhotoUrl } from '../../utils/userPhoto';
 
 // Decide which editor UI to show for an article: comic panels win, then the
 // category-driven micro-perfil format, otherwise the regular block editor.
@@ -52,9 +53,6 @@ const detectContentType = (blocks, category) => {
   if ((category || '').toLowerCase() === 'micro-perfiles') return 'microperfil';
   return 'regular';
 };
-
-// Project classification options (new-project step + edit-project modal):
-// utils/projectKinds.js.
 
 // A line under the title of an article or a project (back-end utils/subtitle.js).
 const SUBTITLE_MAX = 100;
@@ -125,48 +123,6 @@ function ArticleEditorBlocks() {
   // Magazine sections (header buttons) a publication also appears in —
   // approved by a super admin (utils/sections.js).
   const sectionCatalog = useSectionCatalog();
-  // What the section picker starts with for an article / a project: its
-  // author edits what they asked for while it's pending; a super admin, the
-  // approved sections.
-  const startingSections = (pub) => {
-    const asked = requestedSectionsOf(pub);
-    return !isSuperAdmin && asked !== null ? asked : sectionsOf(pub);
-  };
-  const sameSections = (a, b) => a.length === b.length && a.every((k) => b.some((x) => sameKey(x, k)));
-  // Under a section picker: who decides, and what readers see meanwhile.
-  const sectionsNote = (pub, value) => {
-    const live = pub ? sectionsOf(pub) : [];
-    const asked = pub ? requestedSectionsOf(pub) : null;
-    const published = !!pub && (pub.status_article ?? pub.status_project) === 'published';
-    const none = t('sections.none', 'ninguna');
-    // Super admins place it in sections directly (the content itself goes
-    // through the review of every super admin).
-    if (isSuperAdmin) {
-      return asked !== null ? (
-        <p className="pub-step-note">
-          {t('sections.editor.requestedBy', {
-            list: sectionList(asked, sectionCatalog, none),
-            defaultValue: 'Su autora o autor pidió: {{list}}. Puedes aprobarlo en Admin › Pendientes o dejar marcadas aquí las secciones definitivas.'
-          })}
-        </p>
-      ) : null;
-    }
-    return (
-      <>
-        <p className="pub-step-note">
-          {t('sections.editor.approvalNote', 'Las secciones las valida el equipo de edición antes de publicarlas; si no encajan, pueden cambiarlas.')}
-        </p>
-        {published && !sameSections(value, live) && (
-          <p className="pub-step-note">
-            {t('sections.editor.pendingChange', {
-              list: sectionList(live, sectionCatalog, none),
-              defaultValue: 'Ahora aparece en: {{list}}. Tu cambio quedará pendiente hasta que se apruebe.'
-            })}
-          </p>
-        )}
-      </>
-    );
-  };
   const [formData, setFormData] = useState({
     title_article: '',
     subtitle_article: '',
@@ -185,49 +141,29 @@ function ArticleEditorBlocks() {
     translations_article: {}
   });
   const mainLang = baseLang(formData.lang_article);
-  const [selectedAuthorToAdd, setSelectedAuthorToAdd] = useState('');
   const [coverImageFile, setCoverImageFile] = useState(null);
   const [coverImagePreview, setCoverImagePreview] = useState(null);
-  // Project cover image (separate from the article cover above).
-  const [projectCoverFile, setProjectCoverFile] = useState(null);
-  const [projectCoverPreview, setProjectCoverPreview] = useState(null);
   const [blocks, setBlocks] = useState([]);
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [projects, setProjects] = useState([]);
   const [selectedProjectFormat, setSelectedProjectFormat] = useState(null);
   const [articleContentType, setArticleContentType] = useState('regular');
-  const [showProjectModal, setShowProjectModal] = useState(false);
-  // null = creating a new project; an id = editing/continuing an existing draft.
-  const [editingProjectId, setEditingProjectId] = useState(null);
-  // Articles (incl. comics) that belong to the project being edited, so the
-  // author can jump straight into editing their panels in the article creator.
-  const [projectArticles, setProjectArticles] = useState([]);
+  // The project being edited, in the creator's place (ProjectEditor.jsx).
+  // Opened from its own page («Editar proyecto»), closing it goes back there.
+  const [projectOpen, setProjectOpen] = useState(editorProjectToEdit);
+  const projectFromPage = useRef(!!editorProjectToEdit);
+  const projectOpenedAt = useRef(null); // how far down step 1 was
   // «Mis publicaciones»: the list has been asked for at least once.
   const [mineLoaded, setMineLoaded] = useState(false);
   const [mineSeeing, setMineSeeing] = useState(SEE_ALL);
-  const [newProjectData, setNewProjectData] = useState({
-    title_project: '',
-    subtitle_project: '',
-    description_project: '',
-    type_project: '',
-    format_project: '',
-    status_project: 'published',
-    sections: [],
-    lang_project: 'es',
-    translations_project: {}
-  });
-  const modalMainLang = baseLang(newProjectData.lang_project);
-  const [newProjectAuthors, setNewProjectAuthors] = useState([]);
   // The language being written: the original's (mainLang) or a version in
-  // another one — in the creator's steps, and in the project modal.
+  // another one.
   const [editLang, setEditLang] = useState('es');
   // La Rabia's own translator (utils/machineTranslate.js): what it's doing
   // now ({ scope, target, done, total }) and the versions it has just made.
   const [mt, setMt] = useState(null);
   const [mtMade, setMtMade] = useState({});
-  const [projectEditLang, setProjectEditLang] = useState('es');
-  const [selectedProjectAuthorToAdd, setSelectedProjectAuthorToAdd] = useState('');
 
   // Fetch available projects on mount
   // Re-run once the logged-in user is known so the auth header is sent and the
@@ -305,7 +241,7 @@ function ArticleEditorBlocks() {
         project_id: selectedArticle.project_id || '',
         status_article: selectedArticle.status_article,
         featured_article: selectedArticle.featured_article,
-        sections: startingSections(selectedArticle),
+        sections: startingSections(selectedArticle, isSuperAdmin),
         lang_article: baseLang(selectedArticle.lang_article),
         translations_article: parseTranslations(selectedArticle.translations_article)
       });
@@ -347,317 +283,53 @@ function ArticleEditorBlocks() {
       if (response.data && response.data.data) {
         setProjects(response.data.data);
       }
+      return response.data?.data || [];
     } catch (error) {
       console.error('Error fetching projects:', error);
       // Don't show error to user, just fail silently
+      return [];
     }
   };
 
-  const handleProjectInputChange = (e) => {
-    const { name, value } = e.target;
-    setNewProjectData({
-      ...newProjectData,
-      [name]: value
-    });
-  };
-
-  const handleProjectCoverChange = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      if (!file.type.startsWith('image/')) {
-        showError(t('editor.coverImage.mustBeImage'));
-        e.target.value = '';
-        return;
-      }
-      setProjectCoverFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => setProjectCoverPreview(reader.result);
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleRemoveProjectCover = async () => {
-    const hadNewFile = !!projectCoverFile;
-    setProjectCoverFile(null);
-    setProjectCoverPreview(null);
-    const input = document.getElementById('project_cover');
-    if (input) input.value = '';
-    // If we're clearing an already-saved cover (not just an unsaved pick),
-    // remove it on the server too.
-    if (editingProjectId && !hadNewFile) {
-      try {
-        const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-        await axiosInstance.delete(`${apiUrl}/magazine-project/remove-cover-image/${editingProjectId}`, {
-          headers: { 'x-user-id': currentUser?.id_user }
-        });
-        await fetchProjects();
-      } catch (error) {
-        console.error('Error removing project cover:', error);
-      }
-    }
-  };
-
-  const handleAddProjectAuthor = (rawId) => {
-    const authorId = parseInt(rawId);
-    if (!authorId) return;
-    if (newProjectAuthors.some(a => a.id_user === authorId)) {
-      showError(t('editor.author.alreadyAdded'));
-      return;
-    }
-    const editor = editors.find(e => e.id_user === authorId);
-    if (editor) {
-      const added = { id_user: editor.id_user, name_user: editor.name_user, image_user: editor.image_user, author_invite_status: editor.author_invite_status };
-      if (writesOnBehalf(editor, newProjectAuthors.map(a => a.id_user))) {
-        setNewProjectAuthors([added]);
-        showInfo(onBehalfNotice(editor));
-      } else {
-        setNewProjectAuthors(prev => [...prev, added]);
-      }
-    }
-    setSelectedProjectAuthorToAdd('');
-  };
-
-  const handleRemoveProjectAuthor = (userId) => {
-    if (newProjectAuthors.length <= 1) {
-      showError(t('editor.author.atLeastOne'));
-      return;
-    }
-    setNewProjectAuthors(newProjectAuthors.filter(a => a.id_user !== userId));
-  };
-
-  // Build the content payload from the current modal state (no status — status
-  // is managed separately so editing an existing project never changes it by
-  // surprise).
-  const buildProjectPayload = () => {
-    const primaryAuthor = newProjectAuthors[0] || { id_user: currentUser.id_user, name_user: currentUser.name_user };
-    return {
-      title_project: newProjectData.title_project,
-      subtitle_project: newProjectData.subtitle_project || '',
-      description_project: newProjectData.description_project,
-      type_project: newProjectData.type_project,
-      format_project: newProjectData.format_project,
-      sections: newProjectData.sections,
-      lang_project: modalMainLang,
-      translations_project: newProjectData.translations_project || null,
-      author_id: primaryAuthor.id_user,
-      author_name: primaryAuthor.name_user,
-      authors: newProjectAuthors.map((a, index) => ({ user_id: a.id_user, author_order: index }))
-    };
-  };
-
-  // Create the project on first save, then update it on subsequent saves —
-  // returns the persisted project id. `statusOverride` sets the status on a NEW
-  // project (defaults to draft) and only changes an EXISTING project's status
-  // when explicitly given (so editing a published project keeps it published).
-  // Upload the selected project cover (if any) once the project has an id.
-  const uploadProjectCover = async (projectId) => {
-    if (!projectCoverFile || !projectId) return;
-    const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-    const formData = new FormData();
-    formData.append('image', projectCoverFile);
-    await axiosInstance.post(`${apiUrl}/magazine-project/upload-cover-image`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-        'x-user-id': currentUser?.id_user,
-        'x-project-id': projectId
-      }
-    });
-    setProjectCoverFile(null);
-  };
-
-  // The status of the project the modal last saved (to know whether it still
-  // has to be sent to review).
-  const lastProjectStatus = useRef(null);
-  const persistProject = async (statusOverride) => {
-    const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-    const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
-    const payload = buildProjectPayload();
-    if (editingProjectId) {
-      if (statusOverride) payload.status_project = statusOverride;
-      const res = await axiosInstance.patch(`${apiUrl}/magazine-project/update/${editingProjectId}`, payload, authHeader);
-      await uploadProjectCover(editingProjectId);
-      // What it is now (a published one edited goes back to review — back-end
-      // utils/review.js).
-      lastProjectStatus.current = res.data?.data?.status_project || null;
-      return editingProjectId;
-    }
-    lastProjectStatus.current = 'draft';
-    payload.status_project = statusOverride || 'draft';
-    const response = await axiosInstance.post(`${apiUrl}/magazine-project/create`, payload, authHeader);
-    const id = response.data?.data?.id_project;
-    if (id) setEditingProjectId(id);
-    await uploadProjectCover(id);
-    return id;
-  };
-
-  const resetProjectModal = () => {
-    setShowProjectModal(false);
-    setEditingProjectId(null);
-    setProjectArticles([]);
-    setNewProjectAuthors(currentUser ? [{ id_user: currentUser.id_user, name_user: currentUser.name_user, image_user: currentUser.image_user }] : []);
-    setSelectedProjectAuthorToAdd('');
-    setNewProjectData({
-      title_project: '',
-      subtitle_project: '',
-      description_project: '',
-      type_project: '',
-      format_project: '',
-      status_project: 'draft',
-      sections: [],
-      lang_project: 'es',
-      translations_project: {}
-    });
-    setProjectEditLang('es');
-    setProjectCoverFile(null);
-    setProjectCoverPreview(null);
-  };
-
-  const openEditProjectModal = (project) => {
-    if (!project) return;
-    setEditingProjectId(project.id_project);
-    setNewProjectData({
-      title_project: project.title_project || '',
-      subtitle_project: project.subtitle_project || '',
-      description_project: project.description_project || '',
-      type_project: project.type_project || '',
-      format_project: project.format_project || '',
-      status_project: project.status_project || 'draft',
-      sections: startingSections(project),
-      lang_project: baseLang(project.lang_project),
-      translations_project: parseTranslations(project.translations_project)
-    });
-    setProjectEditLang(baseLang(project.lang_project));
-    const authors = (project.authors && project.authors.length > 0)
-      ? project.authors.map(a => ({ id_user: a.id_user, name_user: a.name_user, image_user: a.image_user }))
-      : (currentUser ? [{ id_user: currentUser.id_user, name_user: currentUser.name_user, image_user: currentUser.image_user }] : []);
-    setNewProjectAuthors(authors);
-    setSelectedProjectAuthorToAdd('');
-    setProjectCoverFile(null);
-    // Show the existing cover (if any) as the initial preview.
-    if (project.cover_image_project) {
-      const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-      const c = project.cover_image_project;
-      setProjectCoverPreview(
-        c.startsWith('http') ? c : c.startsWith('/') ? `${apiUrl}${c}` : `${apiUrl}/${c}`
-      );
-    } else {
-      setProjectCoverPreview(null);
-    }
-    fetchProjectArticles(project.id_project);
-    setShowProjectModal(true);
-  };
-
-  // Load the articles/comics that belong to a project so they can be opened for
-  // editing (their panels live in the article, not in the project).
-  const fetchProjectArticles = async (projectId) => {
-    try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-      const response = await axiosInstance.get(`${apiUrl}/magazine-article`, {
-        params: { project_id: projectId, status: 'all' },
-        headers: { 'x-user-id': currentUser?.id_user }
-      });
-      setProjectArticles(response.data?.data || []);
-    } catch (error) {
-      console.error('Error fetching project articles:', error);
-      setProjectArticles([]);
-    }
-  };
-
-  // Opened from the project's page («Editar proyecto»): its form at once, and
-  // closing it goes back to that page, with the project as saved.
-  const projectFormFromPage = useRef(null);
+  // ---- The project's editor (ProjectEditor.jsx) ----
   useEffect(() => {
-    if (!showEditor || !editorProjectToEdit) return;
-    projectFormFromPage.current = editorProjectToEdit.id_project;
-    openEditProjectModal(editorProjectToEdit);
-    setEditorProjectToEdit(null);
-  }, [showEditor, editorProjectToEdit]);
-
-  const backToProjectPage = async (projectId) => {
-    try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-      const res = await axiosInstance.get(`${apiUrl}/magazine-project/by-id/${projectId}`, { headers: { 'x-user-id': currentUser?.id_user } });
-      if (res.data?.data) setPageProject(res.data.data);
-    } catch (error) {
-      console.error('Error reloading the project:', error);
-    }
-    resetForm();
-    returnToProjectDetail();
+    if (editorProjectToEdit) setEditorProjectToEdit(null); // it's open (projectOpen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const openProject = (project) => {
+    projectOpenedAt.current = window.scrollY;
+    setProjectOpen(project);
   };
-
-  const closeProjectModal = () => {
-    const fromPage = projectFormFromPage.current;
-    projectFormFromPage.current = null;
-    resetProjectModal();
-    if (fromPage) backToProjectPage(fromPage);
-  };
-
-  // Jump from the project modal into editing one of its articles (loads its
-  // blocks/panels in the article creator's edit mode).
-  const handleEditProjectArticle = (article) => {
-    projectFormFromPage.current = null;
-    resetProjectModal();
-    openPublicationForEdit(article);
-  };
-
-  // Save progress without submitting: persists (or updates) the project as a
-  // draft and keeps the modal open so the author can keep working.
-  const handleSaveProjectDraft = async () => {
-    if (!newProjectData.title_project.trim()) {
-      showError(t('editor.project.titleRequired'));
-      return;
-    }
-    try {
-      // No status override: a new project is created as a draft; an existing one
-      // keeps whatever status it already had (draft/pending/published).
-      const id = await persistProject();
-      await fetchProjects();
-      if (id) setFormData(prev => ({ ...prev, project_id: id }));
-      showSuccess(t('editor.project.draftSaved'));
-    } catch (error) {
-      console.error('Error saving project draft:', error);
-      showError(error.response?.data?.error || t('messages.error.createProject'));
-    }
-  };
-
-  // Final action: super admins publish directly; everyone else submits the
-  // saved draft for super-admin review.
-  // `askReview`: the president sends it to the other super admins' review
-  // instead of publishing it.
-  const handleSubmitProject = async ({ askReview = false } = {}) => {
-    if (!newProjectData.title_project.trim()) {
-      showError(t('editor.project.titleRequired'));
-      return;
-    }
-    try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
-      const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
-      // The president publishes now; everyone else persists (new = draft) then
-      // submits (every super admin approves it — back-end utils/review.js).
-      const direct = canPublishDirectly && !askReview;
-      const id = await persistProject(direct ? 'published' : undefined);
-      if (!id) throw new Error('No project id returned');
-
-      if (!direct) {
-        // A draft is sent to review; one already in review or published that
-        // was edited went back to review by itself.
-        if (!lastProjectStatus.current || lastProjectStatus.current === 'draft') {
-          await axiosInstance.post(`${apiUrl}/magazine-project/submit-for-approval/${id}`, askReview ? { review: true } : {}, authHeader);
-          showSuccess(t('editor.project.submittedForReview'));
-        } else {
-          showInfo(t('review.editor.backInReview', 'Guardado. Vuelve a revisión: se publicará cuando lo aprueben todos los super admins.'));
-        }
-      } else {
-        showSuccess(t('messages.success.projectCreated'));
+  // The project as it is now, for its editor and step 1's list.
+  const refreshProject = async (id) => (await fetchProjects()).find((p) => p.id_project === id) || null;
+  const closeProject = async () => {
+    if (projectFromPage.current) {
+      try {
+        const res = await axiosInstance.get(`/magazine-project/by-id/${projectOpen.id_project}`, { headers: { 'x-user-id': currentUser?.id_user } });
+        if (res.data?.data) setPageProject(res.data.data);
+      } catch (error) {
+        console.error('Error reloading the project:', error);
       }
-
-      await fetchProjects();
-      setFormData(prev => ({ ...prev, project_id: id }));
-      closeProjectModal();
-    } catch (error) {
-      console.error('Error submitting project:', error);
-      showError(error.response?.data?.error || t('messages.error.createProject'));
+      resetForm();
+      returnToProjectDetail();
+      return;
     }
+    setProjectOpen(null);
+  };
+  // Back on step 1, where it was left.
+  useEffect(() => {
+    if (projectOpen || projectOpenedAt.current === null) return;
+    window.scrollTo(0, projectOpenedAt.current);
+    projectOpenedAt.current = null;
+    document.querySelector('.btn-edit-project')?.focus({ preventScroll: true });
+  }, [projectOpen]);
+  // From the project to one of its publications.
+  const editProjectPublication = async (article) => {
+    if (!(await openPublicationForEdit(article))) return;
+    projectFromPage.current = false;
+    projectOpenedAt.current = null;
+    setProjectOpen(null);
+    window.scrollTo(0, 0);
   };
 
   const handleDeleteProject = async () => {
@@ -1391,11 +1063,12 @@ function ArticleEditorBlocks() {
 
   // "Editar" from "Mis publicaciones".
   const openPublicationForEdit = async (article) => {
-    if (!(await mayLeave(t('editor.mine.confirmDiscard', 'Tienes una publicación sin guardar. ¿Descartarla?')))) return;
+    if (!(await mayLeave(t('editor.mine.confirmDiscard', 'Tienes una publicación sin guardar. ¿Descartarla?')))) return false;
     // As it is now: the list may be from before the last things were saved.
     const fresh = await axiosInstance.get(`/magazine-article/by-id/${article.id_article}`, { headers: { 'x-user-id': currentUser?.id_user } })
       .then((response) => response.data?.data, () => null);
     handleEdit({ ...article, ...(fresh || {}) });
+    return true;
   };
 
   const saveBlocks = async (article_id, isExistingArticle = !!editingArticle) => {
@@ -1466,7 +1139,7 @@ function ArticleEditorBlocks() {
       project_id: article.project_id || '',
       status_article: article.status_article,
       featured_article: article.featured_article,
-      sections: startingSections(article),
+      sections: startingSections(article, isSuperAdmin),
       lang_article: baseLang(article.lang_article),
       translations_article: parseTranslations(article.translations_article)
     });
@@ -1534,65 +1207,12 @@ function ArticleEditorBlocks() {
     setCoverImagePreview(null);
     setSelectedProjectFormat(null);
     setArticleContentType('regular');
-    setSelectedAuthorToAdd('');
     setProjectMode('none');
     clearWizardProject();
     setStep(1);
   };
 
-  const handleAddAuthor = (rawId) => {
-    const authorId = parseInt(rawId);
-    if (!authorId) return;
-    if (formData.authors.includes(authorId)) {
-      showError(t('editor.author.alreadyAdded'));
-      return;
-    }
-    const added = getAuthorDetails(authorId);
-    if (writesOnBehalf(added, formData.authors)) {
-      setFormData(prev => ({ ...prev, authors: [authorId] }));
-      setSelectedAuthorToAdd('');
-      showInfo(onBehalfNotice(added));
-      return;
-    }
-    // Functional update avoids stale-state loss when adding several in a row.
-    setFormData(prev => ({ ...prev, authors: [...prev.authors, authorId] }));
-    setSelectedAuthorToAdd('');
-  };
-
-  // The main author is the first one: they sign the publication.
-  const handleMakeFirstAuthor = (authorId) => {
-    setFormData(prev => ({ ...prev, authors: [authorId, ...prev.authors.filter(id => id !== authorId)] }));
-  };
-
-  const handleRemoveAuthor = (authorId) => {
-    if (formData.authors.length <= 1) {
-      showError(t('editor.author.atLeastOne'));
-      return;
-    }
-    setFormData({ ...formData, authors: formData.authors.filter(id => id !== authorId) });
-  };
-
   const getAuthorDetails = (authorId) => editors.find(e => e.id_user === authorId);
-
-  // Authors a super admin signed up who haven't accepted yet: they can already
-  // be credited (provisionally — if they decline, the magazine signs instead).
-  const isPendingInvitee = (author) => author?.author_invite_status === 'pending';
-  const authorOptionLabel = (author) => (isPendingInvitee(author)
-    ? `${author.name_user} · ${t('editor.author.pendingInvite', 'pendiente de aceptar')}`
-    : author.name_user);
-  // A super admin who is still the only author and adds someone who hasn't
-  // joined yet is writing on their behalf: the publication goes out in that
-  // person's name, not the super admin's (who can add themselves back).
-  const writesOnBehalf = (added, authorIds) => isSuperAdmin && isPendingInvitee(added)
-    && authorIds.length === 1 && authorIds[0] === currentUser?.id_user;
-  const onBehalfNotice = (added) => t('editor.author.onBehalf', {
-    name: added.name_user,
-    defaultValue: 'Se publicará en nombre de {{name}}. Si también quieres figurar, vuelve a añadirte.'
-  });
-
-  // Google-auth users store a full avatar URL in image_user; local uploads store
-  // a filename served by the API. Resolve both so the thumbnail never breaks.
-  const resolveUserImage = (img) => userPhotoUrl(img);
 
   if (!canCreateContent) {
     return (
@@ -1678,7 +1298,6 @@ function ArticleEditorBlocks() {
   // the switch on another one the same fields hold that language's version
   // (empty = readers get the original).
   const translating = editLang !== mainLang;
-  const mainOf = (scope) => (scope === 'modalProject' ? modalMainLang : mainLang);
   const trOf = (translations, lang, field) => parseTranslations(translations)[lang]?.[field] || '';
   const setArticleTr = (field, text) => setFormData(prev => ({
     ...prev, translations_article: withTranslation(prev.translations_article, editLang, field, text)
@@ -1686,23 +1305,19 @@ function ArticleEditorBlocks() {
   const setWizardProjectTr = (field, text) => setWizardProject(prev => ({
     ...prev, translations_project: withTranslation(prev.translations_project, editLang, field, text)
   }));
-  const setModalProjectTr = (field, text) => setNewProjectData(prev => ({
-    ...prev, translations_project: withTranslation(prev.translations_project, projectEditLang, field, text)
-  }));
   const articleLangsFilled = CONTENT_LANGS.filter((l) => (l === mainLang
     ? hasText(formData.title_article)
     : hasLang(formData.translations_article, l) || blocks.some((b) => hasLang(b.translations_block, l))));
-  const projectLangsFilled = (project, main = mainLang) => CONTENT_LANGS.filter((l) => (l === main
-    ? hasText(project.title_project)
-    : hasLang(project.translations_project, l)));
+  const projectLangsFilled = CONTENT_LANGS.filter((l) => (l === mainLang
+    ? hasText(wizardProject.title_project)
+    : hasLang(wizardProject.translations_project, l)));
   // Fill one language's EMPTY fields with the translator's version of
   // another one (nothing the editor wrote is replaced). scope: 'article' (the
   // publication: title, subtitle, excerpt, text blocks, image captions and
-  // alt texts), 'wizardProject' or 'modalProject' (title, subtitle,
-  // description).
+  // alt texts) or 'wizardProject' (title, subtitle, description).
   const machineTranslate = async (scope, source, target) => {
     if (mt) return;
-    const main = mainOf(scope);
+    const main = mainLang;
     const jobs = [];
     const applies = [];
     const add = (orig, dest, makeJob, apply) => {
@@ -1728,10 +1343,8 @@ function ArticleEditorBlocks() {
         }
       });
     } else {
-      const project = scope === 'wizardProject' ? wizardProject : newProjectData;
-      const setProject = scope === 'wizardProject' ? setWizardProject : setNewProjectData;
-      const get = (lang, field) => (lang === main ? project[`${field}_project`] || '' : trIn(project.translations_project, lang, field));
-      ['title', 'subtitle', 'description'].forEach((field) => add(get(source, field), get(target, field), textJob, (text) => setProject((prev) => (target === main
+      const get = (lang, field) => (lang === main ? wizardProject[`${field}_project`] || '' : trIn(wizardProject.translations_project, lang, field));
+      ['title', 'subtitle', 'description'].forEach((field) => add(get(source, field), get(target, field), textJob, (text) => setWizardProject((prev) => (target === main
         ? { ...prev, [`${field}_project`]: text }
         : { ...prev, translations_project: withTranslation(prev.translations_project, target, field, text) }))));
     }
@@ -1754,8 +1367,7 @@ function ArticleEditorBlocks() {
   // The translator's buttons under the language switch: from the original
   // into the version being written, or into the original from a version.
   const mtActions = (scope, value, filled) => {
-    const main = mainOf(scope);
-    const sources = value === main ? filled.filter((l) => l !== main) : (filled.includes(main) ? [main] : []);
+    const sources = value === mainLang ? filled.filter((l) => l !== mainLang) : (filled.includes(mainLang) ? [mainLang] : []);
     if (!sources.length) return null;
     const busy = mt && mt.scope === scope && mt.target === value;
     const pct = busy ? Math.round((mt.done / Math.max(1, mt.total)) * 100) : 0;
@@ -1783,20 +1395,8 @@ function ArticleEditorBlocks() {
       </div>
     );
   };
-  const langBar = (filled, value = editLang, onChange = setEditLang, scope = 'article') => (
-    <div className="pub-lang-bar">
-      <span className="pub-lang-bar__label">{t('contentLang.writing', 'Idioma en el que escribes')}</span>
-      <LangSwitch value={value} onChange={onChange} filled={filled} label={t('contentLang.writing', 'Idioma en el que escribes')} />
-      <p className="pub-lang-bar__hint">
-        {value === mainOf(scope)
-          ? t('contentLang.mainHint', { lang: LANG_NAMES[value], defaultValue: 'El original ({{lang}}). Si quieres, añade la versión en los otros idiomas: lo que dejes vacío se leerá en el original.' })
-          : t('contentLang.translatingHint', { lang: LANG_NAMES[value], defaultValue: 'Escribes la versión en {{lang}}. Lo que dejes vacío se leerá en el original.' })}
-      </p>
-      {mtActions(scope, value, filled)}
-    </div>
-  );
-  // The same on the dark steps (1 and 2): just ES · EN · EU; it only explains
-  // itself while a version is being written.
+  // Just ES · EN · EU; it only explains itself while a version is being
+  // written.
   const langLine = (filled, scope = 'article') => (
     <div className="pub-lang-bar cine-lang">
       <LangSwitch value={editLang} onChange={setEditLang} filled={filled} label={t('contentLang.writing', 'Idioma en el que escribes')} />
@@ -1812,12 +1412,12 @@ function ArticleEditorBlocks() {
   const originalNote = (text) => (hasText(text)
     ? <span className="pub-original">{t('contentLang.original', 'Original')}: {String(text).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}</span>
     : null);
-  const langSuffix = (lang, main = mainLang) => (lang === main ? '' : ` (${LANG_NAMES[lang]})`);
+  const langSuffix = (lang) => (lang === mainLang ? '' : ` (${LANG_NAMES[lang]})`);
 
-  // «¿En qué idioma escribes?» — the first thing on step 1 (and in the project
-  // window): the original's language. A new project takes the publication's.
-  const chooseMainLang = (scope, to) => {
-    const from = mainOf(scope);
+  // «¿En qué idioma escribes?» — the first thing on step 1: the original's
+  // language. A new project takes the publication's.
+  const chooseMainLang = (to) => {
+    const from = mainLang;
     if (to === from) return;
     // One thing's texts and versions with `to` as the original's language.
     const turn = (item, fields, trKey, swap) => {
@@ -1828,23 +1428,14 @@ function ArticleEditorBlocks() {
       return { ...item, ...Object.fromEntries(Object.entries(fields).map(([f, col]) => [col, out.texts[f]])), [trKey]: out.translations };
     };
     const PROJECT = { title: 'title_project', subtitle: 'subtitle_project', description: 'description_project' };
-    let written;
-    let swap;
-    if (scope === 'modalProject') {
-      written = hasText(newProjectData.title_project);
-      swap = hasLang(newProjectData.translations_project, to);
-      setNewProjectData((p) => ({ ...turn(p, PROJECT, 'translations_project', swap), lang_project: to }));
-      setProjectEditLang(to);
-    } else {
-      written = hasText(formData.title_article) || hasText(wizardProject.title_project) || blocks.some((b) => hasText(b.content) || hasText(b.image_caption));
-      swap = hasLang(formData.translations_article, to) || hasLang(wizardProject.translations_project, to)
-        || blocks.some((b) => hasLang(b.translations_block, to));
-      const BLOCK = { text: { content: 'content' }, image: { caption: 'image_caption', alt: 'image_alt', audio_caption: 'audio_caption' } };
-      setFormData((f) => ({ ...turn(f, { title: 'title_article', subtitle: 'subtitle_article', excerpt: 'excerpt_article' }, 'translations_article', swap), lang_article: to }));
-      setWizardProject((p) => turn(p, PROJECT, 'translations_project', swap));
-      setBlocks((prev) => prev.map((b) => (BLOCK[b.block_type] ? turn(b, BLOCK[b.block_type], 'translations_block', swap) : b)));
-      setEditLang(to);
-    }
+    const written = hasText(formData.title_article) || hasText(wizardProject.title_project) || blocks.some((b) => hasText(b.content) || hasText(b.image_caption));
+    const swap = hasLang(formData.translations_article, to) || hasLang(wizardProject.translations_project, to)
+      || blocks.some((b) => hasLang(b.translations_block, to));
+    const BLOCK = { text: { content: 'content' }, image: { caption: 'image_caption', alt: 'image_alt', audio_caption: 'audio_caption' } };
+    setFormData((f) => ({ ...turn(f, { title: 'title_article', subtitle: 'subtitle_article', excerpt: 'excerpt_article' }, 'translations_article', swap), lang_article: to }));
+    setWizardProject((p) => turn(p, PROJECT, 'translations_project', swap));
+    setBlocks((prev) => prev.map((b) => (BLOCK[b.block_type] ? turn(b, BLOCK[b.block_type], 'translations_block', swap) : b)));
+    setEditLang(to);
     setMtMade({});
     if (swap) {
       showInfo(t('mainLang.swapped', { to: LANG_NAMES[to], from: LANG_NAMES[from], defaultValue: 'La versión en {{to}} pasa a ser el original; lo que había en {{from}} se queda como versión.' }));
@@ -1852,14 +1443,14 @@ function ArticleEditorBlocks() {
       showInfo(t('mainLang.relabelled', { to: LANG_NAMES[to], defaultValue: 'Lo que ya has escrito cuenta ahora como el original en {{to}}.' }));
     }
   };
-  const mainLangPicker = (scope = 'article') => (
-    <div className="pub-main-lang" role="group" aria-labelledby={`main-lang-${scope}`}>
-      <span className="pub-main-lang__label" id={`main-lang-${scope}`}>{t('mainLang.question', '¿En qué idioma escribes?')}</span>
+  const mainLangPicker = (
+    <div className="pub-main-lang" role="group" aria-labelledby="main-lang-article">
+      <span className="pub-main-lang__label" id="main-lang-article">{t('mainLang.question', '¿En qué idioma escribes?')}</span>
       <div className="pub-main-lang__options">
         {CONTENT_LANGS.map((l) => (
           <button key={l} type="button" lang={l} disabled={!!mt || saving}
-            className={`pub-main-lang__btn ${mainOf(scope) === l ? 'is-selected' : ''}`}
-            aria-pressed={mainOf(scope) === l} onClick={() => chooseMainLang(scope, l)}>
+            className={`pub-main-lang__btn ${mainLang === l ? 'is-selected' : ''}`}
+            aria-pressed={mainLang === l} onClick={() => chooseMainLang(l)}>
             {LANG_NAMES[l]}
           </button>
         ))}
@@ -1870,7 +1461,7 @@ function ArticleEditorBlocks() {
 
   const stepProject = isEditorialType ? (
     <>
-      <div className="cine-question cine-in">{mainLangPicker()}</div>
+      <div className="cine-question cine-in">{mainLangPicker}</div>
       <div className="cine-question cine-in" style={{ '--i': 2 }}>
       <p className="pub-step-note">
         {t('editorial.editor.projectNote', 'Estás escribiendo una editorial: no va en ningún proyecto. Se publica en Editorial cuando la aprueban todos los super admins.')}
@@ -1882,7 +1473,7 @@ function ArticleEditorBlocks() {
     </>
   ) : (
     <>
-      <div className="cine-question cine-in">{mainLangPicker()}</div>
+      <div className="cine-question cine-in">{mainLangPicker}</div>
       <div className="cine-question cine-in" style={{ '--i': 2 }}>
       <h3 className="pub-step-subtitle" id="pub-project-question">{t('editor.wizard.projectQuestion', '¿Va en un proyecto?')}</h3>
       <div className="cine-choices" role="group" aria-labelledby="pub-project-question">
@@ -1926,53 +1517,37 @@ function ArticleEditorBlocks() {
         <div className="cine-fields cine-in">
         <div className="form-group pub-field">
           <label htmlFor="pub-project">{t('editor.project.label')}</label>
-          <div className="project-selector-row">
-            <select
-              id="pub-project"
-              name="project_id"
-              value={formData.project_id}
-              onChange={handleInputChange}
-              className={`${!formData.project_id ? 'select-placeholder' : ''} ${fieldErrors.project_id ? 'input-error' : ''}`}
-              aria-invalid={!!fieldErrors.project_id}
-            >
-              <option value="">{t('editor.wizard.pickProject', 'Elige un proyecto…')}</option>
-              {projects.map(project => {
-                const statusTag = project.status_project === 'draft'
-                  ? ` · ${t('editor.status.draft')}`
-                  : project.status_project === 'pending_approval'
-                  ? ` · ${t('editor.review.statusShort')}`
-                  : '';
-                return (
-                  <option key={project.id_project} value={project.id_project}>
-                    {project.title_project}{statusTag}
-                  </option>
-                );
-              })}
-            </select>
-            {canManageProject && (
-              <>
-                <button
-                  type="button"
-                  className="btn-edit-project"
-                  onClick={() => openEditProjectModal(selectedProject)}
-                  title={t('editor.project.editTitle')}
-                >
-                  <Edit size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="btn-delete-project"
-                  onClick={handleDeleteProject}
-                  title={t('editor.project.deleteTitle')}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </>
-            )}
-          </div>
+          <select
+            id="pub-project"
+            name="project_id"
+            value={formData.project_id}
+            onChange={handleInputChange}
+            className={`${!formData.project_id ? 'select-placeholder' : ''} ${fieldErrors.project_id ? 'input-error' : ''}`}
+            aria-invalid={!!fieldErrors.project_id}
+          >
+            <option value="">{t('editor.wizard.pickProject', 'Elige un proyecto…')}</option>
+            {projects.map(project => {
+              const statusTag = project.status_project === 'draft'
+                ? ` · ${t('editor.status.draft')}`
+                : project.status_project === 'pending_approval'
+                ? ` · ${t('editor.review.statusShort')}`
+                : '';
+              return (
+                <option key={project.id_project} value={project.id_project}>
+                  {project.title_project}{statusTag}
+                </option>
+              );
+            })}
+          </select>
           {fieldErrors.project_id && <span className="field-error-msg" role="alert">{fieldErrors.project_id}</span>}
           {selectedProject?.description_project && (
             <p className="pub-project-desc">{selectedProject.description_project}</p>
+          )}
+          {canManageProject && (
+            <p className="pub-project-actions">
+              <button type="button" className="pub-link btn-edit-project" onClick={() => openProject(selectedProject)}>{t('editor.project.editTitle')}</button>
+              <button type="button" className="pub-link btn-delete-project" onClick={handleDeleteProject}>{t('editor.project.deleteTitle')}</button>
+            </p>
           )}
         </div>
         </div>
@@ -1980,7 +1555,7 @@ function ArticleEditorBlocks() {
 
       {projectMode === 'new' && (
         <div className="pub-new-project cine-fields cine-in">
-          {langLine(projectLangsFilled(wizardProject), 'wizardProject')}
+          {langLine(projectLangsFilled, 'wizardProject')}
           <div className="form-group">
             <label htmlFor="pub-project-title">{t('editor.project.titleLabel')}{langSuffix(editLang)}</label>
             <input
@@ -2120,16 +1695,12 @@ function ArticleEditorBlocks() {
           </div>
           <div className="form-group">
             <span className="pub-field-label">{t('sections.editor.legendProject', 'Secciones de la revista del proyecto')}</span>
-            <p className="pub-step-hint">
-              {t('sections.editor.hintProject', 'El proyecto aparece siempre en «Proyectos». Si quieres, añade en el desplegable otras secciones del menú en las que también debe aparecer.')}
-            </p>
-            <SectionPicker
-              catalog={sectionCatalog}
+            <SectionsField
+              project
               value={wizardProject.sections}
               onChange={(sections) => setWizardProject(prev => ({ ...prev, sections }))}
               idPrefix="pub-project-section"
             />
-            {sectionsNote(null, wizardProject.sections)}
           </div>
         </fieldset>
       )}
@@ -2158,16 +1729,12 @@ function ArticleEditorBlocks() {
         summary={sectionList(formData.sections, sectionCatalog, t('sections.review.none', 'Solo «Artículos»'))}
         startOpen={!!editingArticle && requestedSectionsOf(editingArticle) !== null}
       >
-        <p className="pub-step-hint">
-          {t('sections.editor.hintArticle', 'Tu publicación aparece siempre en «Artículos». Si quieres, añade en el desplegable otras secciones del menú en las que también debe aparecer.')}
-        </p>
-        <SectionPicker
-          catalog={sectionCatalog}
+        <SectionsField
+          of={editingArticle}
           value={formData.sections}
           onChange={(sections) => setFormData(prev => ({ ...prev, sections }))}
           idPrefix="pub-section"
         />
-        {sectionsNote(editingArticle, formData.sections)}
       </Fold>
       )}
 
@@ -2185,58 +1752,12 @@ function ArticleEditorBlocks() {
             {t('editor.author.onBehalfHint', 'Puedes publicar en nombre de alguien que aún no ha aceptado su alta en Autoras/es: añádela y la publicación saldrá con su nombre.')}
           </p>
         )}
-        <div className="authors-list-compact">
-          {formData.authors.map((authorId, index) => {
-            const author = getAuthorDetails(authorId);
-            return (
-              <div key={authorId} className="author-item-compact">
-                <span className="author-order">{index + 1}.</span>
-                {author?.image_user
-                  ? <img src={resolveUserImage(author.image_user)} alt={author.name_user} className="author-avatar-tiny" />
-                  : <User className="author-icon-placeholder" size={14} />}
-                <span className="author-name-compact">{author?.name_user || t('editor.author.unknown', { id: authorId })}</span>
-                {isPendingInvitee(author) && (
-                  <span className="author-pending-compact">{t('editor.author.pendingInvite', 'pendiente de aceptar')}</span>
-                )}
-                {index === 0 && <span className="first-author-badge-compact">{t('editor.author.firstBadge')}</span>}
-                {index > 0 && (
-                  <button
-                    type="button"
-                    className="btn-first-author-compact"
-                    onClick={() => handleMakeFirstAuthor(authorId)}
-                    title={t('editor.author.makeFirstTitle', 'Que firme en primer lugar')}
-                  >
-                    {t('editor.author.makeFirst', 'Poner primero')}
-                  </button>
-                )}
-                {formData.authors.length > 1 && (
-                  <button
-                    type="button"
-                    className="btn-remove-author-compact"
-                    onClick={() => handleRemoveAuthor(authorId)}
-                    title={t('editor.author.remove')}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <div className="add-author-row-compact">
-          <select
-            id="pub-add-author"
-            className="author-selector-compact"
-            value=""
-            onChange={(e) => { if (e.target.value) { handleAddAuthor(e.target.value); clearFieldError('authors'); } }}
-            aria-label={t('editor.author.add')}
-          >
-            <option value="">{t('editor.author.add')}</option>
-            {editors.filter(e => !formData.authors.includes(e.id_user)).map(editor => (
-              <option key={editor.id_user} value={editor.id_user}>{authorOptionLabel(editor)}</option>
-            ))}
-          </select>
-        </div>
+        <AuthorsField
+          id="pub-add-author"
+          value={formData.authors}
+          onChange={(authors) => { setFormData(prev => ({ ...prev, authors })); clearFieldError('authors'); }}
+          people={editors}
+        />
         {fieldErrors.authors && <span className="field-error-msg" role="alert">{fieldErrors.authors}</span>}
       </Fold>
       </div>
@@ -2674,7 +2195,7 @@ function ArticleEditorBlocks() {
   const mineCover = adminImageUrl(applyArticleFilters(mineAll, EMPTY_ARTICLE_FILTERS).find(a => a.cover_image_article)?.cover_image_article);
   const backdrop = coverImagePreview || (view === 'mine' ? mineCover : null);
 
-  return (
+  const creator = (
     <div className={`article-editor-blocks is-cine ${view === 'mine' ? 'is-mine' : ''}`} style={{ '--cine-dir': stage.dir }}>
       {/* The cover stays behind the whole process; in full on its step. */}
       <div className={`cine-backdrop ${view === 'mine' ? '' : step === 5 ? 'is-off' : coverImagePreview && step === 2 ? 'is-strong' : ''}`} aria-hidden="true">
@@ -2837,270 +2358,25 @@ function ArticleEditorBlocks() {
           />
         )}
       </div>
-
-      {/* Create Project Modal — rendered via portal to escape overflow/transform ancestors */}
-      {showProjectModal && createPortal(
-        <div className="modal-overlay" onClick={closeProjectModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>{editingProjectId ? t('editor.project.editTitle') : t('editor.project.createNew')}</h2>
-              <button
-                className="modal-close"
-                onClick={closeProjectModal}
-                aria-label={t('common.buttons.close')}
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="modal-body">
-              {editingProjectId && (
-                <div className="project-status-line">
-                  <span>{t('editor.status.label')}:</span>
-                  <span className={`status status-${newProjectData.status_project}`}>
-                    {newProjectData.status_project === 'published'
-                      ? t('editor.status.published')
-                      : newProjectData.status_project === 'pending_approval'
-                      ? t('editor.review.statusShort', 'En revisión')
-                      : t('editor.status.draft')}
-                  </span>
-                </div>
-              )}
-              {mainLangPicker('modalProject')}
-              {langBar(projectLangsFilled(newProjectData, modalMainLang), projectEditLang, setProjectEditLang, 'modalProject')}
-              <div className="form-group">
-                <label htmlFor="project_title">{t('editor.project.titleLabel')}{langSuffix(projectEditLang, modalMainLang)}</label>
-                <input
-                  type="text"
-                  id="project_title"
-                  name="title_project"
-                  lang={projectEditLang}
-                  value={projectEditLang !== modalMainLang ? trOf(newProjectData.translations_project, projectEditLang, 'title') : newProjectData.title_project}
-                  onChange={projectEditLang !== modalMainLang ? (e) => setModalProjectTr('title', e.target.value) : handleProjectInputChange}
-                  placeholder={projectEditLang !== modalMainLang ? newProjectData.title_project : t('editor.project.titlePlaceholder')}
-                  required={projectEditLang === modalMainLang}
-                />
-                {projectEditLang !== modalMainLang && originalNote(newProjectData.title_project)}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="project_subtitle">{t('editor.project.subtitleLabel', 'Subtítulo del proyecto (opcional)')}{langSuffix(projectEditLang, modalMainLang)}</label>
-                <input
-                  type="text"
-                  id="project_subtitle"
-                  name="subtitle_project"
-                  lang={projectEditLang}
-                  maxLength={SUBTITLE_MAX}
-                  value={projectEditLang !== modalMainLang ? trOf(newProjectData.translations_project, projectEditLang, 'subtitle') : (newProjectData.subtitle_project || '')}
-                  onChange={projectEditLang !== modalMainLang ? (e) => setModalProjectTr('subtitle', e.target.value) : handleProjectInputChange}
-                  placeholder={projectEditLang !== modalMainLang ? newProjectData.subtitle_project : t('editor.subtitle.placeholder', 'Una línea bajo el título')}
-                />
-                <span className="pub-count">{(projectEditLang !== modalMainLang ? trOf(newProjectData.translations_project, projectEditLang, 'subtitle') : (newProjectData.subtitle_project || '')).length}/{SUBTITLE_MAX}</span>
-                {projectEditLang !== modalMainLang && originalNote(newProjectData.subtitle_project)}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="project_description">{t('editor.project.descriptionLabel')}{langSuffix(projectEditLang, modalMainLang)}</label>
-                <textarea
-                  id="project_description"
-                  name="description_project"
-                  lang={projectEditLang}
-                  value={projectEditLang !== modalMainLang ? trOf(newProjectData.translations_project, projectEditLang, 'description') : newProjectData.description_project}
-                  onChange={projectEditLang !== modalMainLang ? (e) => setModalProjectTr('description', e.target.value) : handleProjectInputChange}
-                  rows="3"
-                  placeholder={projectEditLang !== modalMainLang ? newProjectData.description_project : t('editor.project.descriptionPlaceholder')}
-                />
-                {projectEditLang !== modalMainLang && originalNote(newProjectData.description_project)}
-              </div>
-
-              <div className="form-group cover-image-group">
-                <label>{t('editor.project.coverLabel')}</label>
-                <div className="cover-image-upload">
-                  {projectCoverPreview ? (
-                    <div className="cover-image-preview">
-                      <img src={projectCoverPreview} alt={t('editor.coverImage.preview')} />
-                      <button
-                        type="button"
-                        className="btn-remove-preview"
-                        onClick={handleRemoveProjectCover}
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <input
-                        type="file"
-                        id="project_cover"
-                        accept="image/*"
-                        onChange={handleProjectCoverChange}
-                        className="cover-image-input"
-                      />
-                      <label htmlFor="project_cover" className="cover-image-label">
-                        <Plus size={24} />
-                        <span>{t('editor.coverImage.select')}</span>
-                      </label>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="form-row-2">
-                <div className="form-group">
-                  <label htmlFor="project_type">{t('editor.project.typeLabel')}</label>
-                  <select
-                    id="project_type"
-                    name="type_project"
-                    value={newProjectData.type_project}
-                    onChange={handleProjectInputChange}
-                    className={!newProjectData.type_project ? 'select-placeholder' : ''}
-                  >
-                    <option value="">{t('editor.project.selectType')}</option>
-                    {PROJECT_TYPES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="project_format">{t('editor.project.formatLabel')}</label>
-                  <select
-                    id="project_format"
-                    name="format_project"
-                    value={newProjectData.format_project}
-                    onChange={handleProjectInputChange}
-                    className={!newProjectData.format_project ? 'select-placeholder' : ''}
-                  >
-                    <option value="">{t('editor.project.selectFormat')}</option>
-                    {PROJECT_FORMATS.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label>{t('sections.editor.legend', 'Secciones de la revista')}</label>
-                <p className="pub-step-hint">
-                  {t('sections.editor.hintProject', 'El proyecto aparece siempre en «Proyectos». Si quieres, añade en el desplegable otras secciones del menú en las que también debe aparecer.')}
-                </p>
-                <SectionPicker
-                  catalog={sectionCatalog}
-                  value={newProjectData.sections || []}
-                  onChange={(sections) => setNewProjectData(prev => ({ ...prev, sections }))}
-                  idPrefix="project-section"
-                />
-                {sectionsNote(editingProjectId ? projects.find(p => p.id_project === editingProjectId) : null, newProjectData.sections || [])}
-              </div>
-
-              <div className="form-group">
-                <label>{t('editor.project.collaboratorsLabel')}</label>
-                <div className="authors-list-compact">
-                  {newProjectAuthors.map(author => (
-                    <div key={author.id_user} className="author-tag-compact">
-                      {author.image_user
-                        ? <img src={resolveUserImage(author.image_user)} alt={author.name_user} className="author-avatar-tiny" />
-                        : <User size={12} />}
-                      <span>{author.name_user}</span>
-                      {isPendingInvitee(author) && (
-                        <span className="author-pending-compact">{t('editor.author.pendingInvite', 'pendiente de aceptar')}</span>
-                      )}
-                      <button
-                        type="button"
-                        className="remove-author-btn"
-                        onClick={() => handleRemoveProjectAuthor(author.id_user)}
-                        aria-label={t('editor.author.remove')}
-                      >
-                        <X size={10} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <div className="add-author-row-compact">
-                  <select
-                    className="author-selector-compact"
-                    value=""
-                    onChange={(e) => { if (e.target.value) handleAddProjectAuthor(e.target.value); }}
-                  >
-                    <option value="">{t('editor.project.addCollaborator')}</option>
-                    {editors.filter(e => !newProjectAuthors.some(a => a.id_user === e.id_user)).map(editor => (
-                      <option key={editor.id_user} value={editor.id_user}>{authorOptionLabel(editor)}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {editingProjectId && projectArticles.length > 0 && (
-                <div className="form-group">
-                  <label>{t('editor.project.articlesLabel')}</label>
-                  <ul className="project-articles-list">
-                    {projectArticles.map(article => (
-                      <li key={article.id_article} className="project-article-item">
-                        <span className="project-article-title">
-                          {article.title_article}
-                          <span className={`status status-${article.status_article}`}>
-                            {article.status_article === 'published'
-                              ? t('editor.status.published')
-                              : article.status_article === 'pending_approval'
-                              ? t('editor.review.statusShort')
-                              : t('editor.status.draft')}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          className="btn-edit-project-article"
-                          onClick={() => handleEditProjectArticle(article)}
-                        >
-                          <Edit size={13} /> {t('common.buttons.edit')}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="project-articles-hint">{t('editor.project.articlesHint')}</p>
-                </div>
-              )}
-            </div>
-
-            <div className="modal-footer">
-              <button
-                type="button"
-                className="btn-cancel"
-                onClick={closeProjectModal}
-              >
-                {t('common.buttons.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn-save-draft"
-                onClick={handleSaveProjectDraft}
-                title={t('editor.project.saveDraftTitle')}
-              >
-                <Save size={15} />
-                <span>{t('editor.project.saveDraftButton')}</span>
-              </button>
-              {/* The president chooses: publish it, or the others' review. */}
-              {canPublishDirectly && (!editingProjectId || lastProjectStatus.current === 'draft' || newProjectData.status_project === 'draft') && (
-                <button
-                  type="button"
-                  className="btn-cancel"
-                  onClick={() => handleSubmitProject({ askReview: true })}
-                  title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}
-                >
-                  {t('editor.project.submitReviewButton')}
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn-save"
-                onClick={() => handleSubmitProject()}
-              >
-                {canPublishDirectly
-                  ? t('editor.project.publishButton')
-                  : t('editor.project.submitReviewButton')}
-              </button>
-            </div>
-          </div>
-        </div>
-      , document.body)}
-      {/* Published or sent (lowerCurtain). */}
-      {curtain}
     </div>
+  );
+
+  // The project's editor takes the creator's place; the curtain (published or
+  // sent: lowerCurtain) falls over either of them.
+  return (
+    <>
+      {projectOpen ? (
+        <ProjectEditor
+          key={projectOpen.id_project}
+          project={projectOpen}
+          onSaved={refreshProject}
+          onClose={closeProject}
+          onEditPublication={editProjectPublication}
+          curtain={{ lower: lowerCurtain, raise: raiseCurtain }}
+        />
+      ) : creator}
+      {curtain}
+    </>
   );
 }
 

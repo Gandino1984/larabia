@@ -1,10 +1,12 @@
 // magazine-front/src/components/common/TranslateBar.jsx
 //
 // The language bar of the editors that aren't the publication creator — the
-// workshop / call editor and «Mi galería» (2026-12-28): ES · EN · EU, what the
-// tab means, and La Rabia's own translator (utils/machineTranslate.js):
-// «Traducir del castellano» on EN / EU, «Traducir al castellano desde …» on
-// ES when a version exists. The parent builds and applies the translation:
+// workshop / call editor, the project's and «Mi galería» (2026-12-28): ES · EN
+// · EU, what the tab means, and La Rabia's own translator
+// (utils/machineTranslate.js): «Traducir del castellano» on EN / EU, «Traducir
+// al castellano desde …» on ES when a version exists. `main`: the original's
+// language, where it isn't always Spanish (a project's).
+// The parent builds and applies the translation:
 // onTranslate(source, target, onProgress) — it fills only EMPTY fields.
 // `made`: that language's version was just translated (the review note).
 // `cine`: on the dark steps (the workshops' editor) — the creator's own line
@@ -17,10 +19,10 @@ import LangSwitch from './LangSwitch';
 import { LANG_NAMES } from '../../utils/contentLang';
 import './TranslateBar.css';
 
-function TranslateBar({ value, onChange, filled = [], onTranslate, made = false, hint, idPrefix = 'tr', cine = false }) {
+function TranslateBar({ value, onChange, filled = [], onTranslate, made = false, hint, idPrefix = 'tr', cine = false, main = 'es' }) {
   const { t } = useTranslation();
   const [pct, setPct] = useState(null);
-  const sources = value === 'es' ? filled.filter((l) => l !== 'es') : (filled.includes('es') ? ['es'] : []);
+  const sources = value === main ? filled.filter((l) => l !== main) : (filled.includes(main) ? [main] : []);
 
   const run = async (source) => {
     if (pct !== null) return;
@@ -40,9 +42,9 @@ function TranslateBar({ value, onChange, filled = [], onTranslate, made = false,
     <div className={css.bar} id={`${idPrefix}-bar`}>
       {!cine && <span className="tr-bar__label">{t('contentLang.writing', 'Idioma en el que escribes')}</span>}
       <LangSwitch value={value} onChange={onChange} filled={filled} label={t('contentLang.writing', 'Idioma en el que escribes')} />
-      {(!cine || value !== 'es') && (
+      {(!cine || value !== main) && (
         <p className={css.hint}>
-          {hint || (value === 'es'
+          {hint || (value === main
             ? t('contentLang.originalHint', 'El original, en castellano. Si quieres, añade la versión en inglés o en euskera: lo que dejes vacío se leerá en castellano.')
             : t('contentLang.translatingHint', { lang: LANG_NAMES[value], defaultValue: 'Escribes la versión en {{lang}}. Lo que dejes vacío se leerá en el original.' }))}
         </p>
@@ -57,7 +59,9 @@ function TranslateBar({ value, onChange, filled = [], onTranslate, made = false,
                   ? t('mt.busy', { pct, defaultValue: 'Traduciendo… {{pct}} %' })
                   : value === 'es'
                     ? t('mt.toSpanish', { lang: LANG_NAMES[src], defaultValue: 'Traducir al castellano desde {{lang}}' })
-                    : t('mt.fromSpanish', 'Traducir del castellano')}
+                    : src === 'es'
+                      ? t('mt.fromSpanish', 'Traducir del castellano')
+                      : t('mt.from', { lang: LANG_NAMES[src], defaultValue: 'Traducir desde {{lang}}' })}
               </span>
             </button>
           ))}

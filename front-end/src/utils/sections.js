@@ -65,6 +65,15 @@ export function requestedSectionsOf(pub) {
   return value === null || value === undefined ? null : parseSections(value);
 }
 
+/** What a section picker starts with: its author goes on with what they asked
+ *  for while it's pending; a super admin, with the approved ones. */
+export function startingSections(pub, isSuperAdmin) {
+  const asked = requestedSectionsOf(pub);
+  return !isSuperAdmin && asked !== null ? asked : sectionsOf(pub);
+}
+
+export const sameSections = (a, b) => a.length === b.length && a.every((k) => b.some((x) => sameKey(x, k)));
+
 /** Does this publication appear in section `key`? */
 export function inSection(pub, key) {
   if (!key) return false;

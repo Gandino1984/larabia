@@ -21,6 +21,24 @@ const FEW = 5;
  *  after opening a publication and coming back. */
 export const SEE_ALL = { status: 'all', text: '', filters: EMPTY_ARTICLE_FILTERS };
 
+/** Where a publication is: draft, sent back, in review (and how it's going),
+ *  published. Also in its project's editor (ProjectEditor.jsx). */
+export function PublicationState({ of: a }) {
+  const { t } = useTranslation();
+  if (a.status_article === 'published') return <span className="pub-state pub-state--on">{t('editor.status.published', 'Publicado')}</span>;
+  if (a.status_article === 'pending_approval') {
+    return (
+      <>
+        <span className="pub-state">{t('editor.review.statusShort', 'En revisión')}</span>
+        <Approvals review={a.review_state} />
+      </>
+    );
+  }
+  return a.rejection_reason
+    ? <span className="pub-state pub-state--back">{t('editor.mine.returned', 'Devuelto')}</span>
+    : <span className="pub-state">{t('editor.status.draft', 'Borrador')}</span>;
+}
+
 /** `current`: what's open in the creator ({ title }) or null.
  *  `loaded`: the list has been asked for (an empty one is really empty). */
 function MyPublications({
@@ -56,21 +74,6 @@ function MyPublications({
     articleDate(a) && localDate(articleDate(a), { day: 'numeric', month: 'short', year: 'numeric' })
   ].filter(Boolean).join(' · ');
 
-  const state = (a) => {
-    if (a.status_article === 'published') return <span className="pub-state pub-state--on">{t('editor.status.published', 'Publicado')}</span>;
-    if (a.status_article === 'pending_approval') {
-      return (
-        <>
-          <span className="pub-state">{t('editor.review.statusShort', 'En revisión')}</span>
-          <Approvals review={a.review_state} />
-        </>
-      );
-    }
-    return a.rejection_reason
-      ? <span className="pub-state pub-state--back">{t('editor.mine.returned', 'Devuelto')}</span>
-      : <span className="pub-state">{t('editor.status.draft', 'Borrador')}</span>;
-  };
-
   const line = (a, i) => {
     const published = a.status_article === 'published';
     const more = moreId === a.id_article;
@@ -83,7 +86,7 @@ function MyPublications({
             {a.title_article}
           </button>
           <span className="adm-item__over pub-states">
-            {state(a)}
+            <PublicationState of={a} />
             {a.project_title && <span>{t('filters.project', 'Proyecto')}: {a.project_title}</span>}
           </span>
         </span>
