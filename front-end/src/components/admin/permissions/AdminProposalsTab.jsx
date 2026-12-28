@@ -3,18 +3,19 @@
 // Administración › Propuestas: the literary proposals sent from «Espacio
 // abierto» (OpenSpaceProposalModal). Opening a new one marks it read; the
 // super admin sets it accepted / declined (the sender sees that), downloads
-// the file, replies by email or deletes it.
+// the file, replies by email or deletes it. And, next to them, the workshops
+// and open calls people propose (ActivityProposalsReview).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Paperclip, Mail, Trash2 } from 'lucide-react';
+import { Paperclip, Mail, Trash2 } from 'lucide-react';
 import axiosInstance from '../../../utils/axiosConfig';
 import { useAuth } from '../../../app_context/AuthContext';
 import { useUI } from '../../../app_context/UIContext';
 import { usePendingReview } from '../../../app_context/PendingReviewContext';
 import { localDate, serverDate } from '../../../utils/locale';
 import { proposalKindLabel, proposalAdminStatusLabel, downloadProposalFile } from '../../../utils/proposals';
-import './AdminProposalsTab.css';
 import ActivityProposalsReview from '../../activityProposals/ActivityProposalsReview';
+import { Head, Filters, Fold, Empty } from './AdminKit';
 
 const STATUSES = ['new', 'read', 'accepted', 'declined'];
 
@@ -22,10 +23,12 @@ function AdminProposalsTab() {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const { showSuccess, showError } = useUI();
-  const { refresh: refreshPending } = usePendingReview();
+  const { refresh: refreshPending, newProposals, newActivityProposals } = usePendingReview();
   const [proposals, setProposals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  // 'texts' | 'activities' — the one with something new first.
+  const [kind, setKind] = useState(newActivityProposals > 0 && !newProposals ? 'activities' : 'texts');
   const [openId, setOpenId] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -107,130 +110,99 @@ function AdminProposalsTab() {
     ...STATUSES.map((s) => ({ key: s, label: t(`admin.proposals.filter.${s}`, proposalAdminStatusLabel(s, t)) }))
   ];
 
-  return (
-    <>
-    {/* Workshops and open calls proposed from Barrio › Propón una actividad. */}
-    <div className="admin-proposals__activities"><ActivityProposalsReview /></div>
-    <section className="admin-proposals">
-      <div className="admin-proposals__header">
-        <h2>{t('admin.proposals.title', 'Propuestas de Espacio abierto')}</h2>
-        <button type="button" className="admin-proposals__refresh" onClick={() => { load(); refreshPending(); }}>
-          {t('admin.pending.refresh', 'Actualizar')}
-        </button>
-      </div>
-      <p className="admin-proposals__intro">
-        {t('admin.proposals.intro', 'Las envían desde Espacio abierto las personas con cuenta en la revista. Al abrir una nueva, queda marcada como leída. Quien la envió ve si está recibida, leída, aceptada o no seleccionada.')}
-      </p>
-
-      <div className="admin-proposals__filters" role="group" aria-label={t('admin.proposals.filterLabel', 'Filtrar por estado')}>
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className={`admin-proposals__filter ${filter === f.key ? 'is-active' : ''}`}
-            aria-pressed={filter === f.key}
-            onClick={() => setFilter(f.key)}
-          >
-            {f.label} <span className="admin-proposals__filter-count">{counts[f.key]}</span>
+  const row = (p, i) => {
+    const sentAt = serverDate(p.created_at);
+    const busy = busyId === p.id_proposal;
+    return (
+      <Fold
+        key={p.id_proposal}
+        i={i}
+        open={openId === p.id_proposal}
+        onToggle={() => toggle(p)}
+        summary={(
+          <>
+            <span className="adm-item__text">
+              <span className="adm-item__over">
+                {[proposalKindLabel(p.kind_proposal, t), p.user?.name_user || t('admin.proposals.deletedUser', 'Cuenta eliminada'), sentAt && localDate(sentAt, { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}
+                {p.file_name_proposal && <Paperclip size={13} aria-label={t('admin.proposals.hasFile', 'Con archivo')} />}
+              </span>
+              <span className="adm-item__title">{p.title_proposal}</span>
+            </span>
+            <span className={`adm-item__side ${p.status_proposal === 'new' ? 'is-new' : ''}`}>{proposalAdminStatusLabel(p.status_proposal, t)}</span>
+          </>
+        )}
+      >
+        <p className="adm-text">{p.summary_proposal}</p>
+        {p.text_proposal && (
+          <>
+            <p className="adm-label">{t('admin.proposals.text', 'Texto')}</p>
+            <div className="adm-paper" tabIndex={0}>{p.text_proposal}</div>
+          </>
+        )}
+        {p.file_name_proposal && (
+          <button type="button" className="adm-link adm-link--icon" onClick={() => download(p)}>
+            <Paperclip size={16} aria-hidden="true" /> {p.file_name_proposal}
           </button>
-        ))}
-      </div>
+        )}
+        {p.user && (
+          <p className="adm-meta">
+            {t('admin.proposals.from', 'De')}: {p.user.name_user}
+            {' · '}<a href={`mailto:${p.user.email_user}`}>{p.user.email_user}</a>
+          </p>
+        )}
+        <div className="adm-actions">
+          <label className="adm-pick">
+            <span>{t('admin.proposals.statusLabel', 'Estado')}</span>
+            <select className="adm-input" value={p.status_proposal} disabled={busy} onChange={(e) => setStatus(p, e.target.value)}>
+              {STATUSES.map((s) => <option key={s} value={s}>{proposalAdminStatusLabel(s, t)}</option>)}
+            </select>
+          </label>
+          {p.user?.email_user && (
+            <a className="adm-btn adm-btn--line" href={mailto(p)}>
+              <Mail size={16} aria-hidden="true" /> {t('admin.proposals.reply', 'Responder')}
+            </a>
+          )}
+          <button type="button" className="adm-btn adm-btn--danger adm-btn--end" onClick={() => remove(p)} disabled={busy}>
+            <Trash2 size={16} aria-hidden="true" /> {t('admin.proposals.delete', 'Eliminar')}
+          </button>
+        </div>
+      </Fold>
+    );
+  };
 
-      {loading ? (
-        <p className="admin-proposals__empty">{t('common.states.loading', 'Cargando…')}</p>
-      ) : shown.length === 0 ? (
-        <p className="admin-proposals__empty">
-          {filter === 'all'
-            ? t('admin.proposals.emptyAll', 'Aún no ha llegado ninguna propuesta.')
-            : t('admin.proposals.empty', 'No hay propuestas con este estado.')}
-        </p>
+  return (
+    <section className="adm-section">
+      <Head
+        title={t('admin.tabs.proposals', 'Propuestas')}
+        help={kind === 'texts'
+          ? t('admin.proposals.intro', 'Las envían desde Espacio abierto las personas con cuenta en la revista. Al abrir una nueva, queda marcada como leída. Quien la envió ve si está recibida, leída, aceptada o no seleccionada.')
+          : t('activityProposals.review.hint', 'Las ven las y los admins. Al aprobar una, le escribimos a su correo para decirle que la hemos recibido y la estamos considerando.')}
+      />
+      <Filters
+        big
+        label={t('admin.page.filter', 'Filtrar')}
+        value={kind}
+        onChange={setKind}
+        options={[
+          { key: 'texts', label: t('admin.proposals.texts', 'Textos'), ...(newProposals > 0 ? { count: newProposals } : {}) },
+          { key: 'activities', label: t('admin.proposals.activities', 'Actividades'), ...(newActivityProposals > 0 ? { count: newActivityProposals } : {}) }
+        ]}
+      />
+      {kind === 'activities' ? (
+        <div className="adm-in" style={{ '--i': 2 }}><ActivityProposalsReview /></div>
+      ) : loading ? (
+        <Empty>{t('common.states.loading', 'Cargando…')}</Empty>
+      ) : proposals.length === 0 ? (
+        <Empty>{t('admin.proposals.emptyAll', 'Aún no ha llegado ninguna propuesta.')}</Empty>
       ) : (
-        <ul className="admin-proposals__list">
-          {shown.map((p) => {
-            const open = openId === p.id_proposal;
-            const sentAt = serverDate(p.created_at);
-            const busy = busyId === p.id_proposal;
-            return (
-              <li key={p.id_proposal} className={`admin-proposal ${p.status_proposal === 'new' ? 'is-new' : ''}`}>
-                <button
-                  type="button"
-                  className="admin-proposal__summary"
-                  aria-expanded={open}
-                  aria-controls={`admin-proposal-${p.id_proposal}`}
-                  onClick={() => toggle(p)}
-                >
-                  <span className="admin-proposal__line">
-                    <span className="admin-proposal__title">{p.title_proposal}</span>
-                    <span className={`admin-proposal__status admin-proposal__status--${p.status_proposal}`}>
-                      {proposalAdminStatusLabel(p.status_proposal, t)}
-                    </span>
-                  </span>
-                  <span className="admin-proposal__meta">
-                    {proposalKindLabel(p.kind_proposal, t)}
-                    {' · '}{p.user?.name_user || t('admin.proposals.deletedUser', 'Cuenta eliminada')}
-                    {sentAt && <> · {localDate(sentAt, { day: 'numeric', month: 'short', year: 'numeric' })}</>}
-                    {p.file_name_proposal && <Paperclip size={13} aria-label={t('admin.proposals.hasFile', 'Con archivo')} />}
-                  </span>
-                  <ChevronDown size={20} className="admin-proposal__chevron" aria-hidden="true" />
-                </button>
-
-                {open && (
-                  <div className="admin-proposal__detail" id={`admin-proposal-${p.id_proposal}`}>
-                    <h3 className="admin-proposal__label">{t('admin.proposals.summary', 'Explicación')}</h3>
-                    <p className="admin-proposal__summary-text">{p.summary_proposal}</p>
-
-                    {p.text_proposal && (
-                      <>
-                        <h3 className="admin-proposal__label">{t('admin.proposals.text', 'Texto')}</h3>
-                        <div className="admin-proposal__text" tabIndex={0}>{p.text_proposal}</div>
-                      </>
-                    )}
-
-                    {p.file_name_proposal && (
-                      <button type="button" className="admin-proposal__file" onClick={() => download(p)}>
-                        <Paperclip size={16} aria-hidden="true" />
-                        <span>{p.file_name_proposal}</span>
-                      </button>
-                    )}
-
-                    {p.user && (
-                      <p className="admin-proposal__from">
-                        {t('admin.proposals.from', 'De')}: <strong>{p.user.name_user}</strong>
-                        {' · '}<a href={`mailto:${p.user.email_user}`}>{p.user.email_user}</a>
-                      </p>
-                    )}
-
-                    <div className="admin-proposal__actions">
-                      <label className="admin-proposal__status-field">
-                        <span>{t('admin.proposals.statusLabel', 'Estado')}</span>
-                        <select
-                          value={p.status_proposal}
-                          disabled={busy}
-                          onChange={(e) => setStatus(p, e.target.value)}
-                        >
-                          {STATUSES.map((s) => <option key={s} value={s}>{proposalAdminStatusLabel(s, t)}</option>)}
-                        </select>
-                      </label>
-                      {p.user?.email_user && (
-                        <a className="admin-proposal__btn" href={mailto(p)}>
-                          <Mail size={16} aria-hidden="true" />
-                          {t('admin.proposals.reply', 'Responder')}
-                        </a>
-                      )}
-                      <button type="button" className="admin-proposal__btn admin-proposal__btn--danger" onClick={() => remove(p)} disabled={busy}>
-                        <Trash2 size={16} aria-hidden="true" />
-                        {t('admin.proposals.delete', 'Eliminar')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <Filters label={t('admin.proposals.filterLabel', 'Filtrar por estado')} value={filter} onChange={setFilter} options={FILTERS.map((f) => ({ ...f, count: counts[f.key] }))} />
+          {shown.length === 0
+            ? <Empty>{t('admin.proposals.empty', 'No hay propuestas con este estado.')}</Empty>
+            : <ul className="adm-list">{shown.map(row)}</ul>}
+        </>
       )}
     </section>
-    </>
   );
 }
 

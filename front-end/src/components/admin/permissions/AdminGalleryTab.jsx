@@ -9,7 +9,7 @@
 // (WorkViewer). Server: /gallery/review*, /gallery/invitations*.
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, X, Send, UserPlus, ExternalLink, ImagePlus, Pencil, EyeOff, Globe, Eye } from 'lucide-react';
+import { ChevronDown, Send, UserPlus, ExternalLink, ImagePlus } from 'lucide-react';
 import axiosInstance from '../../../utils/axiosConfig';
 import { useAuth } from '../../../app_context/AuthContext';
 import { useUI } from '../../../app_context/UIContext';
@@ -19,84 +19,7 @@ import { localDate } from '../../../utils/locale';
 import InviteArtistModal from '../../gallery/InviteArtistModal';
 import WorkViewer from '../../gallery/WorkViewer';
 import { workImageUrl, workTitle, exhibitionTitle } from '../../gallery/galleryUtils';
-import './AdminGalleryTab.css';
-
-// An exhibition waiting for review: its illustrations, who has approved it,
-// and this super admin's decision.
-function ExhibitionReview({ ex, onOpenWork, onDecide, onPreview, busy, isPresident }) {
-  const { t } = useTranslation();
-  const [rejecting, setRejecting] = useState(false);
-  const [reason, setReason] = useState('');
-  const review = ex.review_state || { count: 0, total: 0, approved_by_me: false, approvers: [] };
-  const works = (ex.pieces || []).flatMap((p) => p.works || []);
-  const last = review.total - review.count <= 1;
-  return (
-    <li className="admin-gallery__exhibition">
-      <div className="admin-gallery__info">
-        <strong>{exhibitionTitle(ex)}</strong>
-        <span>
-          {[ex.artist?.name_user,
-            t('gallery.illustrationsCount', { count: works.length }),
-            ex.prepared && t('admin.gallery.preparedByUs', 'Galería preparada en su nombre por la revista'),
-            !ex.published && t('admin.gallery.hiddenGallery', 'Su galería está oculta: no la ve nadie más')].filter(Boolean).join(' · ')}
-        </span>
-        {ex.statement && <span className="admin-gallery__description">{ex.statement}</span>}
-      </div>
-      <ul className="admin-gallery__strip">
-        {works.map((w) => (
-          <li key={w.id_work}>
-            <button type="button" className="admin-gallery__thumb" onClick={() => onOpenWork(works, w)} aria-label={t('gallery.viewer.open', { title: workTitle(w, t), defaultValue: 'Ver «{{title}}» en grande' })}>
-              <img src={workImageUrl(w.image)} alt="" loading="lazy" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className="admin-pending-card__note">
-        {t('review.progress', { count: review.count, total: review.total, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })}
-      </p>
-      <ul className="admin-pending-approvers">
-        {review.approvers.map((a) => (
-          <li key={a.id_user} className={`admin-pending-approver ${a.approved ? 'is-approved' : ''}`}>
-            <span aria-hidden="true">{a.approved ? '✓' : '·'}</span>
-            {a.name_user}
-            <span className="admin-pending-approver__state">{a.approved ? t('editorial.review.approved', 'ha aprobado') : t('editorial.review.waiting', 'falta')}</span>
-          </li>
-        ))}
-      </ul>
-      {rejecting ? (
-        <form className="admin-gallery__reject" onSubmit={(e) => { e.preventDefault(); onDecide(ex, 'reject', reason); }}>
-          <label htmlFor={`reject-${ex.id_exhibition}`}>{t('admin.gallery.reasonLabel', 'Motivo (lo verá la o el artista, opcional)')}</label>
-          <textarea id={`reject-${ex.id_exhibition}`} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-          <div className="admin-gallery__buttons">
-            <button type="submit" className="admin-gallery__btn admin-gallery__btn--danger" disabled={busy}>{t('admin.gallery.confirmReturn', 'Devolver la exposición')}</button>
-            <button type="button" className="admin-gallery__btn" onClick={() => setRejecting(false)} disabled={busy}>{t('common.buttons.cancel', 'Cancelar')}</button>
-          </div>
-        </form>
-      ) : (
-        <div className="admin-gallery__buttons">
-          <button type="button" className="admin-gallery__btn" onClick={() => onPreview(ex)}>
-            <Eye size={15} aria-hidden="true" /> {t('admin.gallery.previewExhibition', 'Ver la exposición')}
-          </button>
-          <button type="button" className="admin-gallery__btn" onClick={() => setRejecting(true)} disabled={busy}>
-            <X size={15} aria-hidden="true" /> {t('admin.gallery.return', 'Devolver')}
-          </button>
-          {review.approved_by_me ? (
-            <span className="admin-pending-card__done" role="status">{t('admin.gallery.youApproved', 'Ya la has aprobado')}</span>
-          ) : (
-            <button type="button" className="admin-gallery__btn admin-gallery__btn--primary" onClick={() => onDecide(ex, 'approve')} disabled={busy}>
-              <Check size={15} aria-hidden="true" /> {last ? t('admin.pending.approvePublish', 'Aprobar y publicar') : t('editorial.review.approve', 'Aprobar')}
-            </button>
-          )}
-          {isPresident && !(last && !review.approved_by_me) && (
-            <button type="button" className="admin-gallery__btn admin-pending-card__btn--now" onClick={() => onDecide(ex, 'approve', '', { now: true })} disabled={busy} title={t('review.publishNowHint', 'Como presidencia: se publica sin esperar a los demás super admins')}>
-              {t('review.publishNow', 'Publicar ya')}
-            </button>
-          )}
-        </div>
-      )}
-    </li>
-  );
-}
+import { Head, Fold, Empty, Thumb, Approvals, Approvers, ReviewActions } from './AdminKit';
 
 function AdminGalleryTab() {
   const { t } = useTranslation();
@@ -112,6 +35,8 @@ function AdminGalleryTab() {
   const [creating, setCreating] = useState(false);
   // The works shown large: { works, index }.
   const [viewing, setViewing] = useState(null);
+  // undefined = nobody has chosen: the first one waiting for me; null = none.
+  const [openId, setOpenId] = useState(undefined);
   const auth = useCallback(() => ({ headers: { 'x-user-id': currentUser?.id_user } }), [currentUser?.id_user]);
 
   const loadPending = useCallback(() => {
@@ -226,135 +151,178 @@ function AdminGalleryTab() {
   const day = (d) => localDate(d, { day: 'numeric', month: 'long', year: 'numeric' });
 
   const statusOf = (a) => {
-    if (a.is_artist) return { cls: 'is-in', label: t('admin.gallery.isArtist', 'Artista') };
-    if (a.artist_invite_status === 'pending') return { cls: 'is-pending', label: t('admin.gallery.invitePending', 'Invitación pendiente') };
-    if (a.artist_invite_status === 'declined') return { cls: 'is-declined', label: t('admin.gallery.inviteDeclined', 'Rechazó la invitación') };
-    return { cls: '', label: t('admin.gallery.notArtist', 'Ya no es artista') };
+    if (a.is_artist) return { label: t('admin.gallery.isArtist', 'Artista') };
+    if (a.artist_invite_status === 'pending') return { waiting: true, label: t('admin.gallery.invitePending', 'Invitación pendiente') };
+    if (a.artist_invite_status === 'declined') return { label: t('admin.gallery.inviteDeclined', 'Rechazó la invitación') };
+    return { label: t('admin.gallery.notArtist', 'Ya no es artista') };
+  };
+
+  const reviewed = (ex) => !!ex.review_state?.approved_by_me;
+  const queue = [...(pending || []).filter((ex) => !reviewed(ex)), ...(pending || []).filter(reviewed)];
+  const current = openId === null || queue.some((ex) => ex.id_exhibition === openId)
+    ? openId
+    : queue.find((ex) => !reviewed(ex))?.id_exhibition;
+
+  // An exhibition waiting for review: its illustrations, who has approved it,
+  // and this super admin's decision.
+  const exhibition = (ex, i) => {
+    const works = (ex.pieces || []).flatMap((p) => p.works || []);
+    const open = current === ex.id_exhibition;
+    return (
+      <Fold
+        key={ex.id_exhibition}
+        i={i}
+        open={open}
+        onToggle={() => setOpenId(open ? null : ex.id_exhibition)}
+        summary={(
+          <>
+            <Thumb src={works[0] && workImageUrl(works[0].image)} of={exhibitionTitle(ex)} />
+            <span className="adm-item__text">
+              <span className="adm-item__over">{[ex.artist?.name_user, t('gallery.illustrationsCount', { count: works.length })].filter(Boolean).join(' · ')}</span>
+              <span className="adm-item__title">{exhibitionTitle(ex)}</span>
+            </span>
+            <span className="adm-item__side"><Approvals review={ex.review_state} /></span>
+          </>
+        )}
+      >
+        {ex.statement && <p className="adm-text">{ex.statement}</p>}
+        {(ex.prepared || !ex.published) && (
+          <p className="adm-meta">
+            {[ex.prepared && t('admin.gallery.preparedByUs', 'Galería preparada en su nombre por la revista'),
+              !ex.published && t('admin.gallery.hiddenGallery', 'Su galería está oculta: no la ve nadie más')].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        <ul className="adm-strip">
+          {works.map((w, n) => (
+            <li key={w.id_work}>
+              <button type="button" onClick={() => setViewing({ works, index: n })} aria-label={t('gallery.viewer.open', { title: workTitle(w, t), defaultValue: 'Ver «{{title}}» en grande' })}>
+                <img src={workImageUrl(w.image)} alt="" loading="lazy" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <Approvers review={ex.review_state} />
+        <ReviewActions
+          review={ex.review_state || { count: 0, total: 0, approved_by_me: false, approvers: [] }}
+          busy={busy}
+          isPresident={isPresident}
+          previewLabel={t('admin.gallery.previewExhibition', 'Ver la exposición')}
+          returnLabel={t('admin.gallery.return', 'Devolver')}
+          confirmLabel={t('admin.gallery.confirmReturn', 'Devolver la exposición')}
+          reasonLabel={t('admin.gallery.reasonLabel', 'Motivo (lo verá la o el artista, opcional)')}
+          reasonPlaceholder=" "
+          approvedLabel={t('admin.gallery.youApproved', 'Ya la has aprobado')}
+          onPreview={() => navigateToExhibition(ex.id_exhibition)}
+          onApprove={(opts) => decide(ex, 'approve', '', opts)}
+          onReturn={(reason) => decide(ex, 'reject', reason)}
+        />
+      </Fold>
+    );
+  };
+
+  // Their gallery, in a line.
+  const galleryFacts = (a) => (a.gallery ? [
+    a.gallery.prepared
+      ? t('admin.gallery.preparedCount', { count: a.gallery.pieces_count, defaultValue: 'Galería preparada: {{count}} obras' })
+      : t('admin.gallery.ownCount', { count: a.gallery.pieces_count, defaultValue: 'Su galería: {{count}} obras' }),
+    a.gallery.published ? t('admin.gallery.published', 'publicada') : t('admin.gallery.hidden', 'oculta'),
+    a.gallery.review_status === 'pending' ? t('admin.gallery.reviewPending', 'en revisión')
+      : a.gallery.review_status === 'draft' ? t('admin.gallery.reviewDraft', 'sin enviar a revisión')
+      : a.gallery.review_status === 'rejected' ? t('admin.gallery.reviewRejected', 'devuelta') : null,
+    a.gallery.prepared && (a.gallery.offered_at
+      ? t('admin.gallery.offered', { date: day(a.gallery.offered_at), defaultValue: 'invitación enviada el {{date}}' })
+      : t('admin.gallery.notOffered', 'sin enviar todavía'))
+  ].filter(Boolean).join(' · ') : null);
+
+  const artist = (a, i) => {
+    const st = statusOf(a);
+    const invited = a.artist_invite_status === 'pending' && !a.is_artist;
+    return (
+      <li key={a.id_user} className="adm-row adm-row--person adm-in" style={{ '--i': Math.min(i, 7) + 2 }}>
+        <span className="adm-item__text">
+          <span className="adm-item__title adm-item__title--name">{a.name_user}</span>
+          <span className="adm-item__over">{a.email_user}{!a.is_artist && <> · <strong>{st.label}</strong></>}</span>
+          {invited && (
+            <span className="adm-item__over">
+              {a.artist_invite_email_sent_at
+                ? t('admin.gallery.sentOn', { date: day(a.artist_invite_email_sent_at), defaultValue: 'Email enviado el {{date}}' })
+                : t('admin.gallery.notSent', 'El email no consta como enviado')}
+            </span>
+          )}
+          {a.gallery && <span className="adm-item__over">{galleryFacts(a)}</span>}
+        </span>
+        <span className="adm-row__actions">
+          {/* Prepare their gallery (an artist or someone invited), or edit
+              the one they have — prepared or their own (it goes through
+              the review). */}
+          {(a.is_artist || a.artist_invite_status === 'pending') && (
+            <button type="button" className="adm-btn adm-btn--line" onClick={() => prepare(a)} disabled={busy}>
+              {a.gallery ? t('admin.gallery.editTheirs', 'Editar su galería') : t('admin.gallery.createTheirs', 'Crear su galería')}
+            </button>
+          )}
+          {a.gallery && (
+            <button type="button" className="adm-btn" onClick={() => togglePublished(a)} disabled={busy}>
+              {a.gallery.published ? t('gallery.prepared.hide', 'Ocultar') : t('gallery.prepared.publish', 'Publicar')}
+            </button>
+          )}
+          {invited && !a.gallery?.prepared && (
+            <button type="button" className="adm-btn" onClick={() => resend(a)} disabled={busy}>
+              {a.artist_invite_email_sent_at ? t('authors.invitation.resend', 'Reenviar email') : t('authors.invitation.send', 'Enviar email')}
+            </button>
+          )}
+        </span>
+      </li>
+    );
   };
 
   return (
-    <section className="admin-gallery">
-      <div className="admin-gallery__head">
-        <h2>{t('admin.gallery.title', 'Galería')}</h2>
-        <button type="button" className="admin-gallery__link" onClick={navigateToGallery}>
-          <ExternalLink size={15} aria-hidden="true" /> {t('admin.gallery.view', 'Ver la galería')}
+    <section className="adm-section">
+      <Head title={t('admin.gallery.title', 'Galería')}>
+        <button type="button" className="adm-btn" onClick={navigateToGallery}>
+          <ExternalLink size={16} aria-hidden="true" /> {t('admin.gallery.view', 'Ver la galería')}
         </button>
-      </div>
+      </Head>
 
-      <h3>{t('admin.gallery.reviewTitle', 'Exposiciones en revisión')}</h3>
-      <p className="admin-gallery__hint">{t('admin.gallery.reviewHint', 'Una exposición se publica entera cuando la aprueban todos los super admins. Cualquier cambio en una publicada (una ilustración, un título) la devuelve aquí.')}</p>
-      {pending === null ? (
-        <p className="admin-gallery__empty">{t('common.states.loading', 'Cargando…')}</p>
-      ) : pending.length === 0 ? (
-        <p className="admin-gallery__empty">{t('admin.gallery.noPendingExhibitions', 'No hay exposiciones esperando revisión.')}</p>
-      ) : (
-        <ul className="admin-gallery__exhibitions">
-          {pending.map((ex) => (
-            <ExhibitionReview
-              key={ex.id_exhibition}
-              ex={ex}
-              busy={busy}
-              isPresident={isPresident}
-              onDecide={decide}
-              onPreview={(x) => navigateToExhibition(x.id_exhibition)}
-              onOpenWork={(list, w) => setViewing({ works: list, index: list.indexOf(w) })}
-            />
-          ))}
-        </ul>
+      {pending?.length > 0 && (
+        <>
+          <h2 className="adm-sub adm-in" style={{ '--i': 1 }}>{t('admin.gallery.reviewTitle', 'Exposiciones en revisión')}</h2>
+          <p className="adm-note adm-in" style={{ '--i': 1 }}>{t('admin.gallery.reviewHint', 'Una exposición se publica entera cuando la aprueban todos los super admins. Cualquier cambio en una publicada (una ilustración, un título) la devuelve aquí.')}</p>
+          <ul className="adm-list">{queue.map(exhibition)}</ul>
+        </>
       )}
       {viewing && viewing.works[viewing.index] && (
         <WorkViewer works={viewing.works} index={viewing.index} onIndex={(i) => setViewing((v) => ({ ...v, index: i }))} onClose={() => setViewing(null)} />
       )}
 
-      <div className="admin-gallery__head admin-gallery__head--artists">
-        <h3>{t('admin.gallery.artistsTitle', 'Artistas')}</h3>
-        <div className="admin-gallery__buttons">
-          <button type="button" className="admin-gallery__btn admin-gallery__btn--primary" onClick={() => setInviting(true)}>
-            <UserPlus size={15} aria-hidden="true" /> {t('gallery.invite.button', 'Invitar artista')}
+      <div className="adm-head__line adm-head__line--sub adm-in" style={{ '--i': 1 }}>
+        <h2 className="adm-sub">{t('admin.gallery.artistsTitle', 'Artistas')}</h2>
+        <div className="adm-head__actions">
+          <button type="button" className="adm-btn adm-btn--main" onClick={() => setInviting(true)}>
+            <UserPlus size={16} aria-hidden="true" /> {t('gallery.invite.button', 'Invitar artista')}
           </button>
-          <button type="button" className="admin-gallery__btn" onClick={() => setCreating(true)}>
-            <ImagePlus size={15} aria-hidden="true" /> {t('gallery.create.button', 'Crear una galería')}
+          <button type="button" className="adm-btn adm-btn--line" onClick={() => setCreating(true)}>
+            <ImagePlus size={16} aria-hidden="true" /> {t('gallery.create.button', 'Crear una galería')}
           </button>
         </div>
       </div>
-      <p className="admin-gallery__hint">
-        {t('admin.gallery.createHint3', '«Crear una galería»: la montas entera en nombre de una o un artista y, cuando esté lista, la publicas (pasa por la revisión de todos los super admins) y le envías la invitación: solo tendrá que aceptarla, y desde entonces la gestiona ella o él. Si la rechaza, se borra. «Editar su galería» también sirve para la de cualquier artista.')}
-      </p>
+      <details className="adm-help adm-in" style={{ '--i': 1 }}>
+        <summary><ChevronDown size={16} aria-hidden="true" /> {t('admin.page.howItWorks', 'Cómo funciona')}</summary>
+        <p>{t('admin.gallery.createHint3', '«Crear una galería»: la montas entera en nombre de una o un artista y, cuando esté lista, la publicas (pasa por la revisión de todos los super admins) y le envías la invitación: solo tendrá que aceptarla, y desde entonces la gestiona ella o él. Si la rechaza, se borra. «Editar su galería» también sirve para la de cualquier artista.')}</p>
+      </details>
       {unsent.length > 0 && (
-        <div className="admin-gallery__unsent" role="status">
+        <div className="adm-notice" role="status">
           <p>{t('admin.gallery.unsent', { count: unsent.length, defaultValue: '{{count}} invitaciones no constan como enviadas.' })}</p>
-          <button type="button" className="admin-gallery__btn admin-gallery__btn--primary" onClick={sendUnsent} disabled={busy}>
-            <Send size={15} aria-hidden="true" /> {t('authors.unsent.send', { count: unsent.length, defaultValue: 'Enviarlas ahora' })}
+          <button type="button" className="adm-btn adm-btn--line" onClick={sendUnsent} disabled={busy}>
+            <Send size={16} aria-hidden="true" /> {t('authors.unsent.send', { count: unsent.length, defaultValue: 'Enviarlas ahora' })}
           </button>
         </div>
       )}
       {artists === null ? (
-        <p className="admin-gallery__empty">{t('common.states.loading', 'Cargando…')}</p>
+        <Empty>{t('common.states.loading', 'Cargando…')}</Empty>
       ) : artists.length === 0 ? (
-        <p className="admin-gallery__empty">{t('admin.gallery.noArtists', 'Todavía no hay artistas. Invita a alguien con «Invitar artista».')}</p>
+        <Empty>{t('admin.gallery.noArtists', 'Todavía no hay artistas. Invita a alguien con «Invitar artista».')}</Empty>
       ) : (
-        <ul className="admin-gallery__artists">
-          {artists.map((a) => {
-            const st = statusOf(a);
-            return (
-              <li key={a.id_user} className="admin-gallery__artist">
-                <div className="admin-gallery__info">
-                  <strong>{a.name_user}</strong>
-                  <span>{a.email_user}</span>
-                  <span className={`admin-gallery__chip ${st.cls}`}>{st.label}</span>
-                  {a.artist_invite_status === 'pending' && !a.is_artist && (
-                    <span className="admin-gallery__sent">
-                      {a.artist_invite_email_sent_at
-                        ? t('admin.gallery.sentOn', { date: day(a.artist_invite_email_sent_at), defaultValue: 'Email enviado el {{date}}' })
-                        : t('admin.gallery.notSent', 'El email no consta como enviado')}
-                    </span>
-                  )}
-                  {a.gallery && (
-                    <span className="admin-gallery__prepared">
-                      {[
-                        a.gallery.prepared
-                          ? t('admin.gallery.preparedCount', { count: a.gallery.pieces_count, defaultValue: 'Galería preparada: {{count}} obras' })
-                          : t('admin.gallery.ownCount', { count: a.gallery.pieces_count, defaultValue: 'Su galería: {{count}} obras' }),
-                        a.gallery.published ? t('admin.gallery.published', 'publicada') : t('admin.gallery.hidden', 'oculta'),
-                        a.gallery.review_status === 'pending' ? t('admin.gallery.reviewPending', 'en revisión')
-                          : a.gallery.review_status === 'draft' ? t('admin.gallery.reviewDraft', 'sin enviar a revisión')
-                          : a.gallery.review_status === 'rejected' ? t('admin.gallery.reviewRejected', 'devuelta') : null,
-                        a.gallery.prepared && (a.gallery.offered_at
-                          ? t('admin.gallery.offered', { date: day(a.gallery.offered_at), defaultValue: 'invitación enviada el {{date}}' })
-                          : t('admin.gallery.notOffered', 'sin enviar todavía'))
-                      ].filter(Boolean).join(' · ')}
-                    </span>
-                  )}
-                </div>
-                <div className="admin-gallery__buttons">
-                  {/* Prepare their gallery (an artist or someone invited), or edit
-                      the one they have — prepared or their own (it goes through
-                      the review). */}
-                  {(a.is_artist || a.artist_invite_status === 'pending') && (
-                    <button type="button" className="admin-gallery__btn" onClick={() => prepare(a)} disabled={busy}>
-                      {a.gallery
-                        ? <><Pencil size={15} aria-hidden="true" /> {t('admin.gallery.editTheirs', 'Editar su galería')}</>
-                        : <><ImagePlus size={15} aria-hidden="true" /> {t('admin.gallery.createTheirs', 'Crear su galería')}</>}
-                    </button>
-                  )}
-                  {a.gallery && (
-                    <button type="button" className="admin-gallery__btn" onClick={() => togglePublished(a)} disabled={busy}>
-                      {a.gallery.published
-                        ? <><EyeOff size={15} aria-hidden="true" /> {t('gallery.prepared.hide', 'Ocultar')}</>
-                        : <><Globe size={15} aria-hidden="true" /> {t('gallery.prepared.publish', 'Publicar')}</>}
-                    </button>
-                  )}
-                  {a.artist_invite_status === 'pending' && !a.is_artist && !a.gallery?.prepared && (
-                    <button type="button" className="admin-gallery__btn" onClick={() => resend(a)} disabled={busy}>
-                      <Send size={15} aria-hidden="true" />
-                      {a.artist_invite_email_sent_at ? t('authors.invitation.resend', 'Reenviar email') : t('authors.invitation.send', 'Enviar email')}
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <ul className="adm-list">{artists.map(artist)}</ul>
       )}
 
       {inviting && <InviteArtistModal onClose={() => setInviting(false)} onInvited={onInvited} />}

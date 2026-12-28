@@ -1,4 +1,12 @@
-import { useEffect, useState, useCallback } from 'react';
+// front-end/src/components/admin/permissions/AdminPendingTab.jsx
+//
+// Administración › Pendientes: everything waiting for the super admins, in
+// one list — editorials, articles, projects, workshops and open calls, and
+// the section changes asked for by what's already published. What waits for
+// THIS super admin goes first (the first one open); what they've approved
+// and waits for the rest, underneath. A decision opens the next one.
+// Back-end: utils/review.js.
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosInstance from '../../../utils/axiosConfig';
 import { useAuth } from '../../../app_context/AuthContext';
@@ -12,7 +20,12 @@ import { articleLabelNames } from '../../../utils/articleFilters';
 import { projectTypeLabel, projectFormatLabel } from '../../../utils/projectKinds';
 import { useWorkshop } from '../../../app_context/WorkshopContext';
 import { formatDay, signupRange } from '../../../utils/contests';
-import './AdminPendingTab.css';
+import { Head, Filters, Fold, Thumb, Empty, Approvals, Approvers, ReviewActions, Backdrop, adminImageUrl } from './AdminKit';
+
+// The one being looked at: still open on coming back from its preview.
+let previewed;
+
+const ID = { article: 'id_article', project: 'id_project', contest: 'id_workshop' };
 
 function AdminPendingTab() {
   const { t } = useTranslation();
@@ -21,42 +34,47 @@ function AdminPendingTab() {
   const { fetchArticleById, setSelectedProject } = useMagazine?.() || {};
   const { setSelectedWorkshop } = useWorkshop();
   const { pendingArticles, pendingEditorials, pendingProjects, pendingContests, sectionRequestArticles, sectionRequestProjects, loading, refresh } = usePendingReview();
-  const [actingId, setActingId] = useState(null);
+  const [actingKey, setActingKey] = useState(null);
+  const [filter, setFilter] = useState('all');
+  // undefined = nobody has chosen: the first one waiting for me; null = none.
+  const [openKey, setOpenKey] = useState(previewed);
   // Magazine sections (utils/sections.js): what the approver settles on for
   // each publication — by default what its author asked for.
   const catalog = useSectionCatalog();
   const [chosen, setChosen] = useState({});
-  const chosenKey = (kind, item) => `${kind}-${kind === 'article' ? item.id_article : item.id_project}`;
+  const chosenKey = (kind, item) => `${kind}-${item[ID[kind]]}`;
   const sectionsFor = (kind, item) => chosen[chosenKey(kind, item)] ?? requestedSectionsOf(item) ?? sectionsOf(item);
   const choose = (kind, item, value) => setChosen((prev) => ({ ...prev, [chosenKey(kind, item)]: value }));
-  // Reject-with-reason modal: { kind: 'article'|'project'|'contest', id, title } | null
-  const [rejectTarget, setRejectTarget] = useState(null);
-  const [rejectReason, setRejectReason] = useState('');
 
   const buildAuthHeader = useCallback(() => ({
     headers: { 'x-user-id': currentUser?.id_user }
-  }), [currentUser]);
+  }), [currentUser?.id_user]);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
 
   const resourcePath = (kind) => (kind === 'article' ? 'magazine-article' : 'magazine-project');
-  const idOf = (kind, item) => (kind === 'article' ? item.id_article : kind === 'contest' ? item.id_workshop : item.id_project);
-  // Contests (Talleres) are reviewed at /magazine-workshop/review/:id/…
+  // Workshops and open calls are reviewed at /magazine-workshop/review/:id/…
   const reviewUrl = (kind, id, decision) => (kind === 'contest'
     ? `/magazine-workshop/review/${id}/${decision}`
     : `/${resourcePath(kind)}/${decision}/${id}`);
 
-  // This super admin's approval (back-end utils/review.js) — or, the
-  // president's «Publicar ya» (`now`): published without waiting for the rest.
-  const handleApprove = async (kind, item, { now = false } = {}) => {
-    const id = idOf(kind, item);
+  // Decided: the next one waiting opens.
+  const settled = async () => {
+    previewed = undefined;
+    setOpenKey(undefined);
+    await refresh();
+  };
+
+  // This super admin's approval — or, the president's «Publicar ya» (`now`):
+  // published without waiting for the rest.
+  const handleApprove = async ({ key, kind, item }, { now = false } = {}) => {
     if (now && !window.confirm(t('review.publishNowConfirm', 'Se publicará ya, sin esperar a que lo aprueben los demás super admins. ¿Seguir?'))) return;
-    setActingId(id);
+    setActingKey(key);
     try {
       const res = await axiosInstance.patch(
-        reviewUrl(kind, id, 'approve'),
+        reviewUrl(kind, item[ID[kind]], 'approve'),
         { ...(kind === 'contest' ? {} : { sections: sectionsFor(kind, item) }), ...(now ? { now: true } : {}) },
         buildAuthHeader()
       );
@@ -64,23 +82,22 @@ function AdminPendingTab() {
         showError(res.data.error);
       } else {
         showSuccess(res.data.success || t('admin.pending.approved', 'Contenido aprobado'));
-        await refresh();
+        await settled();
       }
     } catch (err) {
       showError(err.response?.data?.error || t('admin.pending.approveError', 'Error al aprobar el contenido'));
     } finally {
-      setActingId(null);
+      setActingKey(null);
     }
   };
 
   // A published publication whose author asked for other sections: set the
   // approved ones (`keep` = leave them as they are, i.e. reject the change).
-  const settleSections = async (kind, item, keep) => {
-    const id = idOf(kind, item);
-    setActingId(`s-${kind}-${id}`);
+  const settleSections = async ({ key, kind, item }, keep) => {
+    setActingKey(key);
     try {
       const res = await axiosInstance.patch(
-        `/${resourcePath(kind)}/sections/${id}`,
+        `/${resourcePath(kind)}/sections/${item[ID[kind]]}`,
         { sections: keep ? sectionsOf(item) : sectionsFor(kind, item) },
         buildAuthHeader()
       );
@@ -88,433 +105,237 @@ function AdminPendingTab() {
         showError(res.data.error);
       } else {
         showSuccess(keep ? t('admin.pending.sectionChangeRejected', 'Cambio de sección rechazado') : t('admin.pending.sectionsUpdated', 'Secciones actualizadas'));
-        await refresh();
+        await settled();
       }
     } catch (err) {
       showError(err.response?.data?.error || t('admin.pending.sectionsError', 'Error al actualizar las secciones'));
     } finally {
-      setActingId(null);
+      setActingKey(null);
     }
   };
 
-  const confirmReject = async () => {
-    if (!rejectTarget) return;
-    const { kind, id } = rejectTarget;
-    setActingId(id);
+  const handleReturn = async ({ key, kind, item }, reason) => {
+    setActingKey(key);
     try {
       const res = await axiosInstance.patch(
-        reviewUrl(kind, id, 'reject'),
-        { reason: rejectReason.trim() || null },
+        reviewUrl(kind, item[ID[kind]], 'reject'),
+        { reason: reason || null },
         buildAuthHeader()
       );
       if (res.data.error) {
         showError(res.data.error);
       } else {
         showSuccess(res.data.success || t('admin.pending.returned', 'Contenido devuelto al autor'));
-        await refresh();
+        await settled();
       }
     } catch (err) {
       showError(err.response?.data?.error || t('admin.pending.returnError', 'Error al rechazar el contenido'));
     } finally {
-      setActingId(null);
-      setRejectTarget(null);
-      setRejectReason('');
+      setActingKey(null);
     }
   };
 
-  const handlePreview = async (article) => {
-    if (!fetchArticleById || !navigateToArticle) return;
-    const result = await fetchArticleById(article.id_article);
-    if (result?.success) navigateToArticle();
+  const handlePreview = async ({ key, kind, item }) => {
+    previewed = key;
+    if (kind === 'contest') {
+      setSelectedWorkshop(item);
+      navigateToWorkshopDetail();
+    } else if (kind === 'project') {
+      if (!setSelectedProject || !navigateToProjectDetail) return;
+      setSelectedProject(item);
+      navigateToProjectDetail();
+    } else {
+      if (!fetchArticleById || !navigateToArticle) return;
+      const result = await fetchArticleById(item.id_article);
+      if (result?.success) navigateToArticle();
+    }
   };
 
-  const handlePreviewContest = (contest) => {
-    setSelectedWorkshop(contest);
-    navigateToWorkshopDetail();
-  };
-
-  const handlePreviewProject = (project) => {
-    if (!setSelectedProject || !navigateToProjectDetail) return;
-    setSelectedProject(project);
-    navigateToProjectDetail();
-  };
-
-  const authorLabelOf = (item) =>
+  const authorsOf = (item) =>
     item.authors?.length
       ? item.authors.map((a) => a.name_user).join(', ')
       : (item.author_name || t('admin.pending.unknownAuthor', 'Autor desconocido'));
 
-  const total = pendingArticles.length + pendingEditorials.length + pendingProjects.length + pendingContests.length
-    + sectionRequestArticles.length + sectionRequestProjects.length;
+  // Everything in one list: { key, group, kind, item, title, cover, what }.
+  const entries = useMemo(() => {
+    const kindArticle = t('admin.pending.kindArticle', 'Artículo');
+    const kindProject = t('admin.pending.kindProject', 'Proyecto');
+    const article = (group, what) => (item) => ({
+      key: `${group}-a${item.id_article}`, group, kind: 'article', item, what,
+      title: item.title_article, cover: adminImageUrl(item.cover_image_article), text: item.excerpt_article
+    });
+    const project = (group) => (item) => ({
+      key: `${group}-p${item.id_project}`, group, kind: 'project', item, what: kindProject,
+      title: item.title_project, cover: adminImageUrl(item.cover_image_project), text: item.description_project
+    });
+    return [
+      ...pendingEditorials.map(article('editorials', t('editorial.title', 'Editorial'))),
+      ...pendingArticles.map(article('articles', kindArticle)),
+      ...pendingProjects.map(project('projects')),
+      ...pendingContests.map((item) => ({
+        key: `workshops-w${item.id_workshop}`, group: 'workshops', kind: 'contest', item,
+        what: item.kind_workshop === 'contest' ? t('contests.kind', 'Convocatoria') : t('sectionPreviews.workshop', 'Taller'),
+        title: item.title_workshop, cover: adminImageUrl(item.cover_image_workshop), text: item.description_workshop
+      })),
+      ...sectionRequestArticles.map(article('sections', kindArticle)),
+      ...sectionRequestProjects.map(project('sections'))
+    ];
+  }, [pendingEditorials, pendingArticles, pendingProjects, pendingContests, sectionRequestArticles, sectionRequestProjects, t]);
 
-  // Everything waiting for review needs EVERY super admin (back-end
-  // utils/review.js): who has approved it and who hasn't.
-  const reviewProgress = (item) => {
-    const review = item.review_state;
-    if (!review) return null;
-    return (
-      <>
-        <p className="admin-pending-card__note">
-          {t('review.progress', { count: review.count, total: review.total, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })}
-        </p>
-        <ul className="admin-pending-approvers" aria-label={t('editorial.review.approversLabel', 'Super admins')}>
-          {review.approvers.map((a) => (
-            <li key={a.id_user} className={`admin-pending-approver ${a.approved ? 'is-approved' : ''}`}>
-              <span aria-hidden="true">{a.approved ? '✓' : '·'}</span>
-              {a.name_user}
-              <span className="admin-pending-approver__state">
-                {a.approved ? t('editorial.review.approved', 'ha aprobado') : t('editorial.review.waiting', 'falta')}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </>
-    );
-  };
-  // Mine: «Aprobar» (the last one needed: «Aprobar y publicar») or «Ya lo has
-  // aprobado»; the president also «Publicar ya».
-  const approveActions = (kind, item, isActing) => {
-    const review = item.review_state;
-    const last = !review || review.total - review.count <= 1;
-    return (
-      <>
-        {review?.approved_by_me ? (
-          <span className="admin-pending-card__done" role="status">{t('review.youApproved', 'Ya lo has aprobado')}</span>
-        ) : (
-          <button
-            className="admin-pending-card__btn admin-pending-card__btn--approve"
-            disabled={isActing}
-            onClick={() => handleApprove(kind, item)}
-          >
-            {last ? t('admin.pending.approvePublish', 'Aprobar y publicar') : t('editorial.review.approve', 'Aprobar')}
-          </button>
-        )}
-        {isPresident && review && !(last && !review.approved_by_me) && (
-          <button
-            className="admin-pending-card__btn admin-pending-card__btn--now"
-            disabled={isActing}
-            onClick={() => handleApprove(kind, item, { now: true })}
-            title={t('review.publishNowHint', 'Como presidencia: se publica sin esperar a los demás super admins')}
-          >
-            {t('review.publishNow', 'Publicar ya')}
-          </button>
-        )}
-      </>
-    );
+  const groups = [
+    { key: 'editorials', label: t('editorial.review.title', 'Editoriales') },
+    { key: 'articles', label: t('admin.pending.articles', 'Artículos') },
+    { key: 'projects', label: t('admin.pending.projects', 'Proyectos') },
+    { key: 'workshops', label: t('admin.pending.workshopsAndCalls', 'Talleres y convocatorias') },
+    { key: 'sections', label: t('admin.pending.sectionChanges', 'Cambios de sección') }
+  ].map((g) => ({ ...g, count: entries.filter((e) => e.group === g.key).length })).filter((g) => g.count > 0);
+  const active = groups.some((g) => g.key === filter) ? filter : 'all';
+  const shown = active === 'all' ? entries : entries.filter((e) => e.group === active);
+  const mine = shown.filter((e) => !e.item.review_state?.approved_by_me);
+  const others = shown.filter((e) => e.item.review_state?.approved_by_me);
+  const current = openKey === null || shown.some((e) => e.key === openKey) ? openKey : mine[0]?.key;
+  const openEntry = shown.find((e) => e.key === current);
+
+  const toggle = (key) => {
+    previewed = undefined;
+    setOpenKey(current === key ? null : key);
   };
 
-  // An editorial waiting for review (every super admin approves it).
-  const editorialCard = (article) => {
-    const isActing = actingId === article.id_article;
-    return (
-      <li key={`e-${article.id_article}`} className="admin-pending-card admin-pending-card--editorial">
-        <div className="admin-pending-card__body">
-          <h3 className="admin-pending-card__title">{article.title_article}</h3>
-          <p className="admin-pending-card__author">{t('article.detail.by', 'Por')} {authorLabelOf(article)}</p>
-          {article.excerpt_article && (
-            <p className="admin-pending-card__excerpt">{article.excerpt_article}</p>
-          )}
-          {reviewProgress(article)}
-        </div>
-        <div className="admin-pending-card__actions">
-          <button
-            className="admin-pending-card__btn admin-pending-card__btn--preview"
-            onClick={() => handlePreview(article)}
-          >
-            {t('admin.pending.preview', 'Vista previa')}
-          </button>
-          <button
-            className="admin-pending-card__btn admin-pending-card__btn--reject"
-            disabled={isActing}
-            onClick={() => setRejectTarget({ kind: 'article', id: article.id_article, title: article.title_article })}
-          >
-            {t('editorial.review.return', 'Devolver a sus autoras/es')}
-          </button>
-          {approveActions('article', article, isActing)}
-        </div>
-      </li>
-    );
+  // What it is, in a line: its labels, its type, its dates.
+  const factsOf = ({ kind, item }) => {
+    if (kind === 'article') {
+      return [
+        `${t('tags.label', 'Etiquetas')}: ${articleLabelNames(item, t).join(', ') || t('admin.pending.noCategory', 'sin etiquetas')}`,
+        item.is_premium ? 'Premium' : null
+      ];
+    }
+    if (kind === 'project') {
+      return [
+        item.type_project ? `${t('admin.pending.type', 'Tipo')}: ${projectTypeLabel(item.type_project, t)}` : t('admin.pending.noType', 'Sin tipo'),
+        item.format_project ? projectFormatLabel(item.format_project, t) : null
+      ];
+    }
+    if (item.kind_workshop === 'contest') {
+      return [
+        t('contests.signups', { ...signupRange(item.registration_start_workshop, item.registration_end_workshop), defaultValue: 'Inscripciones: del {{from}} al {{to}}' }),
+        t('contests.juryOn', { day: formatDay(item.resolution_date_workshop), defaultValue: 'Fallo del jurado: {{day}}' })
+      ];
+    }
+    return [item.date_workshop ? formatDay(item.date_workshop) : null, item.location_workshop || null];
   };
 
-  // The sections block of a pending card.
-  const sectionsBlock = (kind, item) => (
-    <div className="admin-pending-card__sections">
-      <p className="admin-pending-card__note">
-        {kind === 'article'
-          ? t('admin.pending.sectionsNoteArticle', 'Secciones de la revista (además de «Artículos») — puedes cambiarlas antes de aprobar:')
-          : t('admin.pending.sectionsNoteProject', 'Secciones de la revista (además de «Proyectos») — puedes cambiarlas antes de aprobar:')}
-      </p>
-      <SectionPicker
-        catalog={catalog}
-        value={sectionsFor(kind, item)}
-        onChange={(value) => choose(kind, item, value)}
-        idPrefix={`pending-${chosenKey(kind, item)}`}
-      />
-    </div>
+  const picker = (entry) => (
+    <SectionPicker
+      catalog={catalog}
+      value={sectionsFor(entry.kind, entry.item)}
+      onChange={(value) => choose(entry.kind, entry.item, value)}
+      idPrefix={`pending-${entry.key}`}
+    />
   );
 
-  const sectionRequestCard = (kind, item) => {
-    const id = idOf(kind, item);
-    const isActing = actingId === `s-${kind}-${id}`;
-    const title = kind === 'article' ? item.title_article : item.title_project;
-    return (
-      <li key={`s-${kind}-${id}`} className="admin-pending-card">
-        <div className="admin-pending-card__body">
-          <h3 className="admin-pending-card__title">{title}</h3>
-          <p className="admin-pending-card__author">
-            {kind === 'article' ? t('admin.pending.kindArticle', 'Artículo') : t('admin.pending.kindProject', 'Proyecto')} · {t('article.detail.by', 'Por')} {authorLabelOf(item)}
-          </p>
-          <p className="admin-pending-card__note">
-            {t('admin.pending.nowIn', 'Ahora aparece en')}: <strong>{sectionList(sectionsOf(item), catalog, t('admin.pending.noSection', 'ninguna sección'))}</strong>
-            {' · '}{t('admin.pending.asks', 'Pide')}: <strong>{sectionList(requestedSectionsOf(item) || [], catalog, t('admin.pending.removeAll', 'quitarla de todas'))}</strong>
-          </p>
-          <div className="admin-pending-card__sections">
-            <p className="admin-pending-card__note">{t('admin.pending.sectionsWillBe', 'Secciones que quedarán (puedes cambiarlas):')}</p>
-            <SectionPicker
-              catalog={catalog}
-              value={sectionsFor(kind, item)}
-              onChange={(value) => choose(kind, item, value)}
-              idPrefix={`request-${chosenKey(kind, item)}`}
-            />
+  const body = (entry) => {
+    const { group, kind, item, text } = entry;
+    const busy = actingKey === entry.key;
+    if (group === 'sections') {
+      return (
+        <>
+          <dl className="adm-facts">
+            <dt>{t('admin.pending.nowIn', 'Ahora aparece en')}</dt>
+            <dd>{sectionList(sectionsOf(item), catalog, t('admin.pending.noSection', 'ninguna sección'))}</dd>
+            <dt>{t('admin.pending.asks', 'Pide')}</dt>
+            <dd>{sectionList(requestedSectionsOf(item) || [], catalog, t('admin.pending.removeAll', 'quitarla de todas'))}</dd>
+          </dl>
+          <p className="adm-label">{t('admin.pending.sectionsWillBe', 'Secciones que quedarán (puedes cambiarlas):')}</p>
+          {picker(entry)}
+          <div className="adm-actions">
+            <button type="button" className="adm-btn adm-btn--main" disabled={busy} onClick={() => settleSections(entry, false)}>
+              {t('admin.pending.approveSections', 'Aprobar secciones')}
+            </button>
+            <button type="button" className="adm-btn" disabled={busy} onClick={() => settleSections(entry, true)}>
+              {t('admin.pending.rejectChange', 'Rechazar cambio')}
+            </button>
           </div>
-        </div>
-        <div className="admin-pending-card__actions">
-          <button
-            className="admin-pending-card__btn admin-pending-card__btn--reject"
-            disabled={isActing}
-            onClick={() => settleSections(kind, item, true)}
-          >
-            {t('admin.pending.rejectChange', 'Rechazar cambio')}
-          </button>
-          <button
-            className="admin-pending-card__btn admin-pending-card__btn--approve"
-            disabled={isActing}
-            onClick={() => settleSections(kind, item, false)}
-          >
-            {t('admin.pending.approveSections', 'Aprobar secciones')}
-          </button>
-        </div>
-      </li>
+        </>
+      );
+    }
+    const facts = factsOf(entry).filter(Boolean).join(' · ');
+    return (
+      <>
+        {text && <p className="adm-text adm-text--clamp">{text}</p>}
+        {facts && group !== 'editorials' && <p className="adm-meta">{facts}</p>}
+        <Approvers review={item.review_state} />
+        {group !== 'editorials' && kind !== 'contest' && (
+          <details className="adm-help adm-help--sections">
+            <summary>
+              {t('admin.pending.sections', 'Secciones')}: <strong>{sectionList(sectionsFor(kind, item), catalog, t('admin.pending.noSection', 'ninguna sección'))}</strong>
+              <span className="adm-link">{t('admin.pending.change', 'Cambiar')}</span>
+            </summary>
+            {picker(entry)}
+          </details>
+        )}
+        <ReviewActions
+          review={item.review_state}
+          busy={busy}
+          isPresident={isPresident}
+          onPreview={() => handlePreview(entry)}
+          onApprove={(opts) => handleApprove(entry, opts)}
+          onReturn={(reason) => handleReturn(entry, reason)}
+          returnLabel={group === 'editorials' ? t('editorial.review.return', 'Devolver a sus autoras/es') : t('admin.pending.return', 'Devolver al autor')}
+        />
+      </>
     );
   };
 
-  return (
-    <section className="admin-pending">
-      <div className="admin-pending__header">
-        <h2>{t('admin.pending.title', 'Pendientes de aprobación')}</h2>
-        <button className="admin-pending__refresh" onClick={refresh}>{t('admin.pending.refresh', 'Actualizar')}</button>
-      </div>
-
-      {loading ? (
-        <p className="admin-pending__loading">{t('common.states.loading', 'Cargando…')}</p>
-      ) : total === 0 ? (
-        <p className="admin-pending__empty">{t('admin.pending.emptyAll', 'No hay contenido pendiente de revisión.')}</p>
-      ) : (
+  const row = (entry, i) => (
+    <Fold
+      key={entry.key}
+      i={i}
+      open={current === entry.key}
+      onToggle={() => toggle(entry.key)}
+      summary={(
         <>
-          {/* Editorials: only while there's some (every super admin approves them). */}
-          {pendingEditorials.length > 0 && (
-            <>
-              <h3 className="admin-pending__section-title">
-                {t('editorial.review.title', 'Editoriales')} <span className="admin-pending__count">{pendingEditorials.length}</span>
-              </h3>
-              <p className="admin-pending__hint">{t('editorial.review.hint', 'Una editorial se publica cuando la aprueban todos los super admins.')}</p>
-              <ul className="admin-pending__list">
-                {pendingEditorials.map(editorialCard)}
-              </ul>
-            </>
-          )}
-
-          <h3 className="admin-pending__section-title">
-            {t('admin.pending.articles', 'Artículos')} <span className="admin-pending__count">{pendingArticles.length}</span>
-          </h3>
-          {pendingArticles.length === 0 ? (
-            <p className="admin-pending__empty">{t('admin.pending.noArticles', 'No hay artículos pendientes.')}</p>
-          ) : (
-            <ul className="admin-pending__list">
-              {pendingArticles.map((article) => {
-                const isActing = actingId === article.id_article;
-                return (
-                  <li key={`a-${article.id_article}`} className="admin-pending-card">
-                    <div className="admin-pending-card__body">
-                      <h3 className="admin-pending-card__title">{article.title_article}</h3>
-                      <p className="admin-pending-card__author">{t('article.detail.by', 'Por')} {authorLabelOf(article)}</p>
-                      {article.excerpt_article && (
-                        <p className="admin-pending-card__excerpt">{article.excerpt_article}</p>
-                      )}
-                      <p className="admin-pending-card__meta">
-                        {t('tags.label', 'Etiquetas')}: <strong>{articleLabelNames(article, t).join(', ') || t('admin.pending.noCategory', 'sin etiquetas')}</strong>
-                        {article.is_premium ? ' · Premium' : ''}
-                      </p>
-                      {reviewProgress(article)}
-                      {sectionsBlock('article', article)}
-                    </div>
-                    <div className="admin-pending-card__actions">
-                      <button
-                        className="admin-pending-card__btn admin-pending-card__btn--preview"
-                        onClick={() => handlePreview(article)}
-                      >
-                        {t('admin.pending.preview', 'Vista previa')}
-                      </button>
-                      <button
-                        className="admin-pending-card__btn admin-pending-card__btn--reject"
-                        disabled={isActing}
-                        onClick={() => setRejectTarget({ kind: 'article', id: article.id_article, title: article.title_article })}
-                      >
-                        {t('admin.pending.return', 'Devolver al autor')}
-                      </button>
-                      {approveActions('article', article, isActing)}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          <h3 className="admin-pending__section-title">
-            {t('admin.pending.projects', 'Proyectos')} <span className="admin-pending__count">{pendingProjects.length}</span>
-          </h3>
-          {pendingProjects.length === 0 ? (
-            <p className="admin-pending__empty">{t('admin.pending.noProjects', 'No hay proyectos pendientes.')}</p>
-          ) : (
-            <ul className="admin-pending__list">
-              {pendingProjects.map((project) => {
-                const isActing = actingId === project.id_project;
-                return (
-                  <li key={`p-${project.id_project}`} className="admin-pending-card">
-                    <div className="admin-pending-card__body">
-                      <h3 className="admin-pending-card__title">{project.title_project}</h3>
-                      <p className="admin-pending-card__author">{t('article.detail.by', 'Por')} {authorLabelOf(project)}</p>
-                      {project.description_project && (
-                        <p className="admin-pending-card__excerpt">{project.description_project}</p>
-                      )}
-                      <p className="admin-pending-card__meta">
-                        {project.type_project ? <>{t('admin.pending.type', 'Tipo')}: <strong>{projectTypeLabel(project.type_project, t)}</strong></> : t('admin.pending.noType', 'Sin tipo')}
-                        {project.format_project ? ` · ${projectFormatLabel(project.format_project, t)}` : ''}
-                      </p>
-                      {reviewProgress(project)}
-                      {sectionsBlock('project', project)}
-                    </div>
-                    <div className="admin-pending-card__actions">
-                      <button
-                        className="admin-pending-card__btn admin-pending-card__btn--preview"
-                        onClick={() => handlePreviewProject(project)}
-                      >
-                        {t('admin.pending.preview', 'Vista previa')}
-                      </button>
-                      <button
-                        className="admin-pending-card__btn admin-pending-card__btn--reject"
-                        disabled={isActing}
-                        onClick={() => setRejectTarget({ kind: 'project', id: project.id_project, title: project.title_project })}
-                      >
-                        {t('admin.pending.return', 'Devolver al autor')}
-                      </button>
-                      {approveActions('project', project, isActing)}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          <h3 className="admin-pending__section-title">
-            {t('admin.pending.workshopsAndCalls', 'Talleres y convocatorias')} <span className="admin-pending__count">{pendingContests.length}</span>
-          </h3>
-          {pendingContests.length === 0 ? (
-            <p className="admin-pending__empty">{t('admin.pending.noWorkshopsAndCalls', 'No hay talleres ni convocatorias pendientes.')}</p>
-          ) : (
-            <ul className="admin-pending__list">
-              {pendingContests.map((contest) => {
-                const isActing = actingId === contest.id_workshop;
-                return (
-                  <li key={`c-${contest.id_workshop}`} className="admin-pending-card">
-                    <div className="admin-pending-card__body">
-                      <h3 className="admin-pending-card__title">{contest.title_workshop}</h3>
-                      <p className="admin-pending-card__author">
-                        {contest.kind_workshop === 'contest' ? t('contests.kind', 'Convocatoria') : t('sectionPreviews.workshop', 'Taller')} · {t('article.detail.by', 'Por')} {authorLabelOf(contest)}
-                      </p>
-                      {contest.description_workshop && (
-                        <p className="admin-pending-card__excerpt">{contest.description_workshop}</p>
-                      )}
-                      {contest.kind_workshop === 'contest' ? (
-                        <p className="admin-pending-card__meta">
-                          {t('contests.signups', { ...signupRange(contest.registration_start_workshop, contest.registration_end_workshop), defaultValue: 'Inscripciones: del {{from}} al {{to}}' })}
-                          {' · '}
-                          {t('contests.juryOn', { day: formatDay(contest.resolution_date_workshop), defaultValue: 'Fallo del jurado: {{day}}' })}
-                        </p>
-                      ) : contest.date_workshop && (
-                        <p className="admin-pending-card__meta">{formatDay(contest.date_workshop)}{contest.location_workshop ? ` · ${contest.location_workshop}` : ''}</p>
-                      )}
-                      {reviewProgress(contest)}
-                    </div>
-                    <div className="admin-pending-card__actions">
-                      <button
-                        className="admin-pending-card__btn admin-pending-card__btn--preview"
-                        onClick={() => handlePreviewContest(contest)}
-                      >
-                        {t('admin.pending.preview', 'Vista previa')}
-                      </button>
-                      <button
-                        className="admin-pending-card__btn admin-pending-card__btn--reject"
-                        disabled={isActing}
-                        onClick={() => setRejectTarget({ kind: 'contest', id: contest.id_workshop, title: contest.title_workshop })}
-                      >
-                        {t('admin.pending.return', 'Devolver al autor')}
-                      </button>
-                      {approveActions('contest', contest, isActing)}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          <h3 className="admin-pending__section-title">
-            {t('admin.pending.sectionChanges', 'Cambios de sección')}{' '}
-            <span className="admin-pending__count">{sectionRequestArticles.length + sectionRequestProjects.length}</span>
-          </h3>
-          {sectionRequestArticles.length + sectionRequestProjects.length === 0 ? (
-            <p className="admin-pending__empty">{t('admin.pending.noSectionChanges', 'Nadie ha pedido cambiar las secciones de lo ya publicado.')}</p>
-          ) : (
-            <ul className="admin-pending__list">
-              {sectionRequestArticles.map((article) => sectionRequestCard('article', article))}
-              {sectionRequestProjects.map((project) => sectionRequestCard('project', project))}
-            </ul>
-          )}
+          <Thumb src={entry.cover} of={entry.title} />
+          <span className="adm-item__text">
+            <span className="adm-item__over">{entry.what} · {authorsOf(entry.item)}</span>
+            <span className="adm-item__title">{entry.title}</span>
+          </span>
+          <span className="adm-item__side">
+            {entry.group === 'sections' ? t('admin.pending.asksSection', 'Pide otra sección') : <Approvals review={entry.item.review_state} />}
+          </span>
         </>
       )}
+    >
+      {body(entry)}
+    </Fold>
+  );
 
-      {rejectTarget && (
-        <div className="admin-pending__modal-overlay" onClick={() => setRejectTarget(null)}>
-          <div className="admin-pending__modal" onClick={(e) => e.stopPropagation()}>
-            <h3 className="admin-pending__modal-title">{t('admin.pending.return', 'Devolver al autor')}</h3>
-            <p className="admin-pending__modal-subtitle">«{rejectTarget.title}»</p>
-            <label className="admin-pending__modal-label" htmlFor="reject-reason">
-              {t('admin.pending.reasonLabel', 'Motivo (opcional, lo verá el autor):')}
-            </label>
-            <textarea
-              id="reject-reason"
-              className="admin-pending__modal-textarea"
-              rows={4}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder={t('admin.pending.reasonPlaceholder', 'Explica qué debe corregir el autor antes de reenviarlo…')}
-            />
-            <div className="admin-pending__modal-actions">
-              <button
-                className="admin-pending-card__btn"
-                onClick={() => { setRejectTarget(null); setRejectReason(''); }}
-              >
-                {t('common.buttons.cancel', 'Cancelar')}
-              </button>
-              <button
-                className="admin-pending-card__btn admin-pending-card__btn--reject"
-                onClick={confirmReject}
-              >
-                {t('admin.pending.return', 'Devolver al autor')}
-              </button>
-            </div>
-          </div>
-        </div>
+  return (
+    <section className="adm-section">
+      <Backdrop src={openEntry?.cover} />
+      <Head
+        title={t('admin.tabs.pending', 'Pendientes')}
+        note={t('admin.pending.note', 'Cada publicación sale cuando la aprueban todos los super admins.')}
+      />
+      {groups.length > 1 && (
+        <Filters
+          label={t('admin.page.filter', 'Filtrar')}
+          value={active}
+          onChange={(key) => { setFilter(key); setOpenKey(undefined); }}
+          options={[{ key: 'all', label: t('admin.pending.all', 'Todo'), count: entries.length }, ...groups]}
+        />
+      )}
+      {entries.length === 0 ? (
+        <Empty>{loading ? t('common.states.loading', 'Cargando…') : t('admin.pending.emptyAll', 'No hay contenido pendiente de revisión.')}</Empty>
+      ) : (
+        <>
+          {mine.length > 0 && <ul className="adm-list">{mine.map(row)}</ul>}
+          {others.length > 0 && (
+            <>
+              <h2 className="adm-sub adm-in" style={{ '--i': Math.min(mine.length, 7) + 2 }}>{t('admin.pending.waitingOthers', 'Aprobado por ti, falta el resto')}</h2>
+              <ul className="adm-list adm-list--quiet">{others.map((e, i) => row(e, mine.length + i))}</ul>
+            </>
+          )}
+        </>
       )}
     </section>
   );

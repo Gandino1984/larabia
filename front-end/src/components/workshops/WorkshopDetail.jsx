@@ -83,7 +83,7 @@ function EntryReview({ entry, section, onOpen }) {
 
 function WorkshopDetail() {
   const { t, i18n } = useTranslation();
-  const { navigateToTalleres, navigateToArticle, showSuccess, showError } = useUI();
+  const { navigateToTalleres, navigateToArticle, workshopFromAdmin, navigateBackFromWorkshop, showSuccess, showError } = useUI();
   const { fetchArticleById } = useMagazine();
   const sectionCatalog = useSectionCatalog();
   // A contest: the entry form (sending the work = taking part).
@@ -147,9 +147,9 @@ function WorkshopDetail() {
   // Back to the workshops list (the header's arrow does the same, but this one
   // is in plain sight).
   const backButton = (
-    <button type="button" className="workshop-back-btn" onClick={navigateToTalleres}>
+    <button type="button" className="workshop-back-btn" onClick={navigateBackFromWorkshop}>
       <ArrowLeft size={18} />
-      <span>{t('workshops.backToList', 'Volver a talleres y convocatorias')}</span>
+      <span>{workshopFromAdmin ? t('admin.page.back', 'Volver a Administración') : t('workshops.backToList', 'Volver a talleres y convocatorias')}</span>
     </button>
   );
 

@@ -33,7 +33,7 @@ const flip = (x) => ({ ...x, liked: !x.liked, likes: Math.max(0, (x.likes || 0) 
 
 function ExhibitionPage() {
   const { t } = useTranslation();
-  const { galleryView, navigateToGallery, navigateToMyGallery, navigateToAuthorProfile, showSuccess, showError } = useUI();
+  const { galleryView, navigateBackFromExhibition, navigateToMyGallery, navigateToAuthorProfile, showSuccess, showError } = useUI();
   const { currentUser, isSuperAdmin } = useAuth();
   const photoOf = useAuthorPhoto();
   const { authorProfiles } = useAuthor();
@@ -171,10 +171,12 @@ function ExhibitionPage() {
     />
   );
 
+  const backLabel = galleryView.fromAdmin ? t('admin.page.back', 'Volver a Administración') : t('gallery.back', 'Volver a la galería');
+
   if (missing) {
     return (
       <div className="gallery-page">
-        <button type="button" className="gallery-back" onClick={navigateToGallery}><ArrowLeft size={18} /> {t('gallery.back', 'Volver a la galería')}</button>
+        <button type="button" className="gallery-back" onClick={navigateBackFromExhibition}><ArrowLeft size={18} /> {backLabel}</button>
         <p className="gallery-page__empty">{t('gallery.exhibition.missing', 'Esta exposición no existe o ya no está en la galería.')}</p>
       </div>
     );
@@ -183,8 +185,8 @@ function ExhibitionPage() {
 
   return (
     <div className="gallery-page exhibition-page">
-      <button type="button" className="gallery-back" onClick={navigateToGallery}>
-        <ArrowLeft size={18} aria-hidden="true" /> {t('gallery.back', 'Volver a la galería')}
+      <button type="button" className="gallery-back" onClick={navigateBackFromExhibition}>
+        <ArrowLeft size={18} aria-hidden="true" /> {backLabel}
       </button>
 
       {/* A hidden one: only super admins see it (a preview). */}

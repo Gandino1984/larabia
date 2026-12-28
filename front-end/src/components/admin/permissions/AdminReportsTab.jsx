@@ -5,17 +5,16 @@
 // the view, what was open) and their device. Opening a new one marks it seen;
 // the super admin marks it fixed, replies by email or deletes it. The new
 // ones are counted in the Admin badge and listed in the bell
-// (PendingReviewContext). Same look as Propuestas (AdminProposalsTab.css).
+// (PendingReviewContext).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Mail, Trash2, Check, RotateCcw } from 'lucide-react';
+import { Mail, Trash2, Check, RotateCcw } from 'lucide-react';
 import axiosInstance from '../../../utils/axiosConfig';
 import { useAuth } from '../../../app_context/AuthContext';
 import { useUI } from '../../../app_context/UIContext';
 import { usePendingReview } from '../../../app_context/PendingReviewContext';
 import { localDate, serverDate } from '../../../utils/locale';
-import './AdminProposalsTab.css';
-import './AdminReportsTab.css';
+import { Head, Filters, Fold, Empty } from './AdminKit';
 
 const STATUSES = ['new', 'seen', 'fixed'];
 const EXCERPT = 90;
@@ -57,7 +56,10 @@ function AdminReportsTab() {
     STATUSES.forEach((s) => { c[s] = reports.filter((r) => r.status_report === s).length; });
     return c;
   }, [reports]);
-  const shown = filter === 'all' ? reports : reports.filter((r) => r.status_report === filter);
+  // The fixed ones last.
+  const shown = filter === 'all'
+    ? [...reports].sort((a, b) => (a.status_report === 'fixed') - (b.status_report === 'fixed'))
+    : reports.filter((r) => r.status_report === filter);
 
   const setStatus = async (r, status, { quiet = false } = {}) => {
     setBusyId(r.id_report);
@@ -105,122 +107,89 @@ function AdminReportsTab() {
     ...STATUSES.map((s) => ({ key: s, label: t(`admin.reports.filter.${s}`, statusLabel(s)) }))
   ];
 
-  return (
-    <section className="admin-proposals admin-reports">
-      <div className="admin-proposals__header">
-        <h2>{t('admin.reports.title', 'Errores reportados')}</h2>
-        <button type="button" className="admin-proposals__refresh" onClick={() => { load(); refreshReports(); }}>
-          {t('admin.pending.refresh', 'Actualizar')}
-        </button>
-      </div>
-      <p className="admin-proposals__intro">
-        {t('admin.reports.intro', 'Los envía con «Reportar un error» (en el menú y bajo el botón de idioma) cualquier persona con cuenta. Al abrir uno nuevo queda marcado como visto; márcalo como arreglado cuando esté resuelto.')}
-      </p>
-
-      <div className="admin-proposals__filters" role="group" aria-label={t('admin.proposals.filterLabel', 'Filtrar por estado')}>
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className={`admin-proposals__filter ${filter === f.key ? 'is-active' : ''}`}
-            onClick={() => setFilter(f.key)}
-            aria-pressed={filter === f.key}
-          >
-            {f.label} <span className="admin-proposals__filter-count">{counts[f.key]}</span>
+  const row = (r, i) => {
+    const sentAt = serverDate(r.created_at);
+    const busy = busyId === r.id_report;
+    const ctx = r.context_report || {};
+    const open = openId === r.id_report;
+    const facts = [
+      [t('admin.reports.page', 'Dirección'), r.page_report && <a href={r.page_report} target="_blank" rel="noopener noreferrer">{r.page_report}</a>],
+      [t('admin.reports.view', 'Vista'), r.view_report],
+      [t('admin.reports.open', 'Abierto'), ctx.open],
+      [t('admin.reports.language', 'Idioma'), ctx.language],
+      [t('admin.reports.screen', 'Pantalla'), ctx.screen],
+      [t('admin.reports.browser', 'Navegador'), ctx.browser]
+    ].filter(([, v]) => v);
+    return (
+      <Fold
+        key={r.id_report}
+        i={i}
+        className={r.status_report === 'fixed' ? 'is-done' : ''}
+        open={open}
+        onToggle={() => toggle(r)}
+        summary={(
+          <>
+            <span className="adm-item__text">
+              <span className="adm-item__over">
+                {[r.user?.name_user || t('admin.proposals.deletedUser', 'Cuenta eliminada'), sentAt && localDate(sentAt, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}
+              </span>
+              <span className="adm-item__title adm-item__title--text">
+                {!open && r.description_report.length > EXCERPT ? `${r.description_report.slice(0, EXCERPT - 1).trimEnd()}…` : r.description_report}
+              </span>
+            </span>
+            <span className={`adm-item__side ${r.status_report === 'new' ? 'is-new' : ''}`}>{statusLabel(r.status_report)}</span>
+          </>
+        )}
+      >
+        <dl className="adm-facts">
+          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+        {r.user && (
+          <p className="adm-meta">
+            {t('admin.proposals.from', 'De')}: {r.user.name_user}
+            {' · '}<a href={`mailto:${r.user.email_user}`}>{r.user.email_user}</a>
+          </p>
+        )}
+        <div className="adm-actions">
+          {r.status_report !== 'fixed' ? (
+            <button type="button" className="adm-btn adm-btn--main" onClick={() => setStatus(r, 'fixed')} disabled={busy}>
+              <Check size={16} aria-hidden="true" /> {t('admin.reports.markFixed', 'Marcar como arreglado')}
+            </button>
+          ) : (
+            <button type="button" className="adm-btn adm-btn--line" onClick={() => setStatus(r, 'seen')} disabled={busy}>
+              <RotateCcw size={16} aria-hidden="true" /> {t('admin.reports.reopen', 'Volver a abrir')}
+            </button>
+          )}
+          {r.user?.email_user && (
+            <a className="adm-btn adm-btn--line" href={mailto(r)}>
+              <Mail size={16} aria-hidden="true" /> {t('admin.proposals.reply', 'Responder')}
+            </a>
+          )}
+          <button type="button" className="adm-btn adm-btn--danger adm-btn--end" onClick={() => remove(r)} disabled={busy}>
+            <Trash2 size={16} aria-hidden="true" /> {t('admin.proposals.delete', 'Eliminar')}
           </button>
-        ))}
-      </div>
+        </div>
+      </Fold>
+    );
+  };
 
+  return (
+    <section className="adm-section">
+      <Head
+        title={t('admin.reports.title', 'Errores reportados')}
+        help={t('admin.reports.intro', 'Los envía con «Reportar un error» (en el menú y bajo el botón de idioma) cualquier persona con cuenta. Al abrir uno nuevo queda marcado como visto; márcalo como arreglado cuando esté resuelto.')}
+      />
       {loading ? (
-        <p className="admin-proposals__empty">{t('common.states.loading', 'Cargando…')}</p>
-      ) : shown.length === 0 ? (
-        <p className="admin-proposals__empty">
-          {reports.length === 0
-            ? t('admin.reports.emptyAll', 'Nadie ha reportado ningún error.')
-            : t('admin.reports.empty', 'No hay avisos con este estado.')}
-        </p>
+        <Empty>{t('common.states.loading', 'Cargando…')}</Empty>
+      ) : reports.length === 0 ? (
+        <Empty>{t('admin.reports.emptyAll', 'Nadie ha reportado ningún error.')}</Empty>
       ) : (
-        <ul className="admin-proposals__list">
-          {shown.map((r) => {
-            const open = openId === r.id_report;
-            const sentAt = serverDate(r.created_at);
-            const busy = busyId === r.id_report;
-            const ctx = r.context_report || {};
-            const excerpt = r.description_report.length > EXCERPT ? `${r.description_report.slice(0, EXCERPT - 1)}…` : r.description_report;
-            return (
-              <li key={r.id_report} className={`admin-proposal ${r.status_report === 'new' ? 'is-new' : ''}`}>
-                <button
-                  type="button"
-                  className="admin-proposal__summary"
-                  aria-expanded={open}
-                  aria-controls={`admin-report-${r.id_report}`}
-                  onClick={() => toggle(r)}
-                >
-                  <span className="admin-proposal__line">
-                    <span className="admin-proposal__title admin-report__excerpt">{excerpt}</span>
-                    <span className={`admin-proposal__status admin-report__status--${r.status_report}`}>
-                      {statusLabel(r.status_report)}
-                    </span>
-                  </span>
-                  <span className="admin-proposal__meta">
-                    {r.user?.name_user || t('admin.proposals.deletedUser', 'Cuenta eliminada')}
-                    {sentAt && <> · {localDate(sentAt, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</>}
-                    {r.view_report && <> · {r.view_report}</>}
-                  </span>
-                  <ChevronDown size={20} className="admin-proposal__chevron" aria-hidden="true" />
-                </button>
-
-                {open && (
-                  <div className="admin-proposal__detail" id={`admin-report-${r.id_report}`}>
-                    <h3 className="admin-proposal__label">{t('admin.reports.what', 'Qué ha pasado')}</h3>
-                    <p className="admin-proposal__summary-text">{r.description_report}</p>
-
-                    <h3 className="admin-proposal__label">{t('admin.reports.where', 'Dónde')}</h3>
-                    <dl className="admin-report__facts">
-                      {r.page_report && (<><dt>{t('admin.reports.page', 'Dirección')}</dt><dd><a href={r.page_report} target="_blank" rel="noopener noreferrer">{r.page_report}</a></dd></>)}
-                      {r.view_report && (<><dt>{t('admin.reports.view', 'Vista')}</dt><dd>{r.view_report}</dd></>)}
-                      {ctx.open && (<><dt>{t('admin.reports.open', 'Abierto')}</dt><dd>{ctx.open}</dd></>)}
-                      {ctx.language && (<><dt>{t('admin.reports.language', 'Idioma')}</dt><dd>{ctx.language}</dd></>)}
-                      {ctx.screen && (<><dt>{t('admin.reports.screen', 'Pantalla')}</dt><dd>{ctx.screen}</dd></>)}
-                      {ctx.browser && (<><dt>{t('admin.reports.browser', 'Navegador')}</dt><dd className="admin-report__browser">{ctx.browser}</dd></>)}
-                    </dl>
-
-                    {r.user && (
-                      <p className="admin-proposal__from">
-                        {t('admin.proposals.from', 'De')}: <strong>{r.user.name_user}</strong>
-                        {' · '}<a href={`mailto:${r.user.email_user}`}>{r.user.email_user}</a>
-                      </p>
-                    )}
-
-                    <div className="admin-proposal__actions">
-                      {r.status_report !== 'fixed' ? (
-                        <button type="button" className="admin-proposal__btn admin-report__btn--fixed" onClick={() => setStatus(r, 'fixed')} disabled={busy}>
-                          <Check size={16} aria-hidden="true" />
-                          {t('admin.reports.markFixed', 'Marcar como arreglado')}
-                        </button>
-                      ) : (
-                        <button type="button" className="admin-proposal__btn" onClick={() => setStatus(r, 'seen')} disabled={busy}>
-                          <RotateCcw size={16} aria-hidden="true" />
-                          {t('admin.reports.reopen', 'Volver a abrir')}
-                        </button>
-                      )}
-                      {r.user?.email_user && (
-                        <a className="admin-proposal__btn" href={mailto(r)}>
-                          <Mail size={16} aria-hidden="true" />
-                          {t('admin.proposals.reply', 'Responder')}
-                        </a>
-                      )}
-                      <button type="button" className="admin-proposal__btn admin-proposal__btn--danger" onClick={() => remove(r)} disabled={busy}>
-                        <Trash2 size={16} aria-hidden="true" />
-                        {t('admin.proposals.delete', 'Eliminar')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <Filters label={t('admin.proposals.filterLabel', 'Filtrar por estado')} value={filter} onChange={setFilter} options={FILTERS.map((f) => ({ ...f, count: counts[f.key] }))} />
+          {shown.length === 0
+            ? <Empty>{t('admin.reports.empty', 'No hay avisos con este estado.')}</Empty>
+            : <ul className="adm-list">{shown.map(row)}</ul>}
+        </>
       )}
     </section>
   );

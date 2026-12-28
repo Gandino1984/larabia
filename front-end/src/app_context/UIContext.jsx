@@ -41,8 +41,9 @@ export const UIProvider = ({ children }) => {
   const [showLegal, setShowLegal] = useState(false);
   const [legalDoc, setLegalDoc] = useState('aviso');
   const [showAdmin, setShowAdmin] = useState(false);
-  // The tab Admin opens on (navigateToAdmin('workshops')…).
-  const [adminTab, setAdminTab] = useState('users');
+  // The section Admin shows (navigateToAdmin('workshops')…); 'home' = what's
+  // waiting for a decision.
+  const [adminTab, setAdminTab] = useState('home');
   // The workshop editor (WorkshopEditor): the workshop it edits (null = a new
   // one), its first view ('wizard' | 'mine' = «Mis talleres») and where its
   // close button returns ('talleres' | 'workshopDetail' | 'admin').
@@ -185,6 +186,8 @@ export const UIProvider = ({ children }) => {
     // A convocatoria's page (its published works).
     else if (showWorkshopDetail) setPreviousView('workshopDetail');
     else if (showEditorial) setPreviousView('editorial');
+    // A preview from Admin › Pendientes.
+    else if (showAdmin) setPreviousView('admin');
     resetAllViews();
     setShowArticleDetail(true);
   };
@@ -250,6 +253,9 @@ export const UIProvider = ({ children }) => {
         break;
       case 'editorial':
         navigateToEditorial();
+        break;
+      case 'admin':
+        navigateToAdmin(adminTab);
         break;
       case 'home':
       default:
@@ -452,7 +458,8 @@ export const UIProvider = ({ children }) => {
   // piece / work: a shared link to one obra (scrolled to) or one illustration
   // (opened large) — with `comments`, its comments open too (the artist's bell).
   const navigateToExhibition = (exhibitionId, { chat = false, piece = null, work = null, comments = false } = {}) => {
-    setGalleryView((v) => ({ ...v, exhibitionId, chat, focusPiece: piece, focusWork: work, focusComments: comments }));
+    // fromAdmin: seen from Admin › Galería, its back button returns there.
+    setGalleryView((v) => ({ ...v, exhibitionId, chat, focusPiece: piece, focusWork: work, focusComments: comments, fromAdmin: showAdmin }));
     resetAllViews();
     setShowExhibition(true);
   };
@@ -464,10 +471,17 @@ export const UIProvider = ({ children }) => {
   };
 
   const navigateToWorkshopDetail = () => {
-    setPreviousView('talleres');
+    // From Admin › Pendientes (a preview), back to it.
+    setPreviousView(showAdmin ? 'admin' : 'talleres');
     resetAllViews();
     setShowWorkshopDetail(true);
   };
+
+  // Back from a workshop's page or an exhibition: to the list — or to Admin,
+  // when it was being looked at from there.
+  const workshopFromAdmin = previousView === 'admin';
+  const navigateBackFromWorkshop = () => (workshopFromAdmin ? navigateToAdmin(adminTab) : navigateToTalleres());
+  const navigateBackFromExhibition = () => (galleryView.fromAdmin ? navigateToAdmin('gallery') : navigateToGallery());
 
   const navigateToAbout = () => {
     setPreviousView('home');
@@ -491,7 +505,7 @@ export const UIProvider = ({ children }) => {
   const navigateToAdmin = (tab) => {
     setPreviousView('home');
     resetAllViews();
-    setAdminTab(typeof tab === 'string' ? tab : 'users');
+    setAdminTab(typeof tab === 'string' ? tab : 'home');
     setShowAdmin(true);
   };
 
@@ -642,6 +656,9 @@ export const UIProvider = ({ children }) => {
     navigateToLegal,
     showAdmin,
     navigateToAdmin,
+    workshopFromAdmin,
+    navigateBackFromWorkshop,
+    navigateBackFromExhibition,
     navigateBack,
 
     // Card notifications
