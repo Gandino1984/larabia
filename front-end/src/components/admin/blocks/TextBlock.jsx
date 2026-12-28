@@ -49,14 +49,17 @@ function TextBlock({ block, onUpdate, onDelete, onMove, first, last, lang = 'es'
         ? parseTranslations(block.translations_block)[lang]?.content || ''
         : block.content || '';
 
-    const handleChange = (content) => {
+    // `source`: 'user' when someone writes; 'api' when Quill rewrites the
+    // HTML its own way on opening it (not an edit: it isn't saved for that).
+    const handleChange = (content, _delta, source) => {
         // Quill reports its empty paragraph when a version is first opened:
         // that isn't an edit.
         if (!hasText(content) && !hasText(value)) return;
+        const asOpened = source === 'api' ? { was: block } : undefined;
         if (translating) {
-            onUpdate({ ...block, translations_block: withTranslation(block.translations_block, lang, 'content', content) });
+            onUpdate({ ...block, translations_block: withTranslation(block.translations_block, lang, 'content', content) }, asOpened);
         } else {
-            onUpdate({ ...block, content: content });
+            onUpdate({ ...block, content: content }, asOpened);
         }
     };
 

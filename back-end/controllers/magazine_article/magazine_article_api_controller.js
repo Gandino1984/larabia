@@ -11,6 +11,7 @@ import { normalizeTranslations, cleanLang } from "../../utils/translations.js";
 import { cleanTags } from '../../utils/tags.js';
 import { isEditorial } from "../../utils/editorialReview.js";
 import { reopenAfterEdit } from "../../utils/review.js";
+import { stillDraft } from "../../utils/onlyDraft.js";
 
 // An editorial is in no project and in no section, and only super admins
 // put it in the hero, from Admin › Portada (utils/editorialReview.js): the
@@ -280,6 +281,8 @@ async function update(req, res) {
         if (!superAdmin && !await isArticleAuthor(id_article, requestorUserId)) {
             return res.status(403).json({ error: 'No tienes permiso para editar este artículo' });
         }
+        // The creator saving a draft by itself (utils/onlyDraft.js).
+        if (!(await stillDraft(req, res, id_article))) return;
 
         const {
             title_article,
@@ -406,7 +409,9 @@ async function mayUploadCover(req, res) {
         res.status(400).json({ error: 'El ID del artículo es obligatorio' });
         return null;
     }
-    return ownArticleOnly(req, res, id);
+    const user = await ownArticleOnly(req, res, id);
+    if (!user || !(await stillDraft(req, res, id))) return null;
+    return user;
 }
 
 async function uploadCoverImage(req, res) {

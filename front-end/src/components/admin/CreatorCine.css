@@ -1269,6 +1269,25 @@
   outline: 2px solid var(--cine-ink);
 }
 
+/* ---- The draft saves itself: a word, not a button (nothing to press) ---- */
+.is-cine .pub-autosave.pub-btn.is-quiet {
+  gap: 0.35rem;
+  color: var(--cine-soft);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.is-cine .pub-autosave.pub-btn.is-quiet:hover:not(:disabled) {
+  background: transparent;
+  color: var(--cine-ink);
+}
+.is-cine .pub-autosave.is-quiet:disabled {
+  opacity: 1;
+}
+.is-cine .pub-autosave.is-quiet > * {
+  animation: cine-fade 0.4s ease backwards;
+}
+
 /* ---- Published or sent: fade to black, the logo, and back ---- */
 .cine-curtain {
   position: fixed;
@@ -1343,7 +1362,7 @@
   .is-cine .pub-wizard-footer__side:first-child .pub-btn span {
     display: none;
   }
-  .is-cine .pub-wizard-footer > .pub-btn svg {
+  .is-cine .pub-wizard-footer > .pub-btn:not(.is-quiet) svg {
     display: none;
   }
   .is-cine .pub-wizard-footer.is-final .pub-btn--primary {
@@ -1424,7 +1443,8 @@
   .cine-backdrop__img,
   .cine-figure img,
   .cine-poster__img,
-  .is-cine .btn-add-block {
+  .is-cine .btn-add-block,
+  .is-cine .pub-autosave.is-quiet > * {
     animation: none;
   }
   .cine-backdrop,

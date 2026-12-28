@@ -80,6 +80,7 @@ export const MESSAGES = {
     "Es la presidencia: antes de quitarle super admin, tiene que pasar la presidencia a otra persona": { en: "They hold the presidency: before they stop being a super admin, they have to pass the presidency on", eu: "Presidentetza du: super admin izateari utzi aurretik, presidentetza beste pertsona bati eman behar dio" },
     "Escribe el título de tu propuesta": { en: "Write your proposal's title", eu: "Idatzi zure proposamenaren izenburua" },
     "Escribe su nombre": { en: "Write their name", eu: "Idatzi haren izena" },
+    "Este borrador ya se ha enviado a revisión o publicado (quizá desde otra pestaña). Ábrelo de nuevo desde «Mis publicaciones»: lo último que has escrito aquí no se ha guardado": { en: "This draft has already been sent for review or published (maybe from another tab). Open it again from “My publications”: the last things you wrote here haven’t been saved", eu: "Zirriborro hau berrikusteko bidali edo argitaratu da jada (agian beste fitxa batetik). Ireki berriro «Nire argitalpenak» ataletik: hemen idatzi duzun azkena ez da gorde" },
     "Idiomas no válidos": { en: "Invalid languages", eu: "Hizkuntza baliogabeak" },
     "Demasiado texto de una vez": { en: "Too much text at once", eu: "Testu gehiegi aldi berean" },
     "El traductor no ha podido traducir este texto": { en: "The translator couldn’t translate this text", eu: "Itzultzaileak ezin izan du testu hau itzuli" },

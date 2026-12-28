@@ -1,6 +1,6 @@
 // magazine-front/src/components/admin/ArticleEditorBlocks.jsx
-import { useState, useEffect, useLayoutEffect, useRef, Suspense, lazy } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense, lazy } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app_context/AuthContext';
 import { useMagazine } from '../../app_context/MagazineContext';
@@ -18,7 +18,6 @@ import { CONTENT_LANGS, LANG_NAMES, baseLang, changeOriginal, parseTranslations,
 import { textJob, htmlJob, translateJobs } from '../../utils/machineTranslate';
 import HScrollEditor from './HScrollEditor';
 import MicroPerfilEditor, { AUDIO_CAPTION_MAX } from './MicroPerfilEditor';
-import { isPieceComplete, pieceForSave } from '../../paisaje/integration/soundscape';
 // Paisaje sonoro editor (engine + 4 converters + d3-geo): loaded on demand.
 const PaisajeEditor = lazy(() => import('../../paisaje/integration/PaisajeEditor'));
 import LoadFailBoundary from '../common/LoadFailBoundary';
@@ -33,6 +32,8 @@ import TagPicker from '../common/TagPicker';
 // signed — the creator's projects (list, create, save, cover, review, delete)
 // failed with 401 (2026-12-28).
 import axiosInstance from '../../utils/axiosConfig';
+import { blockFields, blockKey, isBlockComplete } from '../../utils/articleBlocks';
+import useDraftAutosave from './useDraftAutosave';
 import './ArticleEditorBlocks.css';
 import './CreatorCine.css';
 import { userPhotoUrl } from '../../utils/userPhoto';
@@ -96,21 +97,6 @@ const detectContentType = (blocks, category) => {
   if ((category || '').trim().toLowerCase() === 'editorial') return 'editorial';
   if ((category || '').toLowerCase() === 'micro-perfiles') return 'microperfil';
   return 'regular';
-};
-
-// A block counts as content once it has something in it (empty blocks are
-// skipped on save).
-const isBlockComplete = (block) => {
-  if (block.block_type === 'text') return !!(block.content && block.content.trim() !== '');
-  if (block.block_type === 'image') return !!(block.image_url && block.image_url.trim() !== '');
-  if (block.block_type === 'iframe') return !!(block.iframe_url && block.iframe_url.trim() !== '');
-  if (block.block_type === 'paisaje') return isPieceComplete(block.soundscape_data);
-  if (block.block_type === 'comic_panel') {
-    if (block.interaction_type === 'iframe') return !!(block.interaction_data && block.interaction_data.trim() !== '');
-    if (block.soundscape_data) return isPieceComplete(block.soundscape_data);
-    return !!(block.image_url && block.image_url.trim() !== '');
-  }
-  return false;
 };
 
 // Project classification options (new-project step + edit-project modal):
@@ -381,9 +367,7 @@ function ArticleEditorBlocks() {
       });
       setEditLang(baseLang(selectedArticle.lang_article));
 
-      // Detect content type from blocks + category (micro-perfil is category-driven).
-      setArticleContentType(detectContentType(selectedArticle.blocks, selectedArticle.category_article));
-      loadArticleBlocks(selectedArticle.id_article, selectedArticle.category_article);
+      openSaved(selectedArticle);
       setProjectMode(selectedArticle.project_id ? 'existing' : 'none');
       setView('wizard');
       setStep(1);
@@ -669,7 +653,7 @@ function ArticleEditorBlocks() {
   const handleEditProjectArticle = (article) => {
     projectFormFromPage.current = null;
     resetProjectModal();
-    handleEdit(article);
+    openPublicationForEdit(article);
   };
 
   // Save progress without submitting: persists (or updates) the project as a
@@ -757,30 +741,28 @@ function ArticleEditorBlocks() {
     }
   };
 
-  const loadArticleBlocks = async (article_id, category) => {
-    const result = await fetchBlocksByArticleId(article_id);
-    if (result.success) {
+  // The publication just opened: its blocks come from the server. Until they're
+  // here nothing is saved by itself (they'd be taken for deleted).
+  const openSaved = (article) => {
+    setBlocks([]);
+    setArticleContentType(detectContentType([], article.category_article));
+    let isOnScreen = () => true;
+    const loading = fetchBlocksByArticleId(article.id_article).then((result) => {
+      if (!isOnScreen()) return null; // another one was opened meanwhile
+      if (!result.success) {
+        showError(result.error);
+        return null;
+      }
       const fetchedBlocks = result.data || [];
-      setBlocks(fetchedBlocks);
-      // Detect content type from the actual blocks + category. Micro-perfil is
-      // driven by the category since it stores a plain image block.
-      setArticleContentType(detectContentType(fetchedBlocks, category ?? formData.category_article));
-    }
-  };
-
-  // After a save, take the saved blocks (now with ids, so the next save updates
-  // instead of duplicating) without re-detecting the content type — a comic
-  // saved before its first panel must stay a comic. Unsaved (empty) blocks are
-  // kept at the end so nothing the author added disappears.
-  const reloadSavedBlocks = async (article_id) => {
-    const result = await fetchBlocksByArticleId(article_id);
-    if (!result.success) return;
-    const fetched = result.data || [];
-    setBlocks(prev => {
-      const pending = prev.filter(b => !isBlockComplete(b));
-      if (articleContentType === 'microperfil' && !fetched.some(b => b.block_type === 'image')) return prev;
-      return [...fetched, ...pending];
+      flushSync(() => {
+        setBlocks(fetchedBlocks);
+        // Detect content type from the actual blocks + category. Micro-perfil is
+        // driven by the category since it stores a plain image block.
+        setArticleContentType(detectContentType(fetchedBlocks, article.category_article));
+      });
+      return fetchedBlocks;
     });
+    isOnScreen = draft.open(article.id_article, { hasCover: article.cover_image_article, category: article.category_article, loading });
   };
 
   const handleInputChange = (e) => {
@@ -894,7 +876,9 @@ function ArticleEditorBlocks() {
   const sameBlock = (a, b) => (a.id_block != null && a.id_block === b.id_block)
     || (a.tempId != null && a.tempId === b.tempId);
 
-  const handleBlockUpdate = (updatedBlock) => {
+  // `was`: the text editor has only rewritten that block's HTML its own way.
+  const handleBlockUpdate = (updatedBlock, { was } = {}) => {
+    if (was) draft.absorb(was, updatedBlock);
     setBlocks(prevBlocks => {
       return prevBlocks.map(block => {
         if (sameBlock(block, updatedBlock)) {
@@ -926,7 +910,6 @@ function ArticleEditorBlocks() {
 
   // The block being touched: only that one shows its tools (blocks/BlockStyles.css).
   const [activeBlock, setActiveBlock] = useState(null);
-  const blockKey = (block) => block.id_block || block.tempId;
   // The «+» at the end of the story, open.
   const [adding, setAdding] = useState(false);
   useEffect(() => {
@@ -1157,12 +1140,92 @@ function ArticleEditorBlocks() {
     if (wizardProjectCoverFile) {
       const fd = new FormData();
       fd.append('image', wizardProjectCoverFile);
-      await axiosInstance.post(`${apiUrl}/magazine-project/upload-cover-image`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data', 'x-user-id': currentUser?.id_user, 'x-project-id': id }
-      });
+      try {
+        await axiosInstance.post(`${apiUrl}/magazine-project/upload-cover-image`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data', 'x-user-id': currentUser?.id_user, 'x-project-id': id }
+        });
+      } catch (error) {
+        // The project exists: failing here would create it again next time.
+        showError(error.response?.data?.error || t('messages.error.uploadImage'));
+      }
     }
     return id;
   };
+
+  // Its new project is created, and from then on it's the one chosen.
+  const settleNewProject = async (status) => {
+    const id = await createWizardProject(status);
+    flushSync(() => {
+      setFormData(prev => ({ ...prev, project_id: id }));
+      setProjectMode('existing');
+      clearWizardProject();
+    });
+    fetchProjects();
+    return id;
+  };
+
+  // What is stored of the publication, besides its cover and its blocks.
+  const articleFields = useMemo(() => ({
+    ...formData,
+    tags_article: ['editorial', 'microperfil'].includes(articleContentType) ? [] : formData.tags_article,
+    // The legacy primary author is whoever signs first (a super admin may be
+    // publishing on someone else's behalf).
+    author_id: formData.authors[0] || currentUser?.id_user,
+    project_id: projectMode === 'none' || articleContentType === 'editorial' ? null : (formData.project_id || null),
+    status_article: undefined
+  }), [formData, articleContentType, projectMode, currentUser?.id_user]);
+
+  // Unsaved work that closing / starting over would lose (a never-saved
+  // publication with something in it).
+  const hasUnsavedNewWork = () => !editingArticle && (
+    !!formData.title_article.trim() || blocks.some(isBlockComplete) || !!wizardProject.title_project.trim() || !!coverImageFile
+  );
+
+  // Drafts save themselves (useDraftAutosave.js).
+  const isDraft = (editingArticle?.status_article || 'draft') === 'draft';
+  const draft = useDraftAutosave({
+    article: articleFields,
+    blocks,
+    coverFile: coverImageFile,
+    // The author removed it (no new file and no preview left).
+    noCover: !coverImageFile && !coverImagePreview,
+    isDraft,
+    userId: currentUser?.id_user,
+    step,
+    paused: saving,
+    hasWork: hasUnsavedNewWork(),
+    // A new project isn't created while it's still being described (it's
+    // finished on step 3). And someone taking their own name off couldn't
+    // open it any more: that isn't saved until they say so.
+    allowed: isDraft && canCreateContent && !stepProblem(1) && !stepProblem(2)
+      && (projectMode !== 'new' || (step >= 4 && !stepProblem(3)))
+      && (isSuperAdmin || formData.authors.includes(currentUser?.id_user)),
+    newProject: projectMode === 'new',
+    createProject: () => settleNewProject('draft'),
+    onSaved: (data, { created }) => {
+      setEditingArticle(prev => ({ ...(prev || {}), ...data }));
+      if (created) fetchEditorArticles();
+    },
+    onCover: (file) => setCoverImageFile(prev => (prev === file ? null : prev)),
+    onProblem: (message) => showError(message || t('autosave.failed', 'No se ha podido guardar. Se volverá a intentar en unos segundos.')),
+    loadError: t('messages.error.loadBlocks'),
+    lastKnownId: () => Math.max(0, ...editorArticles.map(a => a.id_article)),
+    findDrafts: async () => {
+      const response = await axiosInstance.get('/magazine-article', {
+        params: { status: 'all', include_editorials: 1 }, headers: { 'x-user-id': currentUser?.id_user }
+      });
+      return response.data.data || [];
+    }
+  });
+  // «Mis publicaciones»: with what was just being written.
+  useEffect(() => {
+    if (view !== 'mine') return;
+    (async () => {
+      if (draft.ready() && draft.unsaved()) await draft.save();
+      fetchEditorArticles();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
 
   // Save the publication.
   //   'draft'   — save as a draft (every new publication stays a draft until published)
@@ -1184,7 +1247,9 @@ function ArticleEditorBlocks() {
     setTimeout(() => setCurtain(null), 800);
   };
 
-  const saveArticle = async (intent) => {
+  // `settled`: no draft is saving itself (its answer could be on the way: the
+  // article would be created twice).
+  const saveArticle = async (intent, { settled = false } = {}) => {
     // A new publication needs its project (step 1) and a title (step 2) even as
     // a draft; publishing needs every step complete plus some content.
     const required = intent === 'draft' ? [1, 2] : [1, 2, 3];
@@ -1205,6 +1270,26 @@ function ArticleEditorBlocks() {
     setFieldErrors({});
     setSaving(true);
 
+    // A draft: the same as when it saves itself, and it says so.
+    if (intent === 'draft') {
+      const { ok, error } = await draft.save({ manual: true });
+      if (ok) showSuccess(t('editor.wizard.draftSaved', 'Borrador guardado'));
+      else showError(error || t('messages.error.saveArticle'));
+      setSaving(false);
+      return;
+    }
+    if (!settled) {
+      try {
+        await draft.settle();
+        if (await draft.loaded()) await saveArticleRef.current(intent, { settled: true });
+        else showError(t('messages.error.loadBlocks'));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    let created = null;
     try {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
       const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
@@ -1221,28 +1306,23 @@ function ArticleEditorBlocks() {
 
       // New project: create it first (published along with the publication by
       // a super admin; otherwise a draft, submitted for review with it).
-      let projectId = projectMode === 'none' || editorial ? null : (formData.project_id || null);
+      let projectId = articleFields.project_id;
       let createdProjectId = null;
       if (projectMode === 'new') {
-        createdProjectId = await createWizardProject(publishNow ? 'published' : 'draft');
+        createdProjectId = await settleNewProject(publishNow ? 'published' : 'draft');
         projectId = createdProjectId;
-        setFormData(prev => ({ ...prev, project_id: createdProjectId }));
-        setProjectMode('existing');
-        clearWizardProject();
-        fetchProjects();
       }
+      // Made for this publication and still a draft (it was saved before
+      // publishing): it goes with it — step 5 says so.
+      const projectAlong = submitForReview && createdProjectId ? createdProjectId
+        : intent === 'publish' || submitForReview ? draftProject?.id_project : null;
 
       const currentStatus = editingArticle?.status_article || 'draft';
       const targetStatus = publishNow ? 'published' : (intent === 'update' || intent === 'update-review') ? currentStatus : 'draft';
       const articleData = {
-        ...formData,
-        tags_article: usesTags ? formData.tags_article : [],
+        ...articleFields,
         // The president asks for the review of their changes.
         ...(presidentReview && intent === 'update-review' ? { send_to_review: true } : {}),
-        // The legacy primary author is whoever signs first (a super admin may
-        // be publishing on someone else's behalf).
-        author_id: formData.authors[0] || currentUser.id_user,
-        authors: formData.authors,
         project_id: projectId,
         status_article: targetStatus,
         content_article: 'Block-based content' // Placeholder for backward compatibility
@@ -1261,11 +1341,16 @@ function ArticleEditorBlocks() {
         return;
       }
       const article_id = articleResult.data.id_article;
+      if (!editingArticle) created = articleResult.data;
+      draft.learnArticle(article_id, { ...articleFields, project_id: projectId }, articleData.cover_image_article === null ? { hasCover: false } : {});
 
       if (coverImageFile) {
         const uploadResult = await uploadCoverImage(article_id, coverImageFile);
         if (uploadResult.error) showError(uploadResult.error);
-        else setCoverImageFile(null);
+        else {
+          setCoverImageFile(null);
+          draft.learnArticle(article_id, { ...articleFields, project_id: projectId }, { hasCover: true });
+        }
       }
 
       const { failedCount = 0 } = await saveBlocks(article_id, !!editingArticle) || {};
@@ -1279,21 +1364,21 @@ function ArticleEditorBlocks() {
         // Shows its own success / error message.
         const submitted = await submitForApproval(article_id, { review: presidentReview });
         if (submitted?.error) sent = false;
-        if (createdProjectId) {
-          try {
-            await axiosInstance.post(`${apiUrl}/magazine-project/submit-for-approval/${createdProjectId}`, presidentReview ? { review: true } : {}, authHeader);
-          } catch (error) {
-            console.error('Error submitting the new project for review:', error);
-          }
-        }
       } else if (failedCount === 0 && !backToReview) {
         showSuccess(
-          intent === 'draft'
-            ? t('editor.wizard.draftSaved', 'Borrador guardado')
-            : publishNow
-            ? (editingArticle ? t('messages.success.articleUpdated') : t('messages.success.articleCreated'))
+          publishNow
+            ? (currentStatus === 'draft' ? t('messages.success.articleCreated') : t('messages.success.articleUpdated'))
             : t('messages.success.articleUpdated')
         );
+      }
+      if (projectAlong && sent) {
+        try {
+          await axiosInstance.post(`${apiUrl}/magazine-project/submit-for-approval/${projectAlong}`, presidentReview ? { review: true } : {}, authHeader);
+          fetchProjects();
+        } catch (error) {
+          console.error('Error sending its project along:', error);
+          showError(error.response?.data?.error || t('messages.error.saveArticle'));
+        }
       }
       await Promise.all([fetchArticles(), fetchEditorArticles()]);
 
@@ -1313,16 +1398,19 @@ function ArticleEditorBlocks() {
         raiseCurtain();
       } else {
         // Keep working on the saved publication: further saves update it.
-        setEditingArticle(prev => ({ ...(prev || {}), ...articleResult.data, status_article: targetStatus }));
-        await reloadSavedBlocks(article_id);
+        const saved = { ...(editingArticle || {}), ...articleResult.data, status_article: targetStatus };
+        setEditingArticle(saved);
+        openSaved(saved);
       }
     } catch (err) {
+      // Created before failing: the next try updates it.
+      if (created) setEditingArticle(created);
       showError(err.response?.data?.error || t('messages.error.saveArticle'));
       console.error('Submit error:', err);
-    } finally {
-      setSaving(false);
     }
   };
+  const saveArticleRef = useRef(null);
+  saveArticleRef.current = saveArticle;
 
   // Take a published / in-review publication back to draft.
   const handleRevertToDraft = async (article) => {
@@ -1338,16 +1426,19 @@ function ArticleEditorBlocks() {
     }
   };
 
-  // Unsaved work that closing / starting over would lose (a never-saved
-  // publication with something in it).
-  const hasUnsavedNewWork = () => !editingArticle && (
-    !!formData.title_article.trim() || blocks.some(isBlockComplete) || !!wizardProject.title_project.trim() || !!coverImageFile
-  );
-
-  const handleClose = () => {
-    if (hasUnsavedNewWork() && !confirm(t('editor.wizard.confirmClose', 'Tienes cambios sin guardar. ¿Cerrar el editor igualmente?'))) {
-      return;
+  // Leaving the publication on screen: a draft is saved first; what can't be
+  // saved (it has no title yet, the connection failed) is asked about.
+  const mayLeave = async (question) => {
+    if (draft.ready() && draft.unsaved()) {
+      setSaving(true);
+      await draft.save();
+      setSaving(false);
     }
+    return !draft.unsaved() || confirm(question);
+  };
+
+  const handleClose = async () => {
+    if (!(await mayLeave(t('editor.wizard.confirmClose', 'Tienes cambios sin guardar. ¿Cerrar el editor igualmente?')))) return;
     resetForm();
     if (editorReturnTo === 'articlesList') navigateToArticlesList();
     else if (editorReturnTo === 'project') returnToProjectDetail();
@@ -1356,20 +1447,19 @@ function ArticleEditorBlocks() {
   };
 
   // "Nueva publicación" from "Mis publicaciones".
-  const startNewPublication = () => {
-    if (hasUnsavedNewWork() && !confirm(t('editor.mine.confirmDiscard', 'Tienes una publicación sin guardar. ¿Descartarla?'))) {
-      return;
-    }
+  const startNewPublication = async () => {
+    if (!(await mayLeave(t('editor.mine.confirmDiscard', 'Tienes una publicación sin guardar. ¿Descartarla?')))) return;
     resetForm();
     setView('wizard');
   };
 
   // "Editar" from "Mis publicaciones".
-  const openPublicationForEdit = (article) => {
-    if (hasUnsavedNewWork() && !confirm(t('editor.mine.confirmDiscard', 'Tienes una publicación sin guardar. ¿Descartarla?'))) {
-      return;
-    }
-    handleEdit(article);
+  const openPublicationForEdit = async (article) => {
+    if (!(await mayLeave(t('editor.mine.confirmDiscard', 'Tienes una publicación sin guardar. ¿Descartarla?')))) return;
+    // As it is now: the list may be from before the last things were saved.
+    const fresh = await axiosInstance.get(`/magazine-article/by-id/${article.id_article}`, { headers: { 'x-user-id': currentUser?.id_user } })
+      .then((response) => response.data?.data, () => null);
+    handleEdit({ ...article, ...(fresh || {}) });
   };
 
   const saveBlocks = async (article_id, isExistingArticle = !!editingArticle) => {
@@ -1377,9 +1467,7 @@ function ArticleEditorBlocks() {
     if (isExistingArticle) {
       const existingBlocks = await fetchBlocksByArticleId(article_id);
       if (existingBlocks.success) {
-        const currentBlockIds = blocks
-          .filter(b => b.id_block)
-          .map(b => b.id_block);
+        const currentBlockIds = blocks.map(draft.idOf).filter(Boolean);
 
         for (const existingBlock of existingBlocks.data) {
           if (!currentBlockIds.includes(existingBlock.id_block)) {
@@ -1388,30 +1476,6 @@ function ArticleEditorBlocks() {
         }
       }
     }
-
-    // Validate and filter blocks before saving
-    const isBlockComplete = (block) => {
-      if (block.block_type === 'text') {
-        return block.content && block.content.trim() !== '';
-      }
-      if (block.block_type === 'image') {
-        return block.image_url && block.image_url.trim() !== '';
-      }
-      if (block.block_type === 'iframe') {
-        return block.iframe_url && block.iframe_url.trim() !== '';
-      }
-      if (block.block_type === 'paisaje') {
-        return isPieceComplete(block.soundscape_data);
-      }
-      if (block.block_type === 'comic_panel') {
-        if (block.interaction_type === 'iframe') {
-          return block.interaction_data && block.interaction_data.trim() !== '';
-        }
-        if (block.soundscape_data) return isPieceComplete(block.soundscape_data);
-        return block.image_url && block.image_url.trim() !== '';
-      }
-      return false;
-    };
 
     // Create or update blocks
     let failedCount = 0;
@@ -1424,44 +1488,12 @@ function ArticleEditorBlocks() {
         continue;
       }
 
-      const blockData = {
-        article_id,
-        block_type: block.block_type,
-        block_order: i,
-        content: block.content,
-        image_url: block.image_url,
-        image_alt: block.image_alt,
-        image_caption: block.image_caption,
-        iframe_url: block.iframe_url,
-        iframe_width: block.iframe_width,
-        iframe_height: block.iframe_height,
-        // Interactive panel fields
-        is_interactive: block.is_interactive || false,
-        interaction_type: block.interaction_type || null,
-        interaction_data: block.interaction_data || null,
-        // Audio configuration fields
-        audio_stop_panel: block.audio_stop_panel || null,
-        audio_mode: block.audio_mode || null,
-        // Text / caption / alt in other languages.
-        translations_block: block.translations_block || null,
-        // Micro-perfiles: the audio's caption, the person's web and Instagram.
-        ...(block.block_type === 'image' && {
-          audio_caption: block.audio_caption ?? null,
-          profile_website: block.profile_website ?? null,
-          profile_instagram: block.profile_instagram ?? null
-        }),
-        // Paisaje sonoro (article format / comic panel): the server checks
-        // and normalises it (and sets image_url to its reference image).
-        ...(block.soundscape_data && {
-          soundscape_data: typeof block.soundscape_data === 'string'
-            ? block.soundscape_data
-            : JSON.stringify(pieceForSave(block.soundscape_data))
-        })
-      };
-
-      const blockResult = block.id_block
-        ? await updateBlock(block.id_block, blockData)
+      const blockData = { ...blockFields(block), article_id, block_order: i };
+      const id_block = draft.idOf(block);
+      const blockResult = id_block
+        ? await updateBlock(id_block, blockData)
         : await createBlock(blockData);
+      if (blockResult?.success) draft.learnBlock(block, id_block || blockResult.data.id_block);
       if (blockResult?.error) failedCount++;
     }
 
@@ -1512,7 +1544,7 @@ function ArticleEditorBlocks() {
     } else {
       setCoverImagePreview(null);
     }
-    loadArticleBlocks(article.id_article, article.category_article);
+    openSaved(article);
     setProjectMode(article.project_id ? 'existing' : 'none');
     clearWizardProject();
     setFieldErrors({});
@@ -1539,6 +1571,7 @@ function ArticleEditorBlocks() {
   };
 
   const resetForm = () => {
+    draft.reset();
     setEditingArticle(null);
     setFormData({
       title_article: '',
@@ -1664,11 +1697,40 @@ function ArticleEditorBlocks() {
     || selectedProject.author_id === currentUser?.id_user
     || selectedProject.authors?.some(a => a.id_user === currentUser?.id_user)
   );
+  // A project still in draft with nothing else in it was made for this
+  // publication (it's saved along with the draft): it's sent or published with
+  // it. One with more publications has its own pace.
+  const draftProject = selectedProject?.status_project === 'draft' && articleFields.project_id
+    && (selectedProject.author_id === currentUser?.id_user
+      || selectedProject.authors?.some(a => a.id_user === currentUser?.id_user)
+      || (isSuperAdmin && selectedProject.author_id === formData.authors[0]))
+    && !editorArticles.some(a => a.project_id === selectedProject.id_project && a.id_article !== editingArticle?.id_article)
+    ? selectedProject : null;
   const publishIssues = [1, 2, 3, 4]
     .map((n) => ({ n, message: n === 4 ? contentIssue() : stepIssue(n) }))
     .filter((issue) => issue.message);
   const completeBlocks = blocks.filter(isBlockComplete).length;
-  const saveIntent = status === 'draft' ? 'draft' : 'update';
+  // A draft saves itself: the button is only a button while there's something
+  // it can't save alone; the rest of the time it's a word saying how it goes
+  // (still the same button: pressing it saves now).
+  const draftSignal = saving ? 'saving' : draft.signal;
+  const draftButton = (
+    <button
+      type="button"
+      className={`pub-btn pub-btn--ghost pub-autosave ${draftSignal === 'manual' ? '' : 'is-quiet'}`}
+      onClick={() => saveArticle('draft')}
+      disabled={saving}
+      title={draftSignal === 'manual' ? undefined : t('autosave.hint', 'El borrador se guarda solo mientras escribes')}
+    >
+      {draftSignal === 'manual' && <Save size={18} aria-hidden="true" />}
+      {draftSignal === 'saved' && <Check size={16} aria-hidden="true" />}
+      <span key={draftSignal}>
+        {draftSignal === 'manual' ? t('editor.project.saveDraftButton')
+          : draftSignal === 'saved' ? t('autosave.saved', 'Guardado')
+          : t('editor.saving')}
+      </span>
+    </button>
+  );
 
   // ---- Step 1: project ---------------------------------------------------
   // ---- Content in other languages (utils/contentLang.js) -----------------
@@ -2399,7 +2461,8 @@ function ArticleEditorBlocks() {
                 value={blocks[0]?.soundscape_data}
                 title={formData.title_article}
                 onChange={(draft) => setBlocks(prev => {
-                  const keep = prev[0]?.id_block ? { id_block: prev[0].id_block } : { tempId: prev[0]?.tempId || `ps_${Date.now()}` };
+                  // The rest of the block stays as it was.
+                  const keep = prev[0] || { tempId: `ps_${Date.now()}` };
                   return draft
                     ? [{ ...keep, block_type: 'paisaje', soundscape_data: draft, image_url: draft.imageUrl || prev[0]?.image_url || '' }]
                     : [];
@@ -2412,7 +2475,8 @@ function ArticleEditorBlocks() {
           // its captions in English / Basque too (and the translator).
           <MicroPerfilEditor
             block={blocks[0]}
-            onChange={(newBlock) => setBlocks([newBlock])}
+            // One with no image yet isn't stored: it's given its name here.
+            onChange={(newBlock) => setBlocks([blockKey(newBlock) ? newBlock : { ...newBlock, tempId: `mp_${Date.now()}` }])}
             onUploadImage={uploadBlockImage}
             onUploadAudio={uploadPanelAudio}
             lang={editLang}
@@ -2569,7 +2633,14 @@ function ArticleEditorBlocks() {
         )}
 
         <dl className="pub-review__list">
-          {!isEditorialType && reviewRow(t('editor.wizard.review.project', 'Proyecto'), reviewProjectName, 1)}
+          {!isEditorialType && reviewRow(t('editor.wizard.review.project', 'Proyecto'), (
+            <>
+              {reviewProjectName}
+              {draftProject && status === 'draft' && ` · ${canPublishDirectly
+                ? t('autosave.projectAlongPresident', 'en borrador: se publicará, o irá a revisión, con esta publicación')
+                : t('autosave.projectAlong', 'en borrador: irá a revisión con esta publicación')}`}
+            </>
+          ), 1)}
           {reviewRow(t('editor.wizard.step.typeLong', 'Tipo de contenido'), CONTENT_TYPES.find((c) => c.key === articleContentType)?.title, 3)}
           {usesTags && reviewRow(t('tags.label', 'Etiquetas'), articleLabelNames(formData, t).join(', ') || '—', 3)}
           {isEditorialType
@@ -2629,7 +2700,7 @@ function ArticleEditorBlocks() {
             : status === 'pending_approval'
             ? t('review.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarlo de nuevo.')
             : t('review.editor.noteDraft', 'Todo lo que se publica en la revista lo aprueban antes todos los super admins.')}
-          {status === 'draft' && ` ${t('editor.wizard.review.draftNote', 'La publicación se guarda como borrador hasta que la publiques.')}`}
+          {status === 'draft' && ` ${t('editor.wizard.review.draftNote', 'La publicación se guarda sola como borrador hasta que la publiques.')}`}
           {!editingArticle?.id_article && ` ${t('editor.wizard.review.previewNeedsSave', 'Guarda el borrador para ver la vista previa.')}`}
         </p>
 
@@ -2646,12 +2717,7 @@ function ArticleEditorBlocks() {
               <span>{t('editor.previewDraft')}</span>
             </button>
           ))}
-          {status === 'draft' ? (
-            <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('draft')} disabled={saving}>
-              <Save size={18} />
-              <span>{saving ? t('editor.saving') : t('editor.project.saveDraftButton')}</span>
-            </button>
-          ) : (
+          {status === 'draft' ? draftButton : (
             <button type="button" className="pub-btn pub-btn--ghost" onClick={() => handleRevertToDraft(editingArticle)} disabled={saving}>
               <Undo2 size={18} />
               <span>
@@ -2843,18 +2909,12 @@ function ArticleEditorBlocks() {
                   </button>
                 )}
               </div>
-              {step < TOTAL_STEPS && (
-                <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle(saveIntent)} disabled={saving}>
+              {step < TOTAL_STEPS && (status === 'draft' ? draftButton : (
+                <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('update')} disabled={saving}>
                   <Save size={18} />
-                  <span>
-                    {saving
-                      ? t('editor.saving')
-                      : saveIntent === 'draft'
-                      ? t('editor.project.saveDraftButton')
-                      : t('editor.wizard.saveChanges', 'Guardar cambios')}
-                  </span>
+                  <span>{saving ? t('editor.saving') : t('editor.wizard.saveChanges', 'Guardar cambios')}</span>
                 </button>
-              )}
+              ))}
               <div className="pub-wizard-footer__side pub-wizard-footer__side--end">
                 {step < TOTAL_STEPS && (
                   <button type="button" className="pub-btn pub-btn--primary" onClick={goNext}>

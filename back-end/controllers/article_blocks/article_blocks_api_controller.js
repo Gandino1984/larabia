@@ -6,6 +6,7 @@ import { requireOwnerOrSuperAdmin, requireCreator } from "../../utils/authHelper
 import magazine_article_model from "../../models/magazine_article_model.js";
 import { isEditorial, EDITORIAL_BLOCKS } from "../../utils/editorialReview.js";
 import { reopenAfterEdit } from "../../utils/review.js";
+import { stillDraft } from "../../utils/onlyDraft.js";
 
 // An editorial has text, image and multimedia blocks only
 // (utils/editorialReview.js): true when this block type can't go in it.
@@ -88,6 +89,7 @@ async function create(req, res) {
         const blockData = req.body;
         const user = await ownArticleOnly(req, res, blockData?.article_id);
         if (!user) return;
+        if (!(await stillDraft(req, res, blockData.article_id))) return;
         if (await notForEditorial(blockData.article_id, blockData.block_type ?? 'text')) return res.status(400).json(EDITORIAL_BLOCK_ERROR);
 
         const { error, data } = await articleBlocksController.create(blockData);
@@ -123,6 +125,7 @@ async function update(req, res) {
         if (!articleId) return res.status(404).json({ error: 'Bloque no encontrado' });
         const user = await ownArticleOnly(req, res, articleId);
         if (!user) return;
+        if (!(await stillDraft(req, res, articleId))) return;
         if (await notForEditorial(articleId, blockData.block_type)) return res.status(400).json(EDITORIAL_BLOCK_ERROR);
 
         const { error, data } = await articleBlocksController.update(id_block, blockData);
@@ -155,6 +158,7 @@ async function deleteBlock(req, res) {
         if (!articleId) return res.status(404).json({ error: 'Bloque no encontrado' });
         const user = await ownArticleOnly(req, res, articleId);
         if (!user) return;
+        if (!(await stillDraft(req, res, articleId))) return;
 
         const { error, data } = await articleBlocksController.deleteBlock(id_block);
 
@@ -191,6 +195,7 @@ async function reorderBlocks(req, res) {
         }
         const user = await ownArticleOnly(req, res, article_id);
         if (!user) return;
+        if (!(await stillDraft(req, res, article_id))) return;
 
         const { error, data } = await articleBlocksController.reorderBlocks(article_id, blocks);
 

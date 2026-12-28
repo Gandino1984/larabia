@@ -6,6 +6,7 @@ import { Plus, Trash2, ArrowLeft, ArrowRight, Upload, MousePointer, Link as Link
 import { isPieceComplete, parseSoundscape } from '../../paisaje/integration/soundscape';
 import { AUDIO_ACCEPT, isAcceptedAudio } from '../../utils/audioUpload';
 import LoadFailBoundary from '../common/LoadFailBoundary';
+import { blockKey } from '../../utils/articleBlocks';
 import './HScrollEditor.css';
 
 // Paisaje sonoro panels (engine by Cristian Vergara): editor loaded on demand.
@@ -164,7 +165,7 @@ function HScrollEditor({ panels, onPanelsChange, onUploadPanel, onUploadAudio, a
   };
 
   // A panel's identity (its index changes when panels are moved).
-  const panelKey = (panel) => panel?.id_block || panel?.tempId;
+  const panelKey = blockKey;
   const setImageUpload = (key, pct) => setImageUploads((u) => {
     const next = { ...u };
     if (pct == null) delete next[key]; else next[key] = pct;
@@ -334,7 +335,7 @@ function HScrollEditor({ panels, onPanelsChange, onUploadPanel, onUploadAudio, a
         <div className="hscroll-container" ref={scrollContainerRef}>
           <div className="hscroll-panels">
             {panels.map((panel, index) => (
-              <div key={panel.id_block || panel.tempId} className={`hscroll-panel ${panel.is_interactive ? 'interactive' : ''}`}>
+              <div key={panelKey(panel)} className={`hscroll-panel ${panel.is_interactive ? 'interactive' : ''}`}>
                 <div className="panel-number">{index + 1}</div>
                 {imageUploads[panelKey(panel)] != null && (
                   <div
