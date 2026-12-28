@@ -457,10 +457,12 @@ export const UIProvider = ({ children }) => {
 
   // piece / work: a shared link to one obra (scrolled to) or one illustration
   // (opened large) — with `comments`, its comments open too (the artist's bell).
-  const navigateToExhibition = (exhibitionId, { chat = false, piece = null, work = null, comments = false } = {}) => {
+  // `card`: it as the Galería's list gives it, when it's at hand — the page
+  // opens with it (title, picture, text) while the works come.
+  const navigateToExhibition = (exhibitionId, { chat = false, piece = null, work = null, comments = false, card = null } = {}) => {
     // from: seen from Admin › Galería or «Mi galería», its back button
     // returns there.
-    setGalleryView((v) => ({ ...v, exhibitionId, chat, focusPiece: piece, focusWork: work, focusComments: comments, from: showAdmin ? 'admin' : showMyGallery ? 'mine' : null }));
+    setGalleryView((v) => ({ ...v, exhibitionId, chat, focusPiece: piece, focusWork: work, focusComments: comments, card, from: showAdmin ? 'admin' : showMyGallery ? 'mine' : null }));
     resetAllViews();
     setShowExhibition(true);
   };

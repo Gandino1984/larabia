@@ -1660,6 +1660,7 @@
   "gallery.invitation.declined": "Has rechazado la invitación",
   "gallery.invitation.error": "No se pudo guardar tu respuesta. Inténtalo de nuevo.",
   "gallery.exhibition.missing": "Esta exposición no existe o ya no está en la galería.",
+  "gallery.exhibition.next": "Siguiente exposición",
   "gallery.exhibition.yours": "Editarla en «Mi galería»",
   "gallery.viewer.open": "Ver «{{title}}» en grande",
   "gallery.viewer.prev": "Ilustración anterior",

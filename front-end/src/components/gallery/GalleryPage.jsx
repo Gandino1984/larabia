@@ -18,8 +18,9 @@ import { shortStatement } from '../../utils/heroItems';
 import GalleryHero from './GalleryHero';
 import InviteArtistModal from './InviteArtistModal';
 import ArtistPhoto from './ArtistPhoto';
+import ExhibitionLink from './ExhibitionLink';
 import useRise from './useRise';
-import { workImageUrl, exhibitionTitle, exhibitionStatement, exhibitionLink, protectedImage } from './galleryUtils';
+import { workImageUrl, exhibitionTitle, exhibitionStatement, protectedImage } from './galleryUtils';
 import './Gallery.css';
 
 // For searching: no case, no accents («lucia» finds «Lucía»).
@@ -27,7 +28,7 @@ const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 
 function GalleryPage() {
   const { t } = useTranslation();
-  const { navigateToExhibition, navigateToMyGallery, navigateToAdmin, showSuccess, showInfo } = useUI();
+  const { navigateToMyGallery, navigateToAdmin, showSuccess, showInfo } = useUI();
   const { isSuperAdmin } = useAuth();
   const { isArtist, feed } = useGallery();
   const [exhibitions, setExhibitions] = useState(null);
@@ -59,21 +60,6 @@ function GalleryPage() {
     setCreating(false);
     if (res?.data) navigateToMyGallery({ forUser: { id_user: res.data.id_user, name_user: res.data.name_user } });
   };
-
-  // A real link (it opens in another tab too), drawn over the whole of it.
-  const link = (ex) => (
-    <a
-      href={exhibitionLink(ex.id_exhibition)}
-      className="gallery-room__link"
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        navigateToExhibition(ex.id_exhibition);
-      }}
-    >
-      {exhibitionTitle(ex)}
-    </a>
-  );
 
   return (
     <div className="gallery-page" ref={rising}>
@@ -156,7 +142,7 @@ function GalleryPage() {
                     {ex.cover?.image && <img src={workImageUrl(ex.cover.image)} alt="" loading={first ? 'eager' : 'lazy'} {...protectedImage} />}
                   </div>
                   <div className="gallery-room__text">
-                    <h2 className="gallery-room__title">{link(ex)}</h2>
+                    <h2 className="gallery-room__title"><ExhibitionLink exhibition={ex} /></h2>
                     {/* One with no title of its own is called like its artist. */}
                     {title !== ex.artist?.name_user && (
                       <p className="gallery-artist"><ArtistPhoto artist={ex.artist} /> {ex.artist?.name_user}</p>

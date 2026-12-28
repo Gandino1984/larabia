@@ -12,7 +12,8 @@
 // share sheet on touch screens, copied to the clipboard elsewhere.
 // Readers with an account like obras and illustrations and comment on
 // illustrations (GalleryActions, CommentsModal); the artist and super admins
-// delete comments.
+// delete comments. At its foot, the next one (NextExhibition) — not in what's
+// looked at from Admin or «Mi galería», whose way out is back there.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Images, Share2, EyeOff, Pencil } from 'lucide-react';
@@ -26,6 +27,7 @@ import WorkViewer from './WorkViewer';
 import GalleryActions from './GalleryActions';
 import GalleryHero from './GalleryHero';
 import ArtistPhoto from './ArtistPhoto';
+import NextExhibition from './NextExhibition';
 import useRise from './useRise';
 import {
   workImageUrl, workTitle, workDescription, workSize, exhibitionTitle, exhibitionStatement, pieceTitle, protectedImage,
@@ -73,7 +75,11 @@ function ExhibitionPage() {
   const { galleryView, navigateBackFromExhibition, navigateToMyGallery, navigateToAuthorProfile, showSuccess, showError } = useUI();
   const { currentUser, isSuperAdmin } = useAuth();
   const { authorProfiles } = useAuthor();
-  const [exhibition, setExhibition] = useState(null);
+  // From a card of the Galería it opens with what the card knew; the works, once
+  // loaded. (App gives each exhibition a page of its own: key.)
+  const { card } = galleryView;
+  const [exhibition, setExhibition] = useState(() => (card ? { ...card, pieces: [] } : null));
+  const [loaded, setLoaded] = useState(false);
   const [missing, setMissing] = useState(false);
   const [viewing, setViewing] = useState(null);
   const [commentsWorkId, setCommentsWorkId] = useState(null);
@@ -82,16 +88,19 @@ function ExhibitionPage() {
   const userId = currentUser?.id_user;
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-    setExhibition(null);
-    setMissing(false);
-  }, [id]);
+    // At once: from the foot of another one the page would be seen going up.
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
 
   // Again when someone signs in or out: the likes that are theirs.
   useEffect(() => {
     let active = true;
     axiosInstance.get(`/gallery/exhibition/${id}`, userId ? { headers: { 'x-user-id': userId } } : undefined)
-      .then((res) => { if (active) setExhibition(res.data?.data || null); })
+      .then((res) => {
+        if (!active) return;
+        setExhibition(res.data?.data || null);
+        setLoaded(true);
+      })
       .catch(() => { if (active) setMissing(true); });
     return () => { active = false; };
   }, [id, userId]);
@@ -122,7 +131,7 @@ function ExhibitionPage() {
     return () => clearTimeout(timer);
   }, [exhibition, galleryView]);
 
-  const rising = useRise(exhibition?.id_exhibition);
+  const rising = useRise(loaded);
   const artist = exhibition?.artist;
   const own = currentUser && artist && currentUser.id_user === artist.id_user;
   const profile = artist ? authorProfiles.find((p) => p.user_id === artist.id_user) : null;
@@ -216,7 +225,7 @@ function ExhibitionPage() {
     </button>
   );
 
-  if (!exhibition) {
+  if (!exhibition || (missing && !loaded)) {
     return (
       <div className="gallery-page">
         {missing && <div className="gallery-hero">{back}</div>}
@@ -230,7 +239,7 @@ function ExhibitionPage() {
   const statement = exhibitionStatement(exhibition);
   return (
     <div className="gallery-page exhibition-page" ref={rising}>
-      <GalleryHero image={workImageUrl(exhibition.pieces[0]?.works[0]?.image)} title={exhibitionTitle(exhibition)} before={back}>
+      <GalleryHero image={workImageUrl(exhibition.pieces[0]?.works[0]?.image || card?.cover?.image)} title={exhibitionTitle(exhibition)} before={back}>
         {/* Their published profile, if they have one: the name leads to it. */}
         <div className="gallery-artist gallery-artist--large gallery-in">
           <ArtistPhoto artist={artist} />
@@ -278,6 +287,7 @@ function ExhibitionPage() {
         </div>
       </GalleryHero>
 
+      {!loaded && <p className="gallery-page__empty is-late" role="status">{t('common.states.loading', 'Cargando…')}</p>}
       {exhibition.pieces.map((piece, pi) => (
         <section
           key={piece.id_piece}
@@ -298,6 +308,8 @@ function ExhibitionPage() {
           </div>
         </section>
       ))}
+
+      {loaded && !galleryView.from && exhibition.published !== false && <NextExhibition after={exhibition.id_exhibition} />}
 
       {viewing && (
         <WorkViewer

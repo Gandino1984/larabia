@@ -1660,6 +1660,7 @@
   "gallery.invitation.declined": "Gonbidapena baztertu duzu",
   "gallery.invitation.error": "Ezin izan da zure erantzuna gorde. Saiatu berriro.",
   "gallery.exhibition.missing": "Erakusketa hau ez dago edo jada ez dago galerian.",
+  "gallery.exhibition.next": "Hurrengo erakusketa",
   "gallery.exhibition.yours": "Editatu «Nire galeria»-n",
   "gallery.viewer.open": "Ikusi «{{title}}» handian",
   "gallery.viewer.prev": "Aurreko ilustrazioa",
