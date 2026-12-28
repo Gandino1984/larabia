@@ -12,7 +12,7 @@ import { cleanSubtitle } from "../../utils/subtitle.js";
 // Only a super admin or one of its authors changes a project (sends the 403).
 const ownProjectOnly = (req, res, projectId) =>
     requireOwnerOrSuperAdmin(req, res, (user) => isProjectAuthor(projectId, user.id_user));
-import { normalizeTranslations } from "../../utils/translations.js";
+import { normalizeTranslations, cleanLang } from "../../utils/translations.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -139,7 +139,8 @@ async function create(req, res) {
             featured_project,
             authors,
             sections,
-            translations_project
+            translations_project,
+            lang_project
         } = req.body;
 
         const subtitle = cleanSubtitle(subtitle_project);
@@ -178,7 +179,8 @@ async function create(req, res) {
             // Magazine sections (the controller decides approved vs requested).
             sections,
             // Title / description in other languages (utils/translations.js).
-            translations_project: normalizeTranslations('project', translations_project) ?? null
+            translations_project: normalizeTranslations('project', translations_project, cleanLang(lang_project)) ?? null,
+            lang_project: cleanLang(lang_project)
         };
 
         // The magazine team creates; outside super admins (who publish on
@@ -229,7 +231,8 @@ async function update(req, res) {
             featured_project,
             authors,
             sections,
-            translations_project
+            translations_project,
+            lang_project
         } = req.body;
 
         // Convert empty strings to null for ENUM fields
@@ -256,7 +259,8 @@ async function update(req, res) {
         // Sync collaborators when provided (controller replaces project_authors).
         if (authors !== undefined) projectData.authors = authors;
         if (sections !== undefined) projectData.sections = sections;
-        if (translations_project !== undefined) projectData.translations_project = normalizeTranslations('project', translations_project);
+        if (lang_project !== undefined) projectData.lang_project = cleanLang(lang_project);
+        if (translations_project !== undefined) projectData.translations_project = normalizeTranslations('project', translations_project, projectData.lang_project ?? null);
 
         const callerUser = await getRequestUser(req);
         const { error, data, success } = await magazineProjectController.update(id_project, projectData, roleSnapshot(callerUser));

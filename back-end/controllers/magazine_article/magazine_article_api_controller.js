@@ -7,7 +7,7 @@ import user_model from "../../models/user_model.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator, positiveId } from "../../utils/authHelper.js";
 import { isArticleAuthor, signsIt } from "../../utils/ownership.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
-import { normalizeTranslations } from "../../utils/translations.js";
+import { normalizeTranslations, cleanLang } from "../../utils/translations.js";
 import { isEditorial } from "../../utils/editorialReview.js";
 import { reopenAfterEdit } from "../../utils/review.js";
 
@@ -195,7 +195,8 @@ async function create(req, res) {
             featured_article,
             is_premium,
             sections,
-            translations_article
+            translations_article,
+            lang_article
         } = req.body;
         const subtitle = cleanSubtitle(subtitle_article);
         if (subtitle.error) return res.status(400).json({ error: subtitle.error, code: 'subtitle_too_long' });
@@ -229,7 +230,9 @@ async function create(req, res) {
             // Magazine sections (the controller decides approved vs requested).
             sections,
             // Title / excerpt in other languages (utils/translations.js).
-            translations_article: normalizeTranslations('article', translations_article) ?? null
+            translations_article: normalizeTranslations('article', translations_article, cleanLang(lang_article)) ?? null,
+            // The language its author writes it in (the creator's step 1).
+            lang_article: cleanLang(lang_article)
         };
 
         // An editorial: no project, no sections (the review: utils/review.js —
@@ -293,7 +296,8 @@ async function update(req, res) {
             active_article,
             is_premium,
             sections,
-            translations_article
+            translations_article,
+            lang_article
         } = req.body;
         const subtitle = cleanSubtitle(subtitle_article);
         if (subtitle.error) return res.status(400).json({ error: subtitle.error, code: 'subtitle_too_long' });
@@ -316,7 +320,8 @@ async function update(req, res) {
         if (active_article !== undefined) updateData.active_article = active_article;
         if (is_premium !== undefined) updateData.is_premium = is_premium;
         if (sections !== undefined) updateData.sections = sections;
-        if (translations_article !== undefined) updateData.translations_article = normalizeTranslations('article', translations_article);
+        if (lang_article !== undefined) updateData.lang_article = cleanLang(lang_article);
+        if (translations_article !== undefined) updateData.translations_article = normalizeTranslations('article', translations_article, updateData.lang_article ?? null);
 
         // Editorials (utils/editorialReview.js): once in review or published,
         // an article doesn't become one, nor stops being one. Editing ANY

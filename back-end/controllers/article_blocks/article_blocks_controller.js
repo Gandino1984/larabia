@@ -211,7 +211,7 @@ async function create(blockData) {
         if (profileError) return { error: profileError };
         // Text / caption / alt in other languages.
         if (blockData.translations_block !== undefined) {
-            blockData.translations_block = normalizeTranslations('block', blockData.translations_block);
+            blockData.translations_block = normalizeTranslations('block', blockData.translations_block, null);
         }
 
         // Validate block data
@@ -253,7 +253,7 @@ async function update(id_block, blockData) {
         const profileError = applyProfileFields(blockData);
         if (profileError) return { error: profileError };
         if (blockData.translations_block !== undefined) {
-            blockData.translations_block = normalizeTranslations('block', blockData.translations_block);
+            blockData.translations_block = normalizeTranslations('block', blockData.translations_block, null);
         }
 
         // Validate if provided

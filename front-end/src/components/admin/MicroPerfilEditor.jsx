@@ -8,7 +8,7 @@
 // audio, and the rest in audio_caption / profile_website / profile_instagram
 // (the server checks and normalises them).
 //
-// `lang` (utils/contentLang.js): 'es' edits the original; 'en' / 'eu' edit
+// `lang` (utils/contentLang.js): `mainLang` edits the original; another edits
 // that language's captions only (translations_block: caption, audio_caption),
 // with the original under each — the image, the audio, the web and Instagram
 // are the same in every language (2026-12-27).
@@ -29,7 +29,7 @@ const resolveUrl = (u) => {
   return `${apiUrl}${u.startsWith('/') ? u : '/' + u}`;
 };
 
-function MicroPerfilEditor({ block, onChange, onUploadImage, onUploadAudio, lang = 'es' }) {
+function MicroPerfilEditor({ block, onChange, onUploadImage, onUploadAudio, lang = 'es', mainLang = 'es' }) {
   const { t } = useTranslation();
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
@@ -38,7 +38,7 @@ function MicroPerfilEditor({ block, onChange, onUploadImage, onUploadAudio, lang
   const b = block || {};
   const imagePreview = resolveUrl(b.image_url);
   const hasAudio = b.interaction_type === 'audio' && !!b.interaction_data;
-  const translating = lang !== 'es';
+  const translating = lang !== mainLang;
   const tr = parseTranslations(b.translations_block)[lang] || {};
   const caption = (translating ? tr.caption : b.image_caption) || '';
   const audioCaption = (translating ? tr.audio_caption : b.audio_caption) || '';

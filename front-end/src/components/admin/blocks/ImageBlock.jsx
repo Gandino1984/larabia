@@ -1,7 +1,7 @@
 // magazine-front/src/components/admin/blocks/ImageBlock.jsx
 //
-// `lang` (utils/contentLang.js): 'es' edits the original alt text and caption;
-// 'en' / 'eu' edit that language's version (translations_block). The image is
+// `lang` (utils/contentLang.js): `mainLang` edits the original alt text and
+// caption; another one, that language's version (translations_block). The image is
 // the same in every language.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,10 +9,10 @@ import { Trash2, GripVertical, Upload } from 'lucide-react';
 import { LANG_NAMES, parseTranslations, withTranslation } from '../../../utils/contentLang';
 import './BlockStyles.css';
 
-function ImageBlock({ block, onUpdate, onDelete, onUploadImage, isEditing, lang = 'es' }) {
+function ImageBlock({ block, onUpdate, onDelete, onUploadImage, isEditing, lang = 'es', mainLang = 'es' }) {
     const { t } = useTranslation();
     const [uploading, setUploading] = useState(false);
-    const translating = lang !== 'es';
+    const translating = lang !== mainLang;
     const tr = parseTranslations(block.translations_block)[lang] || {};
 
     const handleFileChange = async (e) => {

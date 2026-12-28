@@ -1,6 +1,6 @@
 // magazine-front/src/components/admin/blocks/TextBlock.jsx
 //
-// `lang` (utils/contentLang.js): 'es' edits the original; 'en' / 'eu' edit that
+// `lang` (utils/contentLang.js): `mainLang` edits the original; another one, that
 // language's version (translations_block), with the original shown above.
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,10 +41,10 @@ const formats = [
     'list', 'bullet',
 ];
 
-function TextBlock({ block, onUpdate, onDelete, isEditing, lang = 'es' }) {
+function TextBlock({ block, onUpdate, onDelete, isEditing, lang = 'es', mainLang = 'es' }) {
     const { t } = useTranslation();
     const quillRef = useRef(null);
-    const translating = lang !== 'es';
+    const translating = lang !== mainLang;
     const value = translating
         ? parseTranslations(block.translations_block)[lang]?.content || ''
         : block.content || '';
@@ -81,7 +81,7 @@ function TextBlock({ block, onUpdate, onDelete, isEditing, lang = 'es' }) {
                 {translating && hasText(block.content) && (
                     <details className="block-original">
                         <summary>{t('contentLang.showOriginal', 'Ver el original')}</summary>
-                        <div className="block-original__text" lang="es" dangerouslySetInnerHTML={{ __html: safeHtml(block.content) }} />
+                        <div className="block-original__text" lang={mainLang} dangerouslySetInnerHTML={{ __html: safeHtml(block.content) }} />
                     </details>
                 )}
                 <ReactQuill

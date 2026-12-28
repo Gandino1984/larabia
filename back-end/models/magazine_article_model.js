@@ -69,11 +69,17 @@ const magazine_article_model = sequelize.define(
             allowNull: true,
             comment: 'Section keys requested by the author, awaiting a super admin (null = none)'
         },
+        // The language of the original (migration 053).
+        lang_article: {
+            type: DataTypes.STRING(2),
+            allowNull: false,
+            defaultValue: 'es'
+        },
         // Title / excerpt in other languages (utils/translations.js).
         translations_article: {
             type: DataTypes.JSON,
             allowNull: true,
-            comment: '{ en: { title, excerpt }, eu: { … } } — the original is Spanish'
+            comment: '{ en: { title, excerpt }, eu: { … } } — the original is in lang_article'
         },
         date_published: {
             type: DataTypes.DATE,

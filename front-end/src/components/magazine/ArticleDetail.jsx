@@ -46,8 +46,8 @@ function ArticleDetail({ previewMode = false }) {
   const readLangsKey = readLangs.join(',');
   const [readLang, setReadLang] = useState(uiLang);
   useEffect(() => {
-    setReadLang(readLangsKey.split(',').includes(uiLang) ? uiLang : 'es');
-  }, [selectedArticle?.id_article, uiLang, readLangsKey]);
+    setReadLang(readLangsKey.split(',').includes(uiLang) ? uiLang : baseLang(selectedArticle?.lang_article));
+  }, [selectedArticle?.id_article, selectedArticle?.lang_article, uiLang, readLangsKey]);
 
   useEffect(() => {
     window.scrollTo(0, 0);

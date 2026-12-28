@@ -350,6 +350,13 @@ Promise.all([
                 }
             }
         }
+        // The language of the original of articles and projects (migration 053).
+        for (const [table, col] of [['magazine_articles', 'lang_article'], ['magazine_projects', 'lang_project']]) {
+            if (!(await qi.describeTable(table))[col]) {
+                await qi.addColumn(table, col, { type: DataTypes.STRING(2), allowNull: false, defaultValue: 'es' });
+                console.log(`>>> Added ${table}.${col}`);
+            }
+        }
         // Convocatorias (migration 038): a call's prizes flag and section,
         // the works' review and the call a published work belongs to.
         const calls = await qi.describeTable('magazine_workshops');

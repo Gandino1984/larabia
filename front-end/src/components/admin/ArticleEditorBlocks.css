@@ -2427,3 +2427,54 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ---- The original's language: the first thing on step 1 ---- */
+.pub-main-lang {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1.75rem;
+}
+.pub-main-lang__label,
+.pub-step-subtitle {
+  margin: 0;
+  color: #1a1a1a;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.pub-step-subtitle { margin-bottom: 0.5rem; }
+.pub-main-lang__options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 480px;
+}
+/* A choice, not an action: it keeps its case. */
+.pub-main-lang__btn {
+  min-height: 48px;
+  padding: 0.5rem;
+  border: var(--border-w, 1px) solid #cfcfcf;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #1a1a1a;
+  font: inherit;
+  font-weight: 700;
+  text-transform: none;
+  cursor: pointer;
+}
+.pub-main-lang__btn:hover:not(:disabled) { border-color: #1a1a1a; }
+.pub-main-lang__btn.is-selected {
+  border-color: #1a1a1a;
+  background: #1a1a1a;
+  color: #ffffff;
+}
+.pub-main-lang__btn:focus-visible {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 2px;
+}
+.pub-main-lang__hint {
+  margin: 0;
+  color: #555555;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}

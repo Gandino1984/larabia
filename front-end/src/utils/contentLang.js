@@ -1,8 +1,10 @@
 // magazine-front/src/utils/contentLang.js
 //
-// Content in other languages: the original text of an article, its blocks and
-// a project is Spanish; editors can add versions in English and Basque
-// (back-end utils/translations.js):
+// Content in other languages. The original of an article (its blocks too) or a
+// project is in the language its author chose on the creator's first step
+// (lang_article / lang_project, 2026-12-28 — Spanish by default); everything
+// else's is Spanish. Editors can add versions in the other languages
+// (back-end utils/translations.js), never one in the original's own:
 //   translations_article  { en: { title, subtitle, excerpt }, eu: { … } }
 //   translations_block    { en: { content, caption, alt }, eu: { … } }
 //   translations_project  { en: { title, subtitle, description }, eu: { … } }
@@ -12,6 +14,7 @@
 import i18n from '../i18n/config';
 
 export const CONTENT_LANGS = ['es', 'en', 'eu'];
+// The original's language when nothing says otherwise.
 export const ORIGINAL_LANG = 'es';
 // Each language's name in itself, as in the header's language selector.
 export const LANG_NAMES = { es: 'Español', en: 'English', eu: 'Euskara' };
@@ -40,9 +43,7 @@ export const hasText = (s) => typeof s === 'string'
 
 /** The text of `field` in `lang`, or the original. */
 export function localized(original, translations, field, lang) {
-  const l = baseLang(lang);
-  if (l === ORIGINAL_LANG) return original;
-  const text = parseTranslations(translations)[l]?.[field];
+  const text = parseTranslations(translations)[baseLang(lang)]?.[field];
   return hasText(text) ? text : original;
 }
 
@@ -73,7 +74,7 @@ export const hasLang = (translations, lang) => {
 /** The languages an article can be read in: the original plus any other its
  *  title, excerpt or blocks have text in. */
 export function articleLangs(article) {
-  return CONTENT_LANGS.filter((l) => l === ORIGINAL_LANG
+  return CONTENT_LANGS.filter((l) => l === baseLang(article?.lang_article)
     || hasLang(article?.translations_article, l)
     || (article?.blocks || []).some((b) => hasLang(b.translations_block, l)));
 }
@@ -82,4 +83,19 @@ export function articleLangs(article) {
 export function withTranslation(translations, lang, field, text) {
   const all = parseTranslations(translations);
   return { ...all, [lang]: { ...(all[lang] || {}), [field]: text } };
+}
+
+/**
+ * Another language becomes the original's: `texts` ({ field: original }) and
+ * their `translations`, from `from` to `to`. swap: there's a version in `to`
+ * — it becomes the original (its gaps keep the text there was) and the
+ * original becomes the version in `from`. Otherwise what's written simply IS
+ * in `to`. Nothing is lost either way.
+ */
+export function changeOriginal({ texts, translations, from, to, swap }) {
+  const { [to]: version, ...rest } = parseTranslations(translations);
+  if (!swap) return { texts, translations: rest };
+  const next = Object.fromEntries(Object.entries(texts).map(([f, text]) => [f, hasText(version?.[f]) ? version[f] : text]));
+  const old = Object.fromEntries(Object.entries(texts).filter(([, text]) => hasText(text)));
+  return { texts: next, translations: Object.keys(old).length ? { ...rest, [from]: old } : rest };
 }
