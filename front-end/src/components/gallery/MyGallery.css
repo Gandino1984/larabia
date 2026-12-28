@@ -1,0 +1,376 @@
+/* front-end/src/components/gallery/MyGallery.css — mobile first
+ *
+ * «Mi galería» has the creator's look (admin/CreatorCine.css, .is-cine) and
+ * some of Administración's pieces (AdminCine.css); here, its wall: the obras
+ * and their illustrations. */
+
+.my-gallery__wait {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 2rem 1.1rem 5rem;
+  text-align: center;
+}
+.my-gallery .cine-write--title::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+.my-gallery .cine-band .cine-note {
+  margin-top: 0.25rem;
+}
+.my-gallery .pub-original {
+  color: var(--cine-soft);
+}
+.my-gallery__statement {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 1.1rem;
+}
+.my-gallery__statement .cine-write {
+  min-height: 4.5rem;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+/* How much fits, only while it's being written. */
+.my-gallery .cine-write + .pub-count {
+  display: none;
+  color: var(--cine-soft);
+}
+.my-gallery .cine-write:focus + .pub-count {
+  display: block;
+}
+.is-cine.my-gallery .cine-page__rest .cine-note {
+  max-width: 76ch;
+}
+.is-cine .cine-page__rest.cine-page__rest {
+  max-width: 1160px;
+}
+.my-gallery .gallery-badge {
+  background: var(--cine-accent);
+}
+
+.my-gallery .editor-review-banner .adm-approvals {
+  margin-top: 0.3rem;
+  font-size: 0.88rem;
+}
+
+/* ---- One the magazine prepares ---- */
+.my-gallery__prepared {
+  max-width: 760px;
+  margin-top: 1.25rem;
+}
+.my-gallery__prepared .cine-note {
+  margin: 0 0 0.9rem !important;
+}
+
+/* ---- An obra ---- */
+.my-piece__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 42px;
+  border-top: var(--border-w, 1px) solid var(--cine-line);
+  padding-top: 0.75rem;
+}
+.my-piece__number {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.1rem;
+  margin: 0;
+  color: var(--cine-ink);
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.my-piece__number span {
+  color: var(--cine-soft);
+  font-weight: 400;
+}
+.my-piece__tools {
+  display: flex;
+  flex: none;
+  margin-right: -0.6rem;
+}
+.my-piece .my-piece__title {
+  max-width: 900px;
+  font-family: 'Alfa Slab One', sans-serif;
+  font-size: clamp(1.45rem, 3vw, 2.1rem);
+  line-height: 1.2;
+}
+.my-piece ::placeholder {
+  color: #a3a3a3;
+  opacity: 1;
+}
+
+/* ---- Its illustrations: on a phone, a line each; wider, on the wall ---- */
+.my-works {
+  display: grid;
+  gap: 1.5rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.my-work {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 1rem;
+  min-width: 0;
+}
+.my-work__frame {
+  position: relative;
+  grid-row: 1 / span 2;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.35);
+}
+/* The whole picture: a work isn't cropped. */
+.my-work__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.4s ease;
+}
+.my-work__frame.is-busy img {
+  opacity: 0.35;
+}
+.my-work__progress {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--cine-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.my-work__progress i {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--cine-accent);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+.my-work__texts {
+  min-width: 0;
+}
+.my-work .my-work__title {
+  padding: 0.4rem 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.my-work .my-work__description {
+  padding: 0.4rem 0;
+  color: var(--cine-soft);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+/* Usually left empty: it says so without a line under each. */
+.my-work .my-work__description:placeholder-shown:not(:hover, :focus) {
+  border-bottom-color: transparent;
+}
+.my-work .my-work__description::placeholder {
+  color: var(--cine-dim);
+}
+.my-work .pub-original {
+  font-size: 0.8rem;
+}
+.my-work__tools {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-right: -0.6rem;
+}
+.my-work__size {
+  flex: 1;
+  color: var(--cine-dim);
+  font-size: 0.78rem;
+}
+/* On a phone they go up and down. */
+.my-work__way svg {
+  transform: rotate(90deg);
+}
+.my-gallery .adm-icon.is-on {
+  background: var(--cine-ink);
+  color: #000000;
+}
+.my-work__more {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  padding: 0.75rem 0 0.25rem;
+  border-top: var(--border-w, 1px) solid var(--cine-line);
+  animation: adm-rise 0.45s var(--cine-ease) backwards;
+}
+.my-work__more .adm-btn {
+  margin-left: 0;
+  padding: 0;
+}
+@media (hover: hover) {
+  .my-work__more .adm-btn {
+    padding: 0 0.8rem;
+    margin-left: -0.8rem;
+  }
+}
+.my-work__choice {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 320px;
+  color: var(--cine-soft);
+  font-size: 0.82rem;
+}
+.my-work__choice select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.3rem 0;
+  border: none;
+  border-bottom: var(--border-w, 1px) solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: var(--cine-ink);
+  font: inherit;
+  font-size: 0.95rem;
+}
+.my-work__choice select:focus-visible {
+  border-bottom-color: var(--cine-ink);
+  outline: none;
+  box-shadow: 0 1px 0 0 var(--cine-ink);
+}
+.my-work__choice option {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+/* Where more are added: the next place on the wall. */
+.my-works__add {
+  height: 96px;
+}
+.my-works.is-empty .my-works__add {
+  grid-column: 1 / -1;
+  height: 160px;
+}
+.my-gallery__first {
+  height: min(320px, 50vh);
+}
+.my-gallery .cine-figure__empty {
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.is-cine .my-piece .my-piece__full {
+  margin-top: 1rem;
+}
+
+/* ---- Another obra, and the end ---- */
+.my-gallery__new {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--cine-ink);
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.my-gallery__new::before,
+.my-gallery__new::after {
+  content: '';
+  flex: 1;
+  height: var(--border-w, 1px);
+  background: var(--cine-line);
+  transition: background 0.3s ease;
+}
+.my-gallery__new span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.my-gallery__new svg {
+  transition: transform 0.45s var(--cine-ease);
+}
+.my-gallery__new:hover::before,
+.my-gallery__new:hover::after {
+  background: var(--cine-ink);
+}
+.my-gallery__new:hover svg {
+  transform: rotate(90deg);
+}
+.my-gallery__new:focus-visible {
+  outline: 2px solid var(--cine-ink);
+  outline-offset: 2px;
+}
+.my-gallery__end {
+  padding-top: 1.25rem;
+  border-top: var(--border-w, 1px) solid var(--cine-line);
+}
+.my-gallery__end .my-gallery__count {
+  color: var(--cine-ink);
+}
+.my-gallery__end .pub-review__actions {
+  margin: 0.75rem 0 0 -0.8rem;
+}
+.my-gallery__end .pub-btn {
+  flex: none;
+  width: auto;
+}
+.is-cine .pub-wizard-footer .my-gallery__see {
+  color: var(--cine-ink);
+}
+
+@media (min-width: 700px) {
+  .my-works {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 2.25rem 1.5rem;
+  }
+  .my-work {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .my-work__texts {
+    margin-top: 0.4rem;
+  }
+  .my-work__way svg {
+    transform: none;
+  }
+  .my-works__add {
+    height: auto;
+  }
+  .my-works__add .cine-figure__empty {
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .my-works.is-empty .my-works__add .cine-figure__empty {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .my-work__more {
+    animation: none;
+  }
+  .my-work__frame img,
+  .my-work__progress i,
+  .my-gallery__new svg {
+    transition: none;
+  }
+}

@@ -23,7 +23,7 @@ let slideInPlayed = false;
 function SubscribeButton({ ready = true }) {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
-  const { navigateToLogin, showInfo, showSuccess, showEditor, showWorkshopEditor, showArticleDetail, showAdmin } = useUI();
+  const { navigateToLogin, showInfo, showSuccess, showEditor, showWorkshopEditor, showMyGallery, showArticleDetail, showAdmin } = useUI();
   const subscription = useSubscription();
   const [isIn, setIsIn] = useState(slideInPlayed);
   const timerRef = useRef(null);
@@ -57,7 +57,7 @@ function SubscribeButton({ ready = true }) {
   if (!subscription || subscription.isSubscriber) return modal;
   if (!subscription.canJoin) return modal;
 
-  const isHidden = showEditor || showWorkshopEditor || showArticleDetail || showAdmin;
+  const isHidden = showEditor || showWorkshopEditor || showMyGallery || showArticleDetail || showAdmin;
   const label = t('subscription.button', 'Hazte socio/a');
 
   const handleClick = () => {

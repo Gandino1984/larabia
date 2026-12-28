@@ -300,7 +300,7 @@ export default function ProjectEditor({ project, onSaved, onClose, onEditPublica
       </div>
       <div className="editor-container pub-editor">
         <header className="pub-editor-header">
-          <div className="project-editor__name">
+          <div className="cine-name">
             <h1 ref={heading} tabIndex={-1}>{t('editor.project.editTitle')}</h1>
             <span className={`pub-state ${status === 'published' ? 'pub-state--on' : ''}`}>
               {status === 'published' ? t('editor.status.published')
@@ -329,11 +329,11 @@ export default function ProjectEditor({ project, onSaved, onClose, onEditPublica
             </div>
           )}
 
-          <main className="project-editor__page">
+          <main className="cine-page">
             {/* As it opens on its page: title, subtitle, description, cover. */}
             <div className="cine-hero" ref={hero}>
               <div className="cine-in">
-                <TranslateBar cine main={main} value={lang} onChange={setLang} filled={langsFilled} onTranslate={toTranslate ? translate : undefined} made={!!mtMade[lang]} idPrefix="project" />
+                <TranslateBar main={main} value={lang} onChange={setLang} filled={langsFilled} onTranslate={toTranslate ? translate : undefined} made={!!mtMade[lang]} idPrefix="project" />
               </div>
               <div className="cine-band cine-in" style={{ '--i': 1 }}>
                 <GrowingText
@@ -382,7 +382,7 @@ export default function ProjectEditor({ project, onSaved, onClose, onEditPublica
               </div>
             </div>
 
-            <div className="project-editor__rest">
+            <div className="cine-page__rest">
               <div className="cine-folds cine-in" style={{ '--i': 3.4 }}>
                 <Fold title={t('project.editor.kind', 'Tipo y formato')} summary={kind || t('project.editor.noKind', 'Sin definir')}>
                   <div className="cine-fields project-editor__kind">

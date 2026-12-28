@@ -81,6 +81,7 @@ export const MESSAGES = {
     "Escribe el título de tu propuesta": { en: "Write your proposal's title", eu: "Idatzi zure proposamenaren izenburua" },
     "Escribe su nombre": { en: "Write their name", eu: "Idatzi haren izena" },
     "Este borrador ya se ha enviado a revisión o publicado (quizá desde otra pestaña). Ábrelo de nuevo desde «Mis publicaciones»: lo último que has escrito aquí no se ha guardado": { en: "This draft has already been sent for review or published (maybe from another tab). Open it again from “My publications”: the last things you wrote here haven’t been saved", eu: "Zirriborro hau berrikusteko bidali edo argitaratu da jada (agian beste fitxa batetik). Ireki berriro «Nire argitalpenak» ataletik: hemen idatzi duzun azkena ez da gorde" },
+    "Mientras tanto, la exposición se ha enviado a revisión o publicado (quizá desde otra pestaña): este cambio no se ha guardado": { en: "Meanwhile, the exhibition has been sent for review or published (maybe from another tab): this change hasn’t been saved", eu: "Bitartean, erakusketa berrikusteko bidali edo argitaratu da (agian beste fitxa batetik): aldaketa hau ez da gorde" },
     "Idiomas no válidos": { en: "Invalid languages", eu: "Hizkuntza baliogabeak" },
     "Demasiado texto de una vez": { en: "Too much text at once", eu: "Testu gehiegi aldi berean" },
     "El traductor no ha podido traducir este texto": { en: "The translator couldn’t translate this text", eu: "Itzultzaileak ezin izan du testu hau itzuli" },

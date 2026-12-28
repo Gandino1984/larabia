@@ -64,7 +64,7 @@ function Header({ ready = true }) {
   const { currentUser, canCreateContent, isEditor, isAdmin, isSuperAdmin, logout } = useAuth();
   const { totalAttention } = usePendingReview();
   const { notifications, count: notifCount, markAllSeen, dismiss: dismissNotification, clearAll: clearNotifications } = useNotifications();
-  const { showArticleDetail, showAuthors, showHome, showProjectDetail, showWorkshopDetail, showArticlesList, showTalleres, showProjectsList, showGallery, showExhibition, showMyGallery, navigateToGallery, navigateToHome, navigateToArticlesList, navigateToLogin, navigateBack, navigateBackFromProject, navigateBackFromWorkshop, navigateBackFromExhibition, navigateToTalleres, navigateToEditor, navigateToAuthors, navigateToProjectDetail, navigateToOpenMic, navigateToAdmin, navigateToEditorial, showSuccess, showError, navigateToArticle, currentLanguage, changeLanguage, showContactModal, openContactModal, closeContactModal, showNewsletterModal, openNewsletterModal, closeNewsletterModal, showRecommendationsModal, closeRecommendationsModal, navigateToAuthorProfile, showReportModal, closeReportModal } = useUI();
+  const { showArticleDetail, showAuthors, showHome, showProjectDetail, showWorkshopDetail, showArticlesList, showTalleres, showProjectsList, showGallery, showExhibition, navigateToGallery, navigateToHome, navigateToArticlesList, navigateToLogin, navigateBack, navigateBackFromProject, navigateBackFromWorkshop, navigateBackFromExhibition, navigateToTalleres, navigateToEditor, navigateToAuthors, navigateToProjectDetail, navigateToOpenMic, navigateToAdmin, navigateToEditorial, showSuccess, showError, navigateToArticle, currentLanguage, changeLanguage, showContactModal, openContactModal, closeContactModal, showNewsletterModal, openNewsletterModal, closeNewsletterModal, showRecommendationsModal, closeRecommendationsModal, navigateToAuthorProfile, showReportModal, closeReportModal } = useUI();
   const { selectedArticle, deleteArticle, allArticles, projects, fetchProjects, setSelectedProject, setSelectedArticle, setFilters } = useMagazine();
   const { setAuthorSearch, authorProfiles, fetchAllProfiles } = useAuthor();
   const { metadata, resolveLogoUrl } = useMetadata();
@@ -266,7 +266,6 @@ function Header({ ready = true }) {
     if (showWorkshopDetail) { navigateBackFromWorkshop(); return; }
     if (showArticlesList || showTalleres || showProjectsList || showGallery) { navigateToHome(); return; }
     if (showExhibition) { navigateBackFromExhibition(); return; }
-    if (showMyGallery) { navigateToGallery(); return; }
     navigateBack();
   };
 

@@ -570,7 +570,7 @@ function WorkshopEditor() {
   const stepTexts = (
     <div className="cine-hero">
       <div className="cine-in" style={{ '--i': 0 }}>
-        <TranslateBar cine value={editLang} onChange={setEditLang} filled={langsFilled} onTranslate={translateTexts} made={!!mtMade[editLang]} idPrefix="ws-tr" />
+        <TranslateBar value={editLang} onChange={setEditLang} filled={langsFilled} onTranslate={translateTexts} made={!!mtMade[editLang]} idPrefix="ws-tr" />
       </div>
 
       <div className="cine-band cine-in" style={{ '--i': 1 }}>

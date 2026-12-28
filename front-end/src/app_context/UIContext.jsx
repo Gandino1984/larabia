@@ -458,8 +458,9 @@ export const UIProvider = ({ children }) => {
   // piece / work: a shared link to one obra (scrolled to) or one illustration
   // (opened large) — with `comments`, its comments open too (the artist's bell).
   const navigateToExhibition = (exhibitionId, { chat = false, piece = null, work = null, comments = false } = {}) => {
-    // fromAdmin: seen from Admin › Galería, its back button returns there.
-    setGalleryView((v) => ({ ...v, exhibitionId, chat, focusPiece: piece, focusWork: work, focusComments: comments, fromAdmin: showAdmin }));
+    // from: seen from Admin › Galería or «Mi galería», its back button
+    // returns there.
+    setGalleryView((v) => ({ ...v, exhibitionId, chat, focusPiece: piece, focusWork: work, focusComments: comments, from: showAdmin ? 'admin' : showMyGallery ? 'mine' : null }));
     resetAllViews();
     setShowExhibition(true);
   };
@@ -481,7 +482,11 @@ export const UIProvider = ({ children }) => {
   // when it was being looked at from there.
   const workshopFromAdmin = previousView === 'admin';
   const navigateBackFromWorkshop = () => (workshopFromAdmin ? navigateToAdmin(adminTab) : navigateToTalleres());
-  const navigateBackFromExhibition = () => (galleryView.fromAdmin ? navigateToAdmin('gallery') : navigateToGallery());
+  const navigateBackFromExhibition = () => {
+    if (galleryView.from === 'admin') navigateToAdmin('gallery');
+    else if (galleryView.from === 'mine') navigateToMyGallery({ forUser: galleryView.forUser });
+    else navigateToGallery();
+  };
 
   const navigateToAbout = () => {
     setPreviousView('home');

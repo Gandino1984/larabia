@@ -122,6 +122,20 @@ async function artistOnly(req, res, next) {
     }
 }
 
+// «Mi galería» says with each change the state it was showing (?seen=draft…).
+// Refused when the exhibition has moved on meanwhile — sent or published from
+// another tab, or approved by the last super admin: the change would take it
+// down, or cost its approvals, without anyone having been asked. Not for the
+// president, whose changes don't.
+const STAGE = { draft: 0, rejected: 0, pending: 1, approved: 2 };
+function movedOn(req, res, ex) {
+    const seen = STAGE[req.query.seen];
+    if (seen === undefined || !ex || STAGE[ex.review_status_exhibition] <= seen) return false;
+    if (roleSnapshot(actorOf(req)).isPresident) return false;
+    res.status(409).json({ error: 'Mientras tanto, la exposición se ha enviado a revisión o publicado (quizá desde otra pestaña): este cambio no se ha guardado', code: 'moved_on' });
+    return true;
+}
+
 // The artist's own exhibition (/gallery/mine…): not while the magazine
 // prepares it for them — it's theirs once they accept it.
 async function ownGallery(req, res, next) {
@@ -132,6 +146,7 @@ async function ownGallery(req, res, next) {
                 ? { error: 'Te han preparado una galería: acéptala para gestionarla', code: 'gallery_offered' }
                 : { error: 'La revista está preparando tu galería: te avisaremos cuando esté lista', code: 'gallery_preparing' });
         }
+        if (movedOn(req, res, ex)) return;
         next();
     } catch (err) {
         console.error('gallery - ownGallery:', err);
@@ -171,6 +186,7 @@ async function onBehalf(req, res, next) {
         req.galleryUser = user;
         req.galleryAdmin = admin;
         req.galleryExhibition = ex;
+        if (movedOn(req, res, ex)) return;
         next();
     } catch (err) {
         console.error('gallery - onBehalf:', err);

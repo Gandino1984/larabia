@@ -1,9 +1,10 @@
 // front-end/src/components/admin/CineKit.jsx
 //
-// What the creators are made of — the publications' (ArticleEditorBlocks.jsx)
-// and the workshops' (workshops/WorkshopEditor.jsx): text written in place,
-// the folded parts, the cover's frame, the step that leaves before the next
-// one comes in, and the fade to black once something is published or sent.
+// What the creators are made of — the publications' (ArticleEditorBlocks.jsx),
+// the project's (ProjectEditor.jsx), the workshops' (workshops/WorkshopEditor.jsx)
+// and «Mi galería» (gallery/MyGallery.jsx): text written in place, the folded
+// parts, the cover's frame, the step that leaves before the next one comes in,
+// and the fade to black once something is published or sent.
 // Their styles: CreatorCine.css, under .is-cine.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

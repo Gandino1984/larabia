@@ -4,50 +4,8 @@
  * its publications are lines like the ones in «Mis publicaciones»
  * (AdminCine.css, MyPublications.css); here, only what none of them has. */
 
-/* What this page is and where the project is, in the steps' place. */
-.project-editor__name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.1rem 1.1rem;
-  min-height: 44px;
-  color: var(--cine-soft);
-  font-family: 'Source Code Pro', monospace;
-  font-size: 0.85rem;
-}
-.project-editor__name h1 {
-  margin: 0;
-  color: var(--cine-ink);
-  font: inherit;
-  font-weight: 600;
-  outline: none;
-}
-
-.project-editor__page {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2.75rem;
-  width: 100%;
-  padding: 1.5rem 0 3rem;
-}
-.project-editor__rest {
-  display: flex;
-  flex-direction: column;
-  gap: 2.75rem;
-  width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 0 1.1rem;
-}
-
 .is-cine.project-editor .pub-original {
   color: var(--cine-soft);
-}
-.is-cine .project-editor__rest .cine-note {
-  margin-right: 0;
-  margin-left: 0;
-  text-wrap: pretty;
 }
 
 /* ---- What's folded ---- */
@@ -97,11 +55,5 @@
 @media (min-width: 700px) {
   .is-cine .cine-fields.project-editor__kind {
     flex-direction: row;
-  }
-}
-@media (min-width: 1000px) {
-  .project-editor__page {
-    gap: 3.5rem;
-    padding: 2.25rem 0 4rem;
   }
 }

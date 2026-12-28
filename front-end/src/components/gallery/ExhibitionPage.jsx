@@ -171,7 +171,9 @@ function ExhibitionPage() {
     />
   );
 
-  const backLabel = galleryView.fromAdmin ? t('admin.page.back', 'Volver a Administración') : t('gallery.back', 'Volver a la galería');
+  const backLabel = galleryView.from === 'admin' ? t('admin.page.back', 'Volver a Administración')
+    : galleryView.from === 'mine' ? t('gallery.exhibition.backToMine', 'Volver a la edición')
+    : t('gallery.back', 'Volver a la galería');
 
   if (missing) {
     return (

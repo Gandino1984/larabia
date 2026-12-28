@@ -276,7 +276,9 @@ function App() {
     'home'
   );
 
-  const appClassName = `app ${showContent ? 'content-visible' : ''} ${showEditor || showAuthorEditor || showWorkshopEditor ? 'editor-active' : ''} ${isPreview && showArticleDetail ? 'preview-active' : ''}`;
+  // The editors take the whole screen: without the bar and the footer.
+  const isEditing = showEditor || showAuthorEditor || showWorkshopEditor || showMyGallery;
+  const appClassName = `app ${showContent ? 'content-visible' : ''} ${isEditing ? 'editor-active' : ''} ${isPreview && showArticleDetail ? 'preview-active' : ''}`;
   console.log('App render - showContent:', showContent, 'className:', appClassName);
 
   const handleClosePreview = useCallback(() => {
@@ -333,7 +335,7 @@ function App() {
       )}
 
       <div className={appClassName}>
-        {!isPreview && !showEditor && !showAuthorEditor && !showWorkshopEditor && !isFullscreen && <Header ready={appReady} />}
+        {!isPreview && !isEditing && !isFullscreen && <Header ready={appReady} />}
         {/* The language and «Reportar un error» are in the bar's «Más» (and the
             phone menu) since 2026-12-22, not pills outside it. */}
         {!isPreview && <SubscribeButton ready={appReady} />}
@@ -343,7 +345,7 @@ function App() {
             {renderMainContent()}
           </AnimatedView>
         </main>
-        {!isPreview && !showEditor && !showAuthorEditor && !showWorkshopEditor && !isFullscreen && <Footer />}
+        {!isPreview && !isEditing && !isFullscreen && <Footer />}
       </div>
 
       {!isPreview && <AuthorInvitationModal />}
