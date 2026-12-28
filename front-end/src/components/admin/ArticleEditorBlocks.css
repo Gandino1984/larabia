@@ -1845,14 +1845,10 @@
   justify-content: flex-end;
 }
 
-/* "Mis publicaciones" */
+/* «Mis talleres» (the workshops' editor; «Mis publicaciones» has its own
+   MyPublications.css). */
 .pub-mine .articles-grid {
   margin-top: 1rem;
-}
-.pub-mine__rejection {
-  margin: 0.4rem 0 0;
-  color: #b23c17;
-  font-size: 0.85rem;
 }
 
 /* Small screens: numbers only in the progress bar (+ the current step's name
@@ -2221,11 +2217,6 @@
   }
 }
 
-/* "Mis publicaciones": filter bar under the status chips. */
-.pub-mine .article-filters {
-  margin: 1.25rem 0 0.5rem;
-}
-
 /* A field made of buttons (the section picker): labelled like the others. */
 .pub-field-label {
   display: block;
@@ -2334,18 +2325,14 @@
 }
 
 /* ---- Editorials (back-end utils/editorialReview.js) ---- */
-/* Which super admins have approved it (review step, «Mis publicaciones»):
-   a status — its case kept. */
-.pub-review__approvals,
-.pub-mine__approvals {
+/* Which super admins have approved it (review step): a status — its case
+   kept. */
+.pub-review__approvals {
   display: block;
   margin-top: 0.35rem;
   color: #555555;
   font-size: 0.85rem;
   text-transform: none;
-}
-.pub-mine__approvals {
-  margin: 0.25rem 0 0;
 }
 /* A type it can't switch to while in review / published. */
 .pub-choice:disabled {

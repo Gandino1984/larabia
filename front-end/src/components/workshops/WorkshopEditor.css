@@ -203,3 +203,8 @@
 .ws-price-field input {
   width: 100%;
 }
+
+/* «Mis talleres»: the places taken (they took the site's pale grey). */
+.pub-mine .article-item .article-meta {
+  color: #555555;
+}

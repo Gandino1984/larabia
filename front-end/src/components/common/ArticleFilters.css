@@ -1,5 +1,5 @@
 /* Filter bar for article lists (ArticleFilters). `--dark` on the dark pages
-   (Artículos), `--light` on the white creator ("Mis publicaciones").
+   (Artículos), `--cine` in the creator («Mis publicaciones»).
    Dropdowns and buttons follow the site's button style: light gray with dark
    bold text and small corners, black with white text on hover. */
 .article-filters {
@@ -10,10 +10,6 @@
   --af-label: #9a9a9a;
   width: 100%;
   margin: 0 auto 1.5rem;
-}
-.article-filters--light {
-  --af-bg: #e4e4e4;
-  --af-label: #666666;
 }
 
 /* Shared button look: "Filtros" (small screens), "Limpiar filtros", and the
@@ -170,4 +166,61 @@
     grid-column: 1 / -1;
     justify-content: center;
   }
+}
+
+/* In the creator («Mis publicaciones»): folded at every size, its button
+   beside the search (display: contents), hairlines instead of grey boxes. */
+.article-filters--cine {
+  --af-bg: transparent;
+  --af-ink: #ffffff;
+  --af-hover-bg: #ffffff;
+  --af-hover-ink: #000000;
+  --af-label: #c7c7c7;
+  display: contents;
+}
+.article-filters--cine .article-filters__toggle {
+  display: inline-flex;
+  min-height: 42px;
+  margin: 0;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+.article-filters--cine .article-filters__badge {
+  background: var(--member-accent, #c2410c);
+  color: #ffffff;
+}
+.article-filters--cine .article-filters__bar {
+  display: none;
+}
+.article-filters--cine.is-open .article-filters__bar {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.75rem 1.25rem;
+  width: 100%;
+  margin: 0.25rem 0 0.5rem;
+  animation: adm-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.article-filters--cine .article-filters__field {
+  min-width: 0;
+  max-width: none;
+}
+.article-filters--cine .article-filters__field > span {
+  font-weight: 400;
+}
+.article-filters--cine .article-filters__field select {
+  padding-left: 0;
+  border-bottom: var(--border-w, 1px) solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23c7c7c7' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  font-weight: 600;
+}
+.article-filters--cine .article-filters__field select:hover:not(:disabled) {
+  border-bottom-color: #ffffff;
+  background-color: transparent;
+  color: #ffffff;
+}
+.article-filters--cine .article-filters__clear {
+  align-self: end;
+  justify-content: center;
 }

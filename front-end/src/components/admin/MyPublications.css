@@ -1,0 +1,170 @@
+/* front-end/src/components/admin/MyPublications.css — mobile first
+ *
+ * «Mis publicaciones» inside the creator: its background is the creator's
+ * (.is-cine) and its pieces are Administración's (AdminCine.css); here, only
+ * what neither of them has. */
+
+.adm.pub-mine {
+  width: 100%;
+  max-width: 1040px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 1.4rem 1.1rem 5rem;
+  background: none;
+  isolation: auto;
+}
+/* The close button, in the corner: on a phone, on the title's line; wider,
+   above them both. */
+.is-cine.is-mine .pub-editor-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.pub-mine .adm-title {
+  padding-right: 3rem;
+}
+.pub-mine .adm-head__actions {
+  flex-basis: 100%;
+}
+.pub-mine .adm-note {
+  margin: -0.5rem 0 1.25rem;
+}
+
+/* ---- What was being written ---- */
+.pub-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  width: 100%;
+  margin: 0.5rem 0 2rem;
+  padding: 1.25rem 0;
+  border: solid var(--cine-line);
+  border-width: var(--border-w, 1px) 0;
+  background: none;
+  color: var(--cine-ink);
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+}
+.pub-now .adm-item__text {
+  flex-basis: 240px;
+}
+.pub-now__title {
+  font-family: 'Alfa Slab One', serif;
+  font-size: clamp(1.45rem, 3vw, 2.1rem);
+  font-weight: 400;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.pub-now__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 3px solid var(--cine-accent);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.pub-now__go svg {
+  transition: transform 0.45s var(--cine-ease);
+}
+.pub-now:focus-visible {
+  outline: 2px solid var(--cine-ink);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .pub-now:hover .pub-now__go svg {
+    transform: translateX(6px);
+  }
+}
+
+/* ---- Search, with the filters folded beside it ---- */
+.pub-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+.pub-find .adm-search {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+/* ---- One line per publication ---- */
+.pub-states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 1.1rem;
+}
+.pub-state::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 0.5rem;
+  border: var(--border-w, 1px) solid var(--cine-soft);
+  border-radius: 50%;
+}
+.pub-state--on {
+  color: var(--cine-ink);
+}
+.pub-state--on::before {
+  border-color: var(--cine-ink);
+  background: var(--cine-ink);
+}
+/* It waits for the author: orange. */
+.pub-state--back {
+  color: var(--cine-ink);
+  font-weight: 600;
+}
+.pub-state--back::before {
+  border-color: var(--cine-accent);
+  background: var(--cine-accent);
+}
+.pub-reason {
+  grid-column: 1 / -1;
+  max-width: 72ch;
+  margin: 0;
+  color: var(--cine-soft);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pub-reason strong {
+  color: var(--cine-ink);
+}
+.pub-mine .adm-row__actions {
+  margin-left: 0;
+}
+.pub-mine .adm-icon.is-on {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--cine-ink);
+}
+.pub-more {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  animation: adm-rise 0.35s var(--cine-ease) backwards;
+}
+.pub-more .adm-btn {
+  margin: 0;
+}
+
+@media (min-width: 500px) {
+  .adm.pub-mine {
+    padding-top: 4.5rem;
+  }
+  .pub-mine .adm-title {
+    padding-right: 0;
+  }
+  .pub-mine .adm-head__actions {
+    flex-basis: auto;
+  }
+}

@@ -21,7 +21,6 @@ import MicroPerfilEditor, { AUDIO_CAPTION_MAX } from './MicroPerfilEditor';
 // Paisaje sonoro editor (engine + 4 converters + d3-geo): loaded on demand.
 const PaisajeEditor = lazy(() => import('../../paisaje/integration/PaisajeEditor'));
 import LoadFailBoundary from '../common/LoadFailBoundary';
-import ArticleFilters from '../common/ArticleFilters';
 import SectionPicker from '../common/SectionPicker';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sectionsOf, requestedSectionsOf, sameKey, sectionList } from '../../utils/sections';
@@ -34,6 +33,8 @@ import TagPicker from '../common/TagPicker';
 import axiosInstance from '../../utils/axiosConfig';
 import { blockFields, blockKey, isBlockComplete } from '../../utils/articleBlocks';
 import useDraftAutosave from './useDraftAutosave';
+import MyPublications, { SEE_ALL } from './MyPublications';
+import { adminImageUrl } from './permissions/AdminKit';
 import './ArticleEditorBlocks.css';
 import './CreatorCine.css';
 import { userPhotoUrl } from '../../utils/userPhoto';
@@ -259,10 +260,9 @@ function ArticleEditorBlocks() {
   // Articles (incl. comics) that belong to the project being edited, so the
   // author can jump straight into editing their panels in the article creator.
   const [projectArticles, setProjectArticles] = useState([]);
-  // "Mis publicaciones": category / project / author / date filters + sort.
-  const [mineFilters, setMineFilters] = useState(EMPTY_ARTICLE_FILTERS);
-  // Editor article-list filter: 'all' | 'draft' | 'pending_approval' | 'published'.
-  const [articleListFilter, setArticleListFilter] = useState('all');
+  // «Mis publicaciones»: the list has been asked for at least once.
+  const [mineLoaded, setMineLoaded] = useState(false);
+  const [mineSeeing, setMineSeeing] = useState(SEE_ALL);
   const [newProjectData, setNewProjectData] = useState({
     title_project: '',
     subtitle_project: '',
@@ -1222,7 +1222,8 @@ function ArticleEditorBlocks() {
     if (view !== 'mine') return;
     (async () => {
       if (draft.ready() && draft.unsaved()) await draft.save();
-      fetchEditorArticles();
+      await fetchEditorArticles();
+      setMineLoaded(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
@@ -1552,11 +1553,13 @@ function ArticleEditorBlocks() {
     setStep(1);
   };
 
+  const openPreview = (id_article) => {
+    window.open(`${window.location.origin}/?article=${id_article}&preview=1`, '_blank', 'noopener,noreferrer');
+  };
   // Open the saved draft in a new tab (renders images + comic panels/audio like
   // the public view). Save first to see the latest changes.
   const handlePreviewDraft = () => {
-    if (!editingArticle?.id_article) return;
-    window.open(`${window.location.origin}/?article=${editingArticle.id_article}&preview=1`, '_blank', 'noopener,noreferrer');
+    if (editingArticle?.id_article) openPreview(editingArticle.id_article);
   };
 
   // A published publication: go to it as readers see it (not the preview).
@@ -2752,40 +2755,28 @@ function ArticleEditorBlocks() {
     </div>
   );
 
-  // ---- "Mis publicaciones" -----------------------------------------------
+  // ---- «Mis publicaciones» (MyPublications.jsx) --------------------------
   const mineAll = editorArticles.filter(a => isSuperAdmin || isArticleAuthor(a));
-  const mine = applyArticleFilters(mineAll, mineFilters, 'newest');
-  const mineCounts = {
-    all: mine.length,
-    draft: mine.filter(a => a.status_article === 'draft').length,
-    pending_approval: mine.filter(a => a.status_article === 'pending_approval').length,
-    published: mine.filter(a => a.status_article === 'published').length
-  };
-  const mineVisible = articleListFilter === 'all' ? mine : mine.filter(a => a.status_article === articleListFilter);
-  const MINE_FILTERS = [
-    { key: 'all', label: t('editor.articlesList.filterAll') },
-    { key: 'draft', label: t('editor.status.draft') },
-    { key: 'pending_approval', label: t('editor.review.statusShort') },
-    { key: 'published', label: t('editor.status.published') }
-  ];
+  const inProgress = editingArticle || hasUnsavedNewWork() ? { title: formData.title_article.trim() } : null;
+  // The picture behind: the one being written, or the author's latest.
+  const mineCover = adminImageUrl(applyArticleFilters(mineAll, EMPTY_ARTICLE_FILTERS).find(a => a.cover_image_article)?.cover_image_article);
+  const backdrop = coverImagePreview || (view === 'mine' ? mineCover : null);
 
   return (
-    <div className={`article-editor-blocks ${view === 'wizard' ? 'is-cine' : ''}`} style={{ '--cine-dir': leaving ? Math.sign(step - stage.n) : stage.dir }}>
+    <div className={`article-editor-blocks is-cine ${view === 'mine' ? 'is-mine' : ''}`} style={{ '--cine-dir': leaving ? Math.sign(step - stage.n) : stage.dir }}>
       {/* The cover stays behind the whole process; in full on its step. */}
+      <div className={`cine-backdrop ${view === 'mine' ? '' : step === 5 ? 'is-off' : coverImagePreview && step === 2 ? 'is-strong' : ''}`} aria-hidden="true">
+        {backdrop && <div key={backdrop} className="cine-backdrop__img" style={{ backgroundImage: `url("${backdrop}")` }} />}
+      </div>
       {view === 'wizard' && (
-        <>
-          <div className={`cine-backdrop ${step === 5 ? 'is-off' : coverImagePreview && step === 2 ? 'is-strong' : ''}`} aria-hidden="true">
-            {coverImagePreview && <div key={coverImagePreview} className="cine-backdrop__img" style={{ backgroundImage: `url("${coverImagePreview}")` }} />}
-          </div>
-          <div className="cine-line" aria-hidden="true"><span style={{ transform: `scaleX(${step / TOTAL_STEPS})` }} /></div>
-        </>
+        <div className="cine-line" aria-hidden="true"><span style={{ transform: `scaleX(${step / TOTAL_STEPS})` }} /></div>
       )}
       <div className="editor-container pub-editor">
         <header className="pub-editor-header">
-          {/* Top-right toolbar: switch between the creator and "Mis
-              publicaciones", then close (back to where the editor was opened). */}
+          {/* Top right: to «Mis publicaciones», and close (back to where the
+              editor was opened). */}
           <div className="pub-editor-toolbar">
-            {view === 'wizard' ? (
+            {view === 'wizard' && (
               <button
                 type="button"
                 className="pub-btn pub-btn--ghost"
@@ -2795,29 +2786,6 @@ function ArticleEditorBlocks() {
                 <Library size={18} />
                 <span className="pub-btn__text">{t('editor.mine.button', 'Mis publicaciones')}</span>
               </button>
-            ) : (
-              <>
-                {(editingArticle || hasUnsavedNewWork()) && (
-                  <button
-                    type="button"
-                    className="pub-btn pub-btn--ghost"
-                    onClick={() => setView('wizard')}
-                    title={t('editor.mine.backToEditor', 'Volver a la publicación en curso')}
-                  >
-                    <Edit size={18} />
-                    <span className="pub-btn__text">{t('editor.mine.backToEditor', 'Volver a la publicación en curso')}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="pub-btn pub-btn--primary"
-                  onClick={startNewPublication}
-                  title={t('editor.mine.new', 'Nueva publicación')}
-                >
-                  <Plus size={18} />
-                  <span className="pub-btn__text">{t('editor.mine.new', 'Nueva publicación')}</span>
-                </button>
-              </>
             )}
             <button
               type="button"
@@ -2830,11 +2798,11 @@ function ArticleEditorBlocks() {
             </button>
           </div>
 
-          <h1 className={`pub-editor-title ${view === 'wizard' ? 'cine-hidden' : ''}`}>
-            {view === 'mine'
-              ? t('editor.mine.title', 'Mis publicaciones')
-              : editingArticle ? t('editor.title.edit') : t('editor.title.create')}
-          </h1>
+          {view === 'wizard' && (
+            <h1 className="pub-editor-title cine-hidden">
+              {editingArticle ? t('editor.title.edit') : t('editor.title.create')}
+            </h1>
+          )}
 
           {/* Progress: completed steps, current step, next steps. */}
           {view === 'wizard' && (
@@ -2939,94 +2907,22 @@ function ArticleEditorBlocks() {
         )}
 
         {view === 'mine' && (
-          <div className="pub-mine">
-            <p className="list-subtitle">
-              {t('editor.mine.subtitle', 'Edita, elimina o revisa el estado de tus publicaciones.')}
-            </p>
-            <div className="articles-filter">
-              {MINE_FILTERS.map(f => (
-                <button
-                  key={f.key}
-                  type="button"
-                  className={`articles-filter__btn ${articleListFilter === f.key ? 'is-active' : ''}`}
-                  onClick={() => setArticleListFilter(f.key)}
-                >
-                  {f.label} <span className="articles-filter__count">{mineCounts[f.key]}</span>
-                </button>
-              ))}
-            </div>
-            <ArticleFilters
-              articles={mineAll}
-              filters={mineFilters}
-              onChange={setMineFilters}
-              defaultSort="newest"
-              tone="light"
-            />
-            {mineVisible.length === 0 ? (
-              <div className="empty-state">
-                <p>{t('editor.articlesList.empty')}</p>
-                <p>{t('editor.articlesList.emptyHint')}</p>
-              </div>
-            ) : (
-              <div className="articles-grid">
-                {mineVisible.map((article) => (
-                  <div key={article.id_article} className="article-item">
-                    <div className="article-item-info">
-                      <h4>{article.title_article}</h4>
-                      <p className="article-meta">
-                        <span className={`status status-${article.status_article}`}>{statusLabel(article.status_article)}</span>
-                        {articleLabelNames(article, t).map((label) => <span key={label} className="category-badge">{label}</span>)}
-                      </p>
-                      {/* In review: how many super admins have approved it. */}
-                      {article.status_article === 'pending_approval' && article.review_state && (
-                        <p className="pub-mine__approvals">
-                          {t('review.progress', { count: article.review_state.count, total: article.review_state.total, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })}
-                        </p>
-                      )}
-                      <p className="article-author">
-                        {t('article.detail.by')} {article.authors?.map(a => a.name_user).join(', ') || article.author_name || t('editor.author.unknownAuthor')}
-                      </p>
-                      {article.rejection_reason && article.status_article === 'draft' && (
-                        <p className="pub-mine__rejection">
-                          <strong>{t('editor.rejection.title')}</strong> {article.rejection_reason}
-                        </p>
-                      )}
-                    </div>
-                    <div className="article-item-actions">
-                      {article.status_article === 'published' && (
-                        <button
-                          type="button"
-                          className="btn-view-article"
-                          onClick={() => goToPublishedArticle(article)}
-                          title={t('editor.viewArticleHint', 'Abre el artículo publicado, tal como lo ven los lectores')}
-                        >
-                          <ExternalLink size={16} />
-                          <span>{t('editor.viewArticle', 'Ver artículo')}</span>
-                        </button>
-                      )}
-                      <button className="btn-edit" onClick={() => openPublicationForEdit(article)} title={t('common.buttons.edit')}>
-                        <Edit size={18} />
-                      </button>
-                      {(article.status_article === 'published' || article.status_article === 'pending_approval') && (
-                        <button
-                          className="btn-edit"
-                          onClick={() => handleRevertToDraft(article)}
-                          title={article.status_article === 'pending_approval'
-                            ? t('editor.mine.withdraw', 'Retirar de revisión')
-                            : t('editor.mine.revert', 'Pasar a borrador')}
-                        >
-                          <Undo2 size={18} />
-                        </button>
-                      )}
-                      <button className="btn-delete" onClick={() => handleDelete(article.id_article)} title={t('common.buttons.delete')}>
-                        <Trash2 size={18} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <MyPublications
+            articles={mineAll}
+            loaded={mineLoaded}
+            current={inProgress}
+            everyone={isSuperAdmin}
+            userId={currentUser?.id_user}
+            seeing={mineSeeing}
+            onSee={setMineSeeing}
+            onContinue={() => setView('wizard')}
+            onNew={startNewPublication}
+            onEdit={openPublicationForEdit}
+            onView={goToPublishedArticle}
+            onPreview={(article) => openPreview(article.id_article)}
+            onRevert={handleRevertToDraft}
+            onDelete={handleDelete}
+          />
         )}
       </div>
 
