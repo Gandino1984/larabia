@@ -1,28 +1,48 @@
-/* The Galería (GalleryPage, ExhibitionPage; «Mi galería»: MyGallery.css). Mobile
-   first; a light page like Talleres, starting low enough to clear the header
-   bar and the small language picker below it. */
+/* front-end/src/components/gallery/Gallery.css — mobile first
+ *
+ * The Galería (GalleryPage, ExhibitionPage, WorkViewer) in the landing's look:
+ * a dark wall, the first picture behind the title's band, hairlines instead
+ * of boxes, and the works whole, coming in as the reader gets to them.
+ * («Mi galería»: MyGallery.css.) */
+.gallery-page,
+.work-viewer {
+  --wall: #232323;
+  --wall-ink: #ffffff;
+  --wall-soft: #c7c7c7;
+  --wall-dim: #a3a3a3;
+  --wall-line: rgba(255, 255, 255, 0.2);
+  --wall-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--wall-ink);
+  font-family: 'Source Code Pro', monospace;
+}
 .gallery-page {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  /* Full width, its content at most 1100px (centered). */
-  padding: 9rem max(1rem, calc((100% - 1100px) / 2)) 3rem;
-  background: var(--surface-light, #ffffff);
-  color: var(--on-light, #1a1a1a);
+  /* It starts clear of the header bar and the round button under it; its
+     content, at most 1240px. */
+  padding: 6.6rem max(1rem, calc((100% - 1240px) / 2)) 4rem;
+  overflow-x: clip;
+  background: var(--wall);
 }
-
-.gallery-page__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 2rem;
-  padding-bottom: 1.25rem;
-  border-bottom: var(--border-w) solid var(--on-light, #000000);
+.gallery-page__empty {
+  padding: 3rem 0;
+  color: var(--wall-soft);
+  text-align: center;
 }
-.gallery-page__header h1 { margin: 0; font-size: 1.6rem; color: var(--on-light, #1a1a1a); }
-.gallery-page__subtitle { max-width: 44rem; margin: 0.4rem 0 0; color: var(--on-light-muted, #3a3a3a); line-height: 1.5; }
-.gallery-page__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.gallery-page__empty { padding: 2rem 0; color: var(--on-light-muted, #555555); }
+/* With no title above it, below the bar all the same. */
+.gallery-page__empty:first-child {
+  padding-top: 9rem;
+}
+.gallery-page__join {
+  max-width: 68ch;
+  margin: 4rem 0 0;
+  padding-top: 1.25rem;
+  border-top: var(--border-w, 1px) solid var(--wall-line);
+  color: var(--wall-soft);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
 
 /* An artist's image shown to the public (galleryUtils protectedImage): no
    long-press menu on phones, no selecting or dragging it. */
@@ -33,29 +53,140 @@
   -webkit-user-drag: none;
 }
 
-/* Buttons */
+/* ---- The top ---- */
+.gallery-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s ease;
+}
+.gallery-backdrop.is-on {
+  opacity: 1;
+}
+.gallery-backdrop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gallery-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+}
+.gallery-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 2.5rem;
+}
+/* From edge to edge, as on the landing. */
+.gallery-band {
+  align-self: stretch;
+  margin: 0 calc(50% - 50vw) 1.5rem;
+  padding: 1.1rem 1rem 1.25rem;
+  border-bottom: var(--border-w, 1px) solid #333333;
+  background: rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+.gallery-page h1,
+.gallery-page h2 {
+  margin: 0;
+  color: var(--wall-ink);
+  font-family: 'Alfa Slab One', serif;
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.gallery-band h1 {
+  max-width: 960px;
+  margin: 0 auto;
+  font-size: clamp(1.875rem, 5vw, 3rem);
+}
+/* A short one, in the middle; a long one, a column to be read. */
+.gallery-hero__text {
+  max-width: min(72ch, 100%);
+  margin: 0;
+  line-height: 1.65;
+}
+.gallery-hero__text p {
+  margin: 0 0 0.9rem;
+  white-space: pre-line;
+}
+.gallery-hero__text p:last-child {
+  margin-bottom: 0;
+}
+p.gallery-hero__text {
+  text-align: center;
+  text-wrap: balance;
+}
+.gallery-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+/* ---- Buttons ---- */
 .gallery-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   min-height: 44px;
-  padding: 0.55rem 1rem;
-  border: var(--border-w) solid #1a1a1a;
+  padding: 0.5rem 1.1rem;
+  border: var(--border-w, 1px) solid rgba(255, 255, 255, 0.45);
   border-radius: 8px;
-  background: #ffffff;
-  color: #1a1a1a;
+  background: transparent;
+  color: var(--wall-ink);
+  font: inherit;
+  font-size: 0.88rem;
   font-weight: 700;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
-.gallery-btn:hover:not(:disabled),
-.gallery-btn:focus-visible { background: #1a1a1a; color: #ffffff; }
-.gallery-btn--primary { background: #1a1a1a; color: #ffffff; }
-.gallery-btn--primary:hover:not(:disabled),
-.gallery-btn--primary:focus-visible { background: #ffffff; color: #1a1a1a; }
-.gallery-btn:disabled { opacity: 0.5; cursor: default; }
-
+.gallery-btn--main {
+  border-color: lightgray;
+  background: lightgray;
+  color: #1a1a1a;
+}
+.gallery-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.gallery-page button:focus-visible,
+.work-viewer button:focus-visible {
+  outline: 2px solid var(--wall-ink);
+  outline-offset: 2px;
+}
+/* The team's and the artists' own: quieter than what everyone comes for. */
+.gallery-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+  margin-top: 1.5rem;
+}
+.gallery-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--wall-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
 .gallery-badge {
   display: inline-flex;
   align-items: center;
@@ -64,322 +195,538 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: #dc2626;
+  background: var(--member-accent, #c2410c);
   color: #ffffff;
   font-size: 0.72rem;
   font-weight: 700;
   line-height: 1;
 }
-
+/* Text, so it keeps its case. Beside the round button on a phone. */
 .gallery-back {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin-bottom: 1.25rem;
-  padding: 0.4rem 0;
+  min-height: 44px;
+  margin-bottom: 0.75rem;
+  padding: 0;
   border: none;
   background: none;
-  color: var(--on-light, #1a1a1a);
-  font-weight: 700;
+  color: var(--wall-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
   text-transform: none;
   cursor: pointer;
 }
-
-/* The artist: photo + name */
-.gallery-artist { display: inline-flex; align-items: center; gap: 0.55rem; min-width: 0; }
-.gallery-artist__photo {
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #e6e6e6;
+.exhibition-page__preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  max-width: 72ch;
+  margin: 0 0 1.25rem;
+  padding: 0.6rem 0 0.6rem 0.9rem;
+  border-left: 3px solid var(--member-accent, #c2410c);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.45;
 }
-.gallery-artist__photo--initial {
+.exhibition-page__preview svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+/* ---- The artist: photo and name ---- */
+.gallery-artist {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gallery-artist__photo {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  color: #1a1a1a;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #3a3a3a;
+  color: var(--wall-ink);
   font-weight: 700;
 }
-.gallery-artist__name { font-weight: 700; overflow-wrap: anywhere; }
-/* The name leads to their profile in Autoras/es: a link, so it keeps its case. */
-.gallery-artist__name--link {
+.gallery-artist--large {
+  margin-bottom: 1.4rem;
+}
+.gallery-artist--large .gallery-artist__photo {
+  width: 44px;
+  height: 44px;
+}
+.gallery-artist__link {
+  min-height: 44px;
   padding: 0;
-  border: 0;
+  border: none;
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 700;
-  letter-spacing: inherit;
   text-align: left;
-  text-transform: none;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-transform: none;
+  text-underline-offset: 5px;
   cursor: pointer;
 }
-.gallery-artist__name--link:hover { text-decoration-thickness: 2px; }
-.gallery-artist__name--link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.gallery-artist--large .gallery-artist__photo { width: 46px; height: 46px; }
 
-/* The exhibitions */
-/* The search bar (like Autoras/es): an artist's name or an exhibition's title. */
-.gallery-search { position: relative; display: flex; align-items: center; max-width: 520px; margin: 0 0 1.5rem; }
-.gallery-search__icon { position: absolute; left: 0.9rem; color: #777777; pointer-events: none; }
+/* ---- The search (like Autoras/es): an artist or an exhibition ---- */
+.gallery-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 520px;
+  border-bottom: var(--border-w, 1px) solid rgba(255, 255, 255, 0.45);
+  transition: border-color 0.2s ease;
+}
+.gallery-search:focus-within {
+  border-color: var(--wall-ink);
+}
+.gallery-search__icon {
+  position: absolute;
+  left: 0;
+  color: var(--wall-soft);
+  pointer-events: none;
+}
 .gallery-search__input {
   width: 100%;
   min-width: 0;
-  min-height: 50px;
-  padding: 0.75rem 3rem 0.75rem 2.9rem;
-  border: var(--border-w) solid #cfcfcf;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #1a1a1a;
+  min-height: 48px;
+  padding: 0.5rem 3rem 0.5rem 2rem;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--wall-ink);
   font: inherit;
   font-size: 1rem;
   -webkit-appearance: none;
   appearance: none;
 }
-.gallery-search__input::placeholder { color: #888888; }
-.gallery-search__input:focus { border-color: #1a1a1a; outline: none; }
+.gallery-search__input::placeholder {
+  color: var(--wall-dim);
+  opacity: 1;
+}
 /* The browser's own clear button: we draw ours. */
-.gallery-search__input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.gallery-search__input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  display: none;
+}
 .gallery-search__clear {
   position: absolute;
-  right: 0.4rem;
+  right: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: none;
-  border-radius: 50%;
-  background: #ececec;
-  color: #1a1a1a;
+  background: none;
+  color: var(--wall-ink);
   cursor: pointer;
 }
-.gallery-search__count { margin: -0.75rem 0 1.25rem; color: var(--on-light-muted, #555555); font-size: 0.9rem; }
-
-.gallery-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+.gallery-search__count {
+  min-height: 1.4em;
+  margin: 0.6rem 0 1.75rem;
+  color: var(--wall-soft);
+  font-size: 0.9rem;
 }
-.gallery-card {
+
+/* ---- The exhibitions ---- */
+.gallery-rooms {
+  display: grid;
+  gap: 3.25rem 2.5rem;
+}
+.gallery-room {
+  position: relative;
   display: flex;
   flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+/* The picture whole; side by side, they all rest on the line of their titles. */
+.gallery-room__image {
+  display: flex;
+  align-items: flex-end;
   overflow: hidden;
-  border: 1px solid #e3e3e3;
-  border-radius: 12px;
-  background: #ffffff;
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-.gallery-card:hover,
-.gallery-card:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.12); }
-.gallery-card__image { position: relative; aspect-ratio: 4 / 3; background: #f0f0f0; }
-.gallery-card__image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.gallery-card__count {
+.gallery-room__image img {
+  display: block;
+  max-width: 100%;
+  max-height: min(460px, 118vw);
+  transform-origin: left bottom;
+  transition: transform 0.9s var(--wall-ease);
+}
+.gallery-room__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.gallery-page .gallery-room__title {
+  font-size: 1.35rem;
+}
+.gallery-room__link {
+  color: inherit;
+  text-decoration: none;
+}
+/* The whole of it leads there. */
+.gallery-room__link::after {
+  content: '';
   position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.72);
-  color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 700;
+  inset: 0;
 }
-.gallery-card__body { display: flex; flex-direction: column; gap: 0.6rem; padding: 1rem; }
-.gallery-card__title { margin: 0; font-size: 1.15rem; color: #1a1a1a; }
+.gallery-room__link:focus-visible {
+  outline: none;
+}
+.gallery-room__link:focus-visible::after {
+  outline: 2px solid var(--wall-ink);
+  outline-offset: 8px;
+}
+.gallery-room__statement {
+  margin: 0;
+  color: var(--wall-soft);
+  line-height: 1.65;
+  white-space: pre-line;
+}
+.gallery-room__count {
+  margin: 0;
+  color: var(--wall-soft);
+  font-size: 0.85rem;
+}
 
-/* One exhibition */
-.exhibition-page__header { margin-bottom: 2rem; }
-.exhibition-page__header h1 { margin: 0 0 0.8rem; font-size: 1.8rem; line-height: 1.15; color: var(--on-light, #1a1a1a); }
-.exhibition-page__statement { max-width: 68ch; margin: 1rem 0 0; color: #333333; line-height: 1.65; }
-.exhibition-page__statement p { margin: 0 0 0.8rem; white-space: pre-line; }
-.exhibition-page__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
-
-/* The works: hung like a wall, each in a white frame with its caption. */
-/* Each obra: its title, then its illustrations. */
-.exhibition-piece { margin: 0 0 3rem; }
+/* ---- An obra ---- */
+.exhibition-piece {
+  margin: 0 0 4rem;
+  /* From a shared link: clear of the header bar. */
+  scroll-margin-top: 110px;
+}
 .exhibition-piece__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.9rem;
-  margin: 0 0 1.25rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid var(--on-light-muted, #cccccc);
+  align-items: center;
+  gap: 0.25rem 1.1rem;
+  margin: 0 0 1.5rem;
+  padding-top: 1rem;
+  border-top: var(--border-w, 1px) solid var(--wall-line);
 }
-.exhibition-piece__head h2 { margin: 0; font-size: 1.4rem; color: var(--on-light, #1a1a1a); }
-.exhibition-piece__head span { color: var(--on-light-muted, #666666); font-size: 0.85rem; }
-.exhibition-work__description { flex-basis: 100%; margin: 0.15rem 0 0; color: #444444; font-size: 0.85rem; line-height: 1.45; }
+.exhibition-piece__head h2 {
+  font-size: clamp(1.45rem, 3vw, 2.1rem);
+}
+.exhibition-piece__head > span {
+  color: var(--wall-soft);
+  font-size: 0.88rem;
+}
+.exhibition-piece__head .gallery-actions {
+  margin-left: auto;
+}
+/* The one a shared link points to: a moment, under an orange line. */
+.exhibition-piece__head::before {
+  content: '';
+  flex: 0 0 100%;
+  height: 3px;
+  margin: calc(-1rem - var(--border-w, 1px)) 0 calc(1rem - 3px);
+  background: var(--member-accent, #c2410c);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.exhibition-piece.is-focused .exhibition-piece__head::before {
+  opacity: 1;
+}
 
-/* A shared link's obra: the header clears the top bar, and it's marked a moment. */
-.exhibition-piece { scroll-margin-top: 110px; }
-.exhibition-piece.is-focused .exhibition-piece__head { animation: exhibition-piece-focus 2.6s ease-out; }
-@keyframes exhibition-piece-focus {
-  0%, 40% { box-shadow: 0 0 0 3px #1a1a1a; background: rgba(26, 26, 26, 0.06); }
-  100% { box-shadow: 0 0 0 3px transparent; background: transparent; }
+/* ---- Its illustrations: rows of the same height, each picture whole ----
+   --r: its proportions (width / height). --row: the height a row starts from;
+   it grows until the row is full, up to --cap. */
+.gallery-works {
+  --row: 480px;
+  --cap: 1200px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.25rem 0.85rem;
 }
-@media (prefers-reduced-motion: reduce) {
-  .exhibition-piece.is-focused .exhibition-piece__head { animation: none; box-shadow: 0 0 0 3px #1a1a1a; }
+.gallery-works.is-many {
+  --row: 50vw;
+  --cap: 82vw;
+}
+.gallery-work {
+  flex: var(--r) 1 calc(var(--r) * var(--row));
+  min-width: 0;
+  max-width: min(100%, calc(var(--r) * var(--cap)));
+  margin: 0;
+}
+.gallery-work__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: #1a1a1a;
+  cursor: zoom-in;
+}
+.gallery-work__open img {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--r);
+  object-fit: contain;
+}
+.gallery-work figcaption {
+  padding-top: 0.75rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.gallery-work figcaption p {
+  max-width: 60ch;
+  margin: 0.3rem 0 0;
+  color: var(--wall-soft);
+  font-size: 0.86rem;
+  white-space: pre-line;
+}
+.gallery-work__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+.gallery-work__size {
+  display: none;
+  color: var(--wall-dim);
+  font-size: 0.78rem;
 }
 
-/* Likes, comments and «Compartir» (GalleryActions): under an illustration,
-   at the end of an obra's title, under the viewer's caption. Icons and
-   numbers: they keep their case. */
-.gallery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; flex-basis: 100%; margin-top: 0.35rem; }
-.exhibition-piece__head .gallery-actions { flex-basis: auto; margin: 0 0 0 auto; }
-.work-viewer .gallery-actions { justify-content: center; margin-top: 0.6rem; }
+/* ---- Likes, comments and «Compartir» (GalleryActions) ---- */
+.gallery-actions {
+  display: flex;
+  align-items: center;
+  margin-left: -0.75rem;
+}
 .gallery-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-width: 40px;
-  min-height: 36px;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid #cccccc;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #1a1a1a;
+  gap: 0.4rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--wall-soft);
   font: inherit;
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  text-transform: none;
-  letter-spacing: normal;
   cursor: pointer;
+  transition: color 0.2s ease;
 }
-.gallery-actions .gallery-action__count { margin: 0; color: inherit; font-size: inherit; font-variant-numeric: tabular-nums; }
-.gallery-action:hover,
-.gallery-action:focus-visible { border-color: #1a1a1a; }
-.gallery-action:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 2px; }
-.gallery-action.is-on { border-color: #1a1a1a; background: #1a1a1a; color: #ffffff; }
-.gallery-actions--dark .gallery-action { border-color: rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.1); color: #ffffff; }
-.gallery-actions--dark .gallery-action:hover,
-.gallery-actions--dark .gallery-action:focus-visible { border-color: #ffffff; }
-.gallery-actions--dark .gallery-action:focus-visible { outline-color: #ffffff; }
-.gallery-actions--dark .gallery-action.is-on { border-color: #ffffff; background: #ffffff; color: #1a1a1a; }
-.exhibition-works { columns: 1; column-gap: 1.75rem; }
-.exhibition-work { break-inside: avoid; margin: 0 0 1.75rem; }
-.exhibition-work__frame {
-  display: block;
-  width: 100%;
-  padding: 12px;
-  border: none;
-  background: #ffffff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 12px 28px rgba(0, 0, 0, 0.12);
-  cursor: zoom-in;
+.gallery-action.is-on {
+  color: var(--wall-ink);
 }
-.exhibition-work__frame img { display: block; width: 100%; height: auto; background: #f0f0f0; }
-.exhibition-work figcaption,
-.work-viewer figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-  margin-top: 0.6rem;
-  font-size: 0.9rem;
-}
-.exhibition-work figcaption strong { color: #1a1a1a; }
-.exhibition-work figcaption span { color: #666666; font-size: 0.8rem; }
 
-/* The viewer */
+/* ---- The viewer ---- */
 .work-viewer {
   position: fixed;
   inset: 0;
   z-index: 9000;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3.5rem 0.75rem 1rem;
-  background: rgba(10, 10, 10, 0.94);
-  color: #ffffff;
-}
-/* The figure fills the screen as a column: the caption (title, size, a
-   description of up to 300 characters) at its height, the image in what's
-   left — scaled down to fit, never up. Its empty part lets clicks through
-   to the backdrop (which closes the viewer). */
-.work-viewer__figure {
-  display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  margin: 0;
-  pointer-events: none;
+  padding: 0.5rem 0.75rem 0.75rem;
+  outline: none;
+  background: #0d0d0d;
+  animation: gallery-fade 0.35s ease;
+  touch-action: pan-y pinch-zoom;
 }
-.work-viewer__figure > * { pointer-events: auto; }
-.work-viewer__figure img { flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain; }
-.work-viewer figcaption {
-  display: block;
-  flex: 0 0 auto;
-  width: 100%;
-  max-height: 45%;
-  overflow-y: auto;
-  color: #ffffff;
+.work-viewer__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 48px;
+}
+.work-viewer__count {
+  min-width: 4.5rem;
+  color: var(--wall-soft);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
-/* Its first line — title, size, «2 / 7» — then the description below. */
-.work-viewer figcaption > strong,
-.work-viewer figcaption > span { display: inline-block; margin: 0 0.4rem; }
-.work-viewer figcaption span { color: #cfcfcf; font-size: 0.8rem; }
-.work-viewer__count { opacity: 0.8; }
-.work-viewer__description { max-width: 60ch; margin: 0.4rem auto 0; color: #e6e6e6; line-height: 1.45; }
 .work-viewer__close,
 .work-viewer__nav {
-  position: absolute;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 46px;
   height: 46px;
+  padding: 0;
   border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: none;
+  color: var(--wall-ink);
   cursor: pointer;
 }
-.work-viewer__close { top: 0.75rem; right: 0.75rem; }
-.work-viewer__nav { top: 50%; transform: translateY(-50%); }
-.work-viewer__nav--prev { left: 0.5rem; }
-.work-viewer__nav--next { right: 0.5rem; }
-.work-viewer__close:hover,
-.work-viewer__nav:hover { background: rgba(255, 255, 255, 0.3); }
+.work-viewer__close {
+  margin-left: auto;
+}
+/* The figure fills the rest as a column: the caption (title, size, a
+   description of up to 300 characters) at its height, the image in what's
+   left — scaled down to fit, never up. Its empty part lets clicks through
+   to the backdrop (which closes the viewer). */
+.work-viewer__figure {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  pointer-events: none;
+  animation: gallery-fade 0.45s ease;
+}
+.work-viewer__figure > * {
+  pointer-events: auto;
+}
+.work-viewer__figure img {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.work-viewer figcaption {
+  flex: none;
+  width: 100%;
+  max-width: 76ch;
+  max-height: 45%;
+  padding-top: 0.9rem;
+  overflow-y: auto;
+  text-align: center;
+}
+.work-viewer__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.1rem 0.9rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.work-viewer__title span {
+  color: var(--wall-dim);
+  font-size: 0.8rem;
+}
+.work-viewer__description {
+  max-width: 64ch;
+  margin: 0.4rem auto 0;
+  color: var(--wall-soft);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.work-viewer .gallery-actions {
+  justify-content: center;
+  margin: 0.25rem 0 0;
+}
+
+/* ---- The rhythm: the top comes in line after line, then each thing as the
+   reader gets to it (useRise.js) ---- */
+@keyframes gallery-fade {
+  from { opacity: 0; }
+}
+@keyframes gallery-rise {
+  from { opacity: 0; transform: translateY(34px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-in {
+    animation: gallery-rise 0.7s var(--wall-ease) backwards;
+  }
+  .gallery-in:nth-child(2) { animation-delay: 0.1s; }
+  .gallery-in:nth-child(3) { animation-delay: 0.22s; }
+  .gallery-in:nth-child(n + 4) { animation-delay: 0.34s; }
+  .rise {
+    opacity: 0;
+  }
+  .rise[data-in] {
+    opacity: 1;
+    animation: gallery-rise 0.8s var(--wall-ease) backwards;
+    animation-delay: calc(var(--i, 0) * 90ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery-backdrop,
+  .gallery-room__image img { transition: none; }
+  .work-viewer,
+  .work-viewer__figure { animation: none; }
+}
+
+@media (hover: hover) {
+  .gallery-btn:hover:not(:disabled) {
+    border-color: #000000;
+    background: #000000;
+    color: #ffffff;
+  }
+  .gallery-tool:hover,
+  .gallery-back:hover,
+  .gallery-room:hover .gallery-room__link,
+  .gallery-artist__link:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 5px;
+  }
+  .gallery-room:hover .gallery-room__image img { transform: scale(1.02); }
+  .gallery-room:hover .gallery-btn--main { border-color: #ffffff; background: #ffffff; }
+  .gallery-action:hover { color: var(--wall-ink); }
+  .work-viewer__close:hover,
+  .work-viewer__nav:hover { background: rgba(255, 255, 255, 0.12); }
+}
 
 @media (min-width: 640px) {
-  .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .exhibition-works { columns: 2; }
+  .gallery-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gallery-room.is-first { grid-column: 1 / -1; }
+  .gallery-room:not(.is-first) .gallery-room__image { height: 320px; }
+  .gallery-room .gallery-room__image img { max-height: 100%; }
+  .gallery-works { --row: 340px; --cap: 560px; gap: 2.5rem 1.25rem; }
+  .gallery-works.is-many { --row: 260px; --cap: 380px; }
+  .gallery-work__size { display: block; }
+  .gallery-actions { margin-left: 0; }
+  .gallery-work .gallery-actions { margin-right: -0.75rem; }
 }
 
 @media (min-width: 768px) {
-  .gallery-page { padding-top: 10.5rem; }
-  .gallery-page__header h1 { font-size: 2rem; }
-  .exhibition-page__header h1 { font-size: 2.4rem; }
+  .gallery-page { padding-top: 9.5rem; }
+  /* The newest one: its picture beside its words. */
+  .gallery-room.is-first {
+    flex-direction: row;
+    align-items: center;
+    gap: 2.75rem;
+    margin-bottom: 1rem;
+  }
+  .gallery-room.is-first .gallery-room__image { flex: none; max-width: 55%; }
+  .gallery-room.is-first .gallery-room__image img { max-height: min(560px, 68vh); }
+  .gallery-room.is-first .gallery-room__text { flex: 1; max-width: 62ch; gap: 1.1rem; }
+  .gallery-page .is-first .gallery-room__title { font-size: clamp(1.7rem, 3.4vw, 2.6rem); }
+  /* The arrows, at the sides of the picture. */
+  .work-viewer { padding: 0.5rem 4.5rem 1rem; }
+  .work-viewer__nav { position: absolute; top: 50%; margin-top: -23px; }
+  .work-viewer__nav--prev { left: 1rem; }
+  .work-viewer__nav--next { right: 1rem; }
+  .work-viewer__close { margin-right: -3.5rem; }
+  .work-viewer__count { margin-left: -3.5rem; }
 }
 
 @media (min-width: 1024px) {
-  .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .exhibition-works { columns: 3; }
-}
-
-/* ExhibitionPage: a hidden exhibition seen by a super admin. */
-.exhibition-page__preview {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  max-width: 720px;
-  margin: 0 0 1.25rem;
-  padding: 0.7rem 0.9rem;
-  border-radius: 8px;
-  background: #f1f1f1;
-  color: #333333;
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.4;
+  .gallery-rooms { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gallery-works { --row: 440px; --cap: min(640px, 78vh); }
+  .gallery-works.is-many { --row: 350px; --cap: 470px; }
 }

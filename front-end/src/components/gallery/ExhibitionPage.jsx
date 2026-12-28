@@ -3,7 +3,8 @@
 // One exhibition of the Galería: its title (the artist's name when it has
 // none), the artist, the short text and its obras — each with its title and
 // its approved illustrations (title, «Sin título» if none; description; size
-// in pixels), opened large in WorkViewer, which goes through the obra.
+// in pixels), opened large in WorkViewer, which goes through the obra. In the
+// landing's look; the illustrations hang in rows, whole and in their order.
 // «Charlar»: socios/as ask the artist to chat (the magazine's chat,
 // ChatButton / ChatPanel). «Compartir», for everyone: the exhibition, an obra
 // or an illustration (?exhibition=<id>[&piece=<id>|&work=<id>], opened by
@@ -18,11 +19,14 @@ import { ArrowLeft, Images, Share2, EyeOff, Pencil } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
-import { useAuthor, useAuthorPhoto } from '../../app_context/AuthorContext';
+import { useAuthor } from '../../app_context/AuthorContext';
 import ChatButton from '../chat/ChatButton';
 import CommentsModal from '../magazine/CommentsModal';
 import WorkViewer from './WorkViewer';
 import GalleryActions from './GalleryActions';
+import GalleryHero from './GalleryHero';
+import ArtistPhoto from './ArtistPhoto';
+import useRise from './useRise';
 import {
   workImageUrl, workTitle, workDescription, workSize, exhibitionTitle, exhibitionStatement, pieceTitle, protectedImage,
   exhibitionLink, pieceLink, workLink, shareLink
@@ -31,11 +35,43 @@ import './Gallery.css';
 
 const flip = (x) => ({ ...x, liked: !x.liked, likes: Math.max(0, (x.likes || 0) + (x.liked ? -1 : 1)) });
 
+// From this many illustrations on, they hang two by two on a phone.
+const MANY = 7;
+
+// An illustration on the wall. Its proportions keep its place while it loads
+// (and make its row: Gallery.css); one saved without its size says them then.
+function HungWork({ work, onOpen, children }) {
+  const { t } = useTranslation();
+  const [natural, setNatural] = useState(null);
+  const ratio = work.width_px && work.height_px ? work.width_px / work.height_px : natural || 1;
+  const title = workTitle(work, t);
+  return (
+    <figure className="gallery-work rise" style={{ '--r': ratio.toFixed(3) }}>
+      <button type="button" className="gallery-work__open" id={`work-${work.id_work}`} onClick={onOpen} aria-label={t('gallery.viewer.open', { title, defaultValue: 'Ver «{{title}}» en grande' })}>
+        <img
+          {...protectedImage}
+          src={workImageUrl(work.image)}
+          alt={title}
+          loading="lazy"
+          onLoad={work.width_px ? undefined : (e) => setNatural(e.target.naturalWidth / e.target.naturalHeight)}
+        />
+      </button>
+      <figcaption>
+        <strong>{title}</strong>
+        {workDescription(work) && <p>{workDescription(work)}</p>}
+        <div className="gallery-work__foot">
+          <span className="gallery-work__size">{workSize(work, t)}</span>
+          {children}
+        </div>
+      </figcaption>
+    </figure>
+  );
+}
+
 function ExhibitionPage() {
   const { t } = useTranslation();
   const { galleryView, navigateBackFromExhibition, navigateToMyGallery, navigateToAuthorProfile, showSuccess, showError } = useUI();
   const { currentUser, isSuperAdmin } = useAuth();
-  const photoOf = useAuthorPhoto();
   const { authorProfiles } = useAuthor();
   const [exhibition, setExhibition] = useState(null);
   const [missing, setMissing] = useState(false);
@@ -86,9 +122,9 @@ function ExhibitionPage() {
     return () => clearTimeout(timer);
   }, [exhibition, galleryView]);
 
+  const rising = useRise(exhibition?.id_exhibition);
   const artist = exhibition?.artist;
   const own = currentUser && artist && currentUser.id_user === artist.id_user;
-  // Their published profile in Autoras/es: the name leads to it.
   const profile = artist ? authorProfiles.find((p) => p.user_id === artist.id_user) : null;
 
   const share = async ({ url, title, text }) => {
@@ -160,11 +196,10 @@ function ExhibitionPage() {
     onCountChange: (delta) => patchWork(commentsWork.id_work, (w) => ({ ...w, comments: Math.max(0, (w.comments || 0) + delta) }))
   };
 
-  const workActions = (work, dark = false) => (
+  const workActions = (work) => (
     <GalleryActions
       item={work}
       kind="work"
-      dark={dark}
       onLike={() => likeWork(work)}
       onComments={() => setCommentsWorkId(work.id_work)}
       onShare={() => shareWork(work)}
@@ -175,60 +210,60 @@ function ExhibitionPage() {
     : galleryView.from === 'mine' ? t('gallery.exhibition.backToMine', 'Volver a la edición')
     : t('gallery.back', 'Volver a la galería');
 
-  if (missing) {
+  const back = (
+    <button type="button" className="gallery-back" onClick={navigateBackFromExhibition}>
+      <ArrowLeft size={18} aria-hidden="true" /> {backLabel}
+    </button>
+  );
+
+  if (!exhibition) {
     return (
       <div className="gallery-page">
-        <button type="button" className="gallery-back" onClick={navigateBackFromExhibition}><ArrowLeft size={18} /> {backLabel}</button>
-        <p className="gallery-page__empty">{t('gallery.exhibition.missing', 'Esta exposición no existe o ya no está en la galería.')}</p>
+        {missing && <div className="gallery-hero">{back}</div>}
+        <p className="gallery-page__empty" role="status">
+          {missing ? t('gallery.exhibition.missing', 'Esta exposición no existe o ya no está en la galería.') : t('common.states.loading', 'Cargando…')}
+        </p>
       </div>
     );
   }
-  if (!exhibition) return <div className="gallery-page"><p className="gallery-page__empty">{t('common.states.loading', 'Cargando…')}</p></div>;
 
+  const statement = exhibitionStatement(exhibition);
   return (
-    <div className="gallery-page exhibition-page">
-      <button type="button" className="gallery-back" onClick={navigateBackFromExhibition}>
-        <ArrowLeft size={18} aria-hidden="true" /> {backLabel}
-      </button>
-
-      {/* A hidden one: only super admins see it (a preview). */}
-      {exhibition.published === false && (
-        <p className="exhibition-page__preview" role="note">
-          <EyeOff size={16} aria-hidden="true" />
-          {t('gallery.exhibition.preview', 'Vista previa: esta galería está oculta y solo la veis las super admins.')}
-        </p>
-      )}
-      <header className="exhibition-page__header">
-        <h1>{exhibitionTitle(exhibition)}</h1>
-        <span className="gallery-artist gallery-artist--large">
-          {photoOf(artist)
-            ? <img src={photoOf(artist)} alt="" className="gallery-artist__photo" />
-            : <span className="gallery-artist__photo gallery-artist__photo--initial" aria-hidden="true">{artist?.name_user?.charAt(0)?.toUpperCase()}</span>}
+    <div className="gallery-page exhibition-page" ref={rising}>
+      <GalleryHero image={workImageUrl(exhibition.pieces[0]?.works[0]?.image)} title={exhibitionTitle(exhibition)} before={back}>
+        {/* Their published profile, if they have one: the name leads to it. */}
+        <div className="gallery-artist gallery-artist--large gallery-in">
+          <ArtistPhoto artist={artist} />
           {profile ? (
             <button
               type="button"
-              className="gallery-artist__name gallery-artist__name--link"
+              className="gallery-artist__link"
               onClick={() => navigateToAuthorProfile(profile, { from: 'exhibition' })}
               title={t('gallery.exhibition.artistProfile', 'Ver el perfil de la artista o el artista')}
             >
               {artist?.name_user}
             </button>
-          ) : (
-            <span className="gallery-artist__name">{artist?.name_user}</span>
-          )}
-        </span>
-        {exhibitionStatement(exhibition) && (
-          <div className="exhibition-page__statement">
-            {exhibitionStatement(exhibition).split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
+          ) : artist?.name_user}
+        </div>
+        {/* A hidden one: only super admins see it (a preview). */}
+        {exhibition.published === false && (
+          <p className="exhibition-page__preview gallery-in" role="note">
+            <EyeOff size={16} aria-hidden="true" />
+            {t('gallery.exhibition.preview', 'Vista previa: esta galería está oculta y solo la veis las super admins.')}
+          </p>
+        )}
+        {statement && (
+          <div className="gallery-hero__text gallery-in">
+            {statement.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}
           </div>
         )}
-        <div className="exhibition-page__actions">
+        <div className="gallery-hero__actions gallery-in">
           {own ? (
-            <button type="button" className="gallery-btn" onClick={() => navigateToMyGallery()}>
-              <Images size={18} aria-hidden="true" /> {t('gallery.exhibition.yours', 'Es tu exposición: editarla en «Mi galería»')}
+            <button type="button" className="gallery-btn gallery-btn--main" onClick={() => navigateToMyGallery()}>
+              <Images size={18} aria-hidden="true" /> {t('gallery.exhibition.yours', 'Editarla en «Mi galería»')}
             </button>
           ) : (
-            <ChatButton host={artist} origin="gallery" className="gallery-btn gallery-btn--primary" />
+            <ChatButton host={artist} origin="gallery" className="gallery-btn gallery-btn--main" />
           )}
           <button type="button" className="gallery-btn" onClick={shareExhibition} title={t('gallery.exhibition.shareTitle', 'Compartir esta exposición')}>
             <Share2 size={18} aria-hidden="true" /> {t('gallery.exhibition.share', 'Compartir')}
@@ -241,7 +276,7 @@ function ExhibitionPage() {
             </button>
           )}
         </div>
-      </header>
+      </GalleryHero>
 
       {exhibition.pieces.map((piece, pi) => (
         <section
@@ -249,30 +284,16 @@ function ExhibitionPage() {
           className={`exhibition-piece ${focusedPiece === piece.id_piece ? 'is-focused' : ''}`}
           aria-labelledby={`piece-${piece.id_piece}`}
         >
-          <header className="exhibition-piece__head">
+          <header className="exhibition-piece__head rise">
             <h2 id={`piece-${piece.id_piece}`}>{pieceTitle(piece, t)}</h2>
             <span>{t('gallery.illustrationsCount', { count: piece.works.length })}</span>
             <GalleryActions item={piece} kind="piece" onLike={() => likePiece(piece)} onShare={() => sharePiece(piece)} />
           </header>
-          <div className="exhibition-works">
+          <div className={`gallery-works ${piece.works.length >= MANY ? 'is-many' : ''}`}>
             {piece.works.map((w, i) => (
-              <figure key={w.id_work} className="exhibition-work">
-                <button type="button" className="exhibition-work__frame" onClick={() => setViewing({ piece: pi, index: i })} aria-label={t('gallery.viewer.open', { title: workTitle(w, t), defaultValue: 'Ver «{{title}}» en grande' })}>
-                  <img
-                    {...protectedImage}
-                    src={workImageUrl(w.image)}
-                    alt={workTitle(w, t)}
-                    loading="lazy"
-                    style={w.width_px && w.height_px ? { aspectRatio: `${w.width_px} / ${w.height_px}` } : undefined}
-                  />
-                </button>
-                <figcaption>
-                  <strong>{workTitle(w, t)}</strong>
-                  {workSize(w, t) && <span>{workSize(w, t)}</span>}
-                  {workDescription(w) && <p className="exhibition-work__description">{workDescription(w)}</p>}
-                  {workActions(w)}
-                </figcaption>
-              </figure>
+              <HungWork key={w.id_work} work={w} onOpen={() => setViewing({ piece: pi, index: i })}>
+                {workActions(w)}
+              </HungWork>
             ))}
           </div>
         </section>
@@ -284,7 +305,7 @@ function ExhibitionPage() {
           index={viewing.index}
           onIndex={(index) => setViewing((v) => ({ ...v, index }))}
           onClose={() => setViewing(null)}
-          actions={(work) => workActions(work, true)}
+          actions={workActions}
           paused={!!commentsWork}
         />
       )}
@@ -297,7 +318,6 @@ function ExhibitionPage() {
           onClose={() => setCommentsWorkId(null)}
         />
       )}
-
     </div>
   );
 }
