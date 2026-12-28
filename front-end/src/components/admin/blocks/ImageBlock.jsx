@@ -5,11 +5,12 @@
 // the same in every language.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Trash2, GripVertical, Upload } from 'lucide-react';
+import { ImagePlus } from 'lucide-react';
+import BlockTools from './BlockTools';
 import { LANG_NAMES, parseTranslations, withTranslation } from '../../../utils/contentLang';
 import './BlockStyles.css';
 
-function ImageBlock({ block, onUpdate, onDelete, onUploadImage, isEditing, lang = 'es', mainLang = 'es' }) {
+function ImageBlock({ block, onUpdate, onDelete, onMove, first, last, onUploadImage, lang = 'es', mainLang = 'es' }) {
     const { t } = useTranslation();
     const [uploading, setUploading] = useState(false);
     const translating = lang !== mainLang;
@@ -57,25 +58,18 @@ function ImageBlock({ block, onUpdate, onDelete, onUploadImage, isEditing, lang 
         return `${apiUrl}/${imageUrl}`;
     };
 
+    const pickFile = () => document.getElementById(`file-${block.id_block || block.tempId}`).click();
     const inLang = translating ? ` (${LANG_NAMES[lang]})` : '';
 
     return (
-        <div className={`content-block image-block ${isEditing ? 'editing' : 'published'}`}>
-            <div className="block-header">
-                <GripVertical className="drag-handle" size={20} />
-                <span className="block-type-label">
-                    {t('editor.blocks.imageLabel', 'Imagen')}{translating ? ` · ${LANG_NAMES[lang]}` : ''}
-                </span>
-                <button
-                    type="button"
-                    className="btn-delete-block"
-                    onClick={() => onDelete(block)}
-                    title={t('editor.blocks.delete', 'Eliminar bloque')}
-                    aria-label={t('editor.blocks.delete', 'Eliminar bloque')}
-                >
-                    <Trash2 size={16} />
-                </button>
-            </div>
+        <div className="content-block image-block">
+            <BlockTools
+                label={`${t('editor.blocks.imageLabel', 'Imagen')}${translating ? ` · ${LANG_NAMES[lang]}` : ''}`}
+                first={first}
+                last={last}
+                onMove={onMove}
+                onDelete={() => onDelete(block)}
+            />
             <div className="block-content">
                 {block.image_url ? (
                     <div className="image-preview">
@@ -87,24 +81,17 @@ function ImageBlock({ block, onUpdate, onDelete, onUploadImage, isEditing, lang 
                         <button
                             type="button"
                             className="btn-change-image"
-                            onClick={() => document.getElementById(`file-${block.id_block || block.tempId}`).click()}
+                            onClick={pickFile}
+                            disabled={uploading}
                         >
-                            {t('editor.blocks.changeImage', 'Cambiar imagen')}
+                            {uploading ? t('editor.blocks.uploading', 'Subiendo...') : t('editor.blocks.changeImage', 'Cambiar imagen')}
                         </button>
                     </div>
                 ) : (
-                    <div className="image-upload-area">
-                        <Upload size={40} />
-                        <p>{t('editor.blocks.uploadHint', 'Haz clic para subir una imagen')}</p>
-                        <button
-                            type="button"
-                            className="btn-upload"
-                            onClick={() => document.getElementById(`file-${block.id_block || block.tempId}`).click()}
-                            disabled={uploading}
-                        >
-                            {uploading ? t('editor.blocks.uploading', 'Subiendo...') : t('editor.blocks.selectImage', 'Seleccionar imagen')}
-                        </button>
-                    </div>
+                    <button type="button" className="image-upload-area" onClick={pickFile} disabled={uploading}>
+                        <ImagePlus size={28} strokeWidth={1.5} aria-hidden="true" />
+                        <span>{uploading ? t('editor.blocks.uploading', 'Subiendo...') : t('editor.blocks.selectImage', 'Seleccionar imagen')}</span>
+                    </button>
                 )}
                 <input
                     type="file"
@@ -117,23 +104,23 @@ function ImageBlock({ block, onUpdate, onDelete, onUploadImage, isEditing, lang 
                     <input
                         type="text"
                         lang={lang}
-                        aria-label={`${t('editor.blocks.altLabel', 'Texto alternativo')}${inLang}`}
-                        placeholder={translating && block.image_alt
-                            ? block.image_alt
-                            : `${t('editor.blocks.altPlaceholder', 'Texto alternativo (para accesibilidad)')}${inLang}`}
-                        value={translating ? tr.alt || '' : block.image_alt || ''}
-                        onChange={(e) => handleMetadataChange('image_alt', e.target.value)}
-                        className="metadata-input"
-                    />
-                    <input
-                        type="text"
-                        lang={lang}
                         aria-label={`${t('editor.blocks.captionLabel', 'Pie de foto')}${inLang}`}
                         placeholder={translating && block.image_caption
                             ? block.image_caption
                             : `${t('editor.blocks.captionPlaceholder', 'Pie de foto (opcional)')}${inLang}`}
                         value={translating ? tr.caption || '' : block.image_caption || ''}
                         onChange={(e) => handleMetadataChange('image_caption', e.target.value)}
+                        className="metadata-input metadata-input--caption"
+                    />
+                    <input
+                        type="text"
+                        lang={lang}
+                        aria-label={`${t('editor.blocks.altLabel', 'Texto alternativo')}${inLang}`}
+                        placeholder={translating && block.image_alt
+                            ? block.image_alt
+                            : `${t('editor.blocks.altPlaceholder', 'Texto alternativo (para accesibilidad)')}${inLang}`}
+                        value={translating ? tr.alt || '' : block.image_alt || ''}
+                        onChange={(e) => handleMetadataChange('image_alt', e.target.value)}
                         className="metadata-input"
                     />
                 </div>

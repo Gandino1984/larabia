@@ -66,7 +66,6 @@
   font-family: 'Alfa Slab One', sans-serif;
 }
 
-
 /* Row 2: project selector + create project button */
 .editor-project-row {
   display: flex;
@@ -651,64 +650,6 @@
   }
 }
 
-/* Blocks Container */
-.blocks-container {
-  min-height: 200px;
-  padding: 1.5rem;
-  background: #fafafa;
-  border-radius: 8px;
-  border: var(--border-w) dashed #ddd;
-}
-
-.blocks-container:empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.blocks-container:empty::before {
-  content: 'Agrega bloques de contenido usando los botones de abajo';
-  color: #999;
-  font-style: italic;
-}
-
-.block-wrapper {
-  margin-bottom: 0;
-}
-
-/* Add Block Buttons */
-.add-block-buttons {
-  display: flex;
-  gap: 1rem;
-  margin-top: 1rem;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.btn-add-block {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.875rem 1.5rem;
-  background: #f5f5f5;
-  color: #000000;
-  border: var(--border-w) solid #e0e0e0;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-weight: 600;
-  font-family: 'Source Code Pro', monospace;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.btn-add-block:hover {
-  background: white;
-  color: #000000;
-  border-color: #000000;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
 /* Checkbox Label */
 .checkbox-label {
   display: flex;
@@ -1065,15 +1006,6 @@
     grid-template-columns: 1fr;
   }
 
-  .add-block-buttons {
-    flex-direction: column;
-  }
-
-  .btn-add-block {
-    width: 100%;
-    justify-content: center;
-  }
-
   .article-item {
     flex-direction: column;
     align-items: flex-start;
@@ -1137,12 +1069,6 @@
   .btn-create-project-header {
     padding: 0.625rem 0.875rem;
     font-size: 0.875rem;
-  }
-
-
-  .btn-add-block {
-    padding: 0.625rem 1rem;
-    font-size: 0.9rem;
   }
 
   .form-group input,
@@ -1314,7 +1240,6 @@
 .btn-cancel:hover {
   background: #e0e0e0;
 }
-
 
 /* ---- Rejection feedback shown to the author when content was returned ---- */
 .editor-rejection-banner {

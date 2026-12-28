@@ -5,9 +5,9 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { safeHtml } from '../../../utils/safeHtml';
-import { Trash2, GripVertical } from 'lucide-react';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
+import BlockTools from './BlockTools';
 import { LANG_NAMES, hasText, parseTranslations, withTranslation } from '../../../utils/contentLang';
 import './BlockStyles.css';
 import './TextBlock.css';
@@ -41,7 +41,7 @@ const formats = [
     'list', 'bullet',
 ];
 
-function TextBlock({ block, onUpdate, onDelete, isEditing, lang = 'es', mainLang = 'es' }) {
+function TextBlock({ block, onUpdate, onDelete, onMove, first, last, lang = 'es', mainLang = 'es' }) {
     const { t } = useTranslation();
     const quillRef = useRef(null);
     const translating = lang !== mainLang;
@@ -61,23 +61,21 @@ function TextBlock({ block, onUpdate, onDelete, isEditing, lang = 'es', mainLang
     };
 
     return (
-        <div className={`content-block text-block ${isEditing ? 'editing' : 'published'}`}>
-            <div className="block-header">
-                <GripVertical className="drag-handle" size={20} />
-                <span className="block-type-label">
-                    {t('editor.blocks.textLabel', 'Texto')}{translating ? ` · ${LANG_NAMES[lang]}` : ''}
-                </span>
-                <button
-                    type="button"
-                    className="btn-delete-block"
-                    onClick={() => onDelete(block)}
-                    title={t('editor.blocks.delete', 'Eliminar bloque')}
-                    aria-label={t('editor.blocks.delete', 'Eliminar bloque')}
-                >
-                    <Trash2 size={16} />
-                </button>
-            </div>
-            <div className="block-content">
+        <div className="content-block text-block">
+            <BlockTools
+                label={`${t('editor.blocks.textLabel', 'Texto')}${translating ? ` · ${LANG_NAMES[lang]}` : ''}`}
+                first={first}
+                last={last}
+                onMove={onMove}
+                onDelete={() => onDelete(block)}
+            />
+            <div
+                className="block-content"
+                style={{
+                    '--ql-heading': `"${t('cine.heading', 'Título')}"`,
+                    '--ql-normal': `"${t('cine.normalText', 'Normal')}"`
+                }}
+            >
                 {translating && hasText(block.content) && (
                     <details className="block-original">
                         <summary>{t('contentLang.showOriginal', 'Ver el original')}</summary>

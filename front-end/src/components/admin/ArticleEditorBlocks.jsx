@@ -1,12 +1,12 @@
 // magazine-front/src/components/admin/ArticleEditorBlocks.jsx
-import { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, Suspense, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app_context/AuthContext';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import {
-  Plus, Save, ArrowLeft, Edit, Trash2, FileText, Image as ImageIcon, Video, FolderPlus, FolderOpen, File as FileIcon,
+  Plus, Save, ArrowLeft, Edit, Trash2, FileText, Image as ImageIcon, Video,
   X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink, Newspaper, UserCheck, Languages
 } from 'lucide-react';
 import TextBlock from './blocks/TextBlock';
@@ -34,7 +34,40 @@ import TagPicker from '../common/TagPicker';
 // failed with 401 (2026-12-28).
 import axiosInstance from '../../utils/axiosConfig';
 import './ArticleEditorBlocks.css';
+import './CreatorCine.css';
 import { userPhotoUrl } from '../../utils/userPhoto';
+
+// Text written in place on step 2 (it looks as it will be read): it grows with
+// what's in it. `line`: a single line of text, however many rows it takes.
+function GrowingText({ line = false, onChange, className = '', ...props }) {
+  const ref = useRef(null);
+  const fit = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  };
+  useLayoutEffect(fit, [props.value, props.placeholder]);
+  // The title's typeface arrives late the first time; and the width changes.
+  useEffect(() => {
+    document.fonts?.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      className={`cine-write ${className}`}
+      onKeyDown={line ? (e) => { if (e.key === 'Enter') e.preventDefault(); } : undefined}
+      onChange={(e) => {
+        if (line && /[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, ' ');
+        onChange(e);
+      }}
+      {...props}
+    />
+  );
+}
 
 // A part of step 3 that's usually left as it comes: folded, with what it holds
 // in its heading. It opens by itself when `startOpen` turns true (an error).
@@ -131,6 +164,28 @@ function ArticleEditorBlocks() {
   // lives apart in "Mis publicaciones" ('mine').
   const [view, setView] = useState(editorInitialView || 'wizard');
   const [step, setStep] = useState(1);
+  // The step on stage: it leaves before the next one comes in (CreatorCine.css).
+  // `dir`: 1 moving on, -1 going back.
+  const [stage, setStage] = useState({ n: 1, dir: 1 });
+  const leaving = stage.n !== step;
+  useEffect(() => {
+    if (stage.n === step) return undefined;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => {
+      setStage({ n: step, dir: step > stage.n ? 1 : -1 });
+      window.scrollTo(0, 0);
+    }, calm ? 0 : 300);
+    return () => clearTimeout(timer);
+  }, [step, stage.n]);
+  // On a computer, step 2 is ready to write the title once it's in.
+  useEffect(() => {
+    if (stage.n !== 2 || window.matchMedia?.('(pointer: coarse)').matches) return undefined;
+    const timer = setTimeout(() => {
+      const el = document.getElementById('title');
+      if (el && !el.value && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) el.focus({ preventScroll: true });
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [stage.n]);
   // Step 1: the publication goes in a new project, an existing one or none.
   const [projectMode, setProjectMode] = useState('none'); // 'new' | 'existing' | 'none'
   // The new project being set up in the wizard (created on the first save).
@@ -821,6 +876,15 @@ function ArticleEditorBlocks() {
       };
       return [...prevBlocks, newBlock];
     });
+    // Straight to it, ready to write.
+    setAdding(false);
+    setActiveBlock(tempId);
+    setTimeout(() => {
+      const el = document.querySelector('.block-wrapper:last-of-type');
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el?.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+      el?.querySelector('.ql-editor, .iframe-url-input, .image-upload-area')?.focus({ preventScroll: true });
+    }, 60);
   };
 
   // The same block: saved ones have an id_block (and no tempId), new ones a
@@ -849,23 +913,30 @@ function ArticleEditorBlocks() {
     setBlocks(prevBlocks => prevBlocks.filter(block => !sameBlock(block, blockToDelete)));
   };
 
-  const moveBlockUp = (index) => {
-    if (index === 0) return;
+  // by: -1 up, 1 down (the order they're saved in is the list's).
+  const moveBlock = (index, by) => {
     setBlocks(prevBlocks => {
+      const to = index + by;
+      if (to < 0 || to >= prevBlocks.length) return prevBlocks;
       const newBlocks = [...prevBlocks];
-      [newBlocks[index - 1], newBlocks[index]] = [newBlocks[index], newBlocks[index - 1]];
+      [newBlocks[index], newBlocks[to]] = [newBlocks[to], newBlocks[index]];
       return newBlocks;
     });
   };
 
-  const moveBlockDown = (index) => {
-    setBlocks(prevBlocks => {
-      if (index === prevBlocks.length - 1) return prevBlocks;
-      const newBlocks = [...prevBlocks];
-      [newBlocks[index], newBlocks[index + 1]] = [newBlocks[index + 1], newBlocks[index]];
-      return newBlocks;
-    });
-  };
+  // The block being touched: only that one shows its tools (blocks/BlockStyles.css).
+  const [activeBlock, setActiveBlock] = useState(null);
+  const blockKey = (block) => block.id_block || block.tempId;
+  // The «+» at the end of the story, open.
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    if (step !== 4) return undefined;
+    const onDown = (e) => {
+      if (!e.target.closest?.('.block-wrapper')) setActiveBlock(null);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [step]);
 
   // ---------------------------------------------------------------------
   // Step-by-step creator
@@ -942,7 +1013,7 @@ function ArticleEditorBlocks() {
     setTimeout(() => {
       const el = document.getElementById(FIELD_IDS[field]);
       if (el) el.focus({ preventScroll: false });
-    }, 350);
+    }, 450);
   };
 
   // A field stops being marked as soon as the author touches it.
@@ -1100,6 +1171,19 @@ function ArticleEditorBlocks() {
   //               to review unless the president saves them)
   //   'review'        — the president sends it to the others' review
   //   'update-review' — the president saves changes and asks for their review
+  // Published or sent: fade to black with the logo, and the author's list
+  // appears behind it. Not for people who prefer less motion.
+  const [curtain, setCurtain] = useState(null); // { text, up }
+  const lowerCurtain = async (text) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    setCurtain({ text, up: false });
+    await new Promise((resolve) => setTimeout(resolve, 2400));
+  };
+  const raiseCurtain = () => {
+    setCurtain((c) => c && { ...c, up: true });
+    setTimeout(() => setCurtain(null), 800);
+  };
+
   const saveArticle = async (intent) => {
     // A new publication needs its project (step 1) and a title (step 2) even as
     // a draft; publishing needs every step complete plus some content.
@@ -1190,9 +1274,11 @@ function ArticleEditorBlocks() {
         showError(t('editor.blocks.saveFailed', { count: failedCount }));
       }
 
+      let sent = failedCount === 0;
       if (submitForReview) {
         // Shows its own success / error message.
-        await submitForApproval(article_id, { review: presidentReview });
+        const submitted = await submitForApproval(article_id, { review: presidentReview });
+        if (submitted?.error) sent = false;
         if (createdProjectId) {
           try {
             await axiosInstance.post(`${apiUrl}/magazine-project/submit-for-approval/${createdProjectId}`, presidentReview ? { review: true } : {}, authHeader);
@@ -1212,6 +1298,9 @@ function ArticleEditorBlocks() {
       await Promise.all([fetchArticles(), fetchEditorArticles()]);
 
       if (intent === 'publish' || submitForReview || backToReview) {
+        if (sent) {
+          await lowerCurtain(publishNow ? t('editor.status.published') : t('editor.review.statusShort'));
+        }
         // Done: back to the author's list, where the new status shows.
         // (Something in review or published that was edited is in review.)
         if (backToReview && failedCount === 0) {
@@ -1221,6 +1310,7 @@ function ArticleEditorBlocks() {
         }
         resetForm();
         setView('mine');
+        raiseCurtain();
       } else {
         // Keep working on the saved publication: further saves update it.
         setEditingArticle(prev => ({ ...(prev || {}), ...articleResult.data, status_article: targetStatus }));
@@ -1574,9 +1664,9 @@ function ArticleEditorBlocks() {
     || selectedProject.author_id === currentUser?.id_user
     || selectedProject.authors?.some(a => a.id_user === currentUser?.id_user)
   );
-  const publishIssues = [1, 2, 3].map(stepIssue).filter(Boolean);
-  const pendingContent = contentIssue();
-  if (pendingContent) publishIssues.push(pendingContent);
+  const publishIssues = [1, 2, 3, 4]
+    .map((n) => ({ n, message: n === 4 ? contentIssue() : stepIssue(n) }))
+    .filter((issue) => issue.message);
   const completeBlocks = blocks.filter(isBlockComplete).length;
   const saveIntent = status === 'draft' ? 'draft' : 'update';
 
@@ -1703,6 +1793,19 @@ function ArticleEditorBlocks() {
       {mtActions(scope, value, filled)}
     </div>
   );
+  // The same on the dark steps (1 and 2): just ES · EN · EU; it only explains
+  // itself while a version is being written.
+  const langLine = (filled, scope = 'article') => (
+    <div className="pub-lang-bar cine-lang">
+      <LangSwitch value={editLang} onChange={setEditLang} filled={filled} label={t('contentLang.writing', 'Idioma en el que escribes')} />
+      {editLang !== mainLang && (
+        <p className="pub-lang-bar__hint">
+          {t('contentLang.translatingHint', { lang: LANG_NAMES[editLang], defaultValue: 'Escribes la versión en {{lang}}. Lo que dejes vacío se leerá en el original.' })}
+        </p>
+      )}
+      {mtActions(scope, editLang, filled)}
+    </div>
+  );
   // The original, under a field being translated.
   const originalNote = (text) => (hasText(text)
     ? <span className="pub-original">{t('contentLang.original', 'Original')}: {String(text).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}</span>
@@ -1763,24 +1866,58 @@ function ArticleEditorBlocks() {
     </div>
   );
 
+  // A cover on the dark steps: a frame to fill, then the picture with «Cambiar»
+  // and ✕. The file input is always there, for the keyboard too.
+  const coverFrame = ({ id, label, preview, onPick, onRemove }) => (
+    <figure className="cine-figure">
+      <input type="file" id={id} accept="image/*" onChange={onPick} className="cine-file cine-hidden" aria-label={label} />
+      {preview ? (
+        <>
+          <img src={preview} alt={t('editor.coverImage.preview')} />
+          <span className="cine-figure__actions">
+            <label htmlFor={id} className="cine-figure__action">{t('editor.wizard.review.change', 'Cambiar')}</label>
+            <button
+              type="button"
+              className="cine-figure__action cine-figure__action--icon btn-remove-preview-cine"
+              aria-label={t('cine.coverRemove', 'Quitar la portada')}
+              title={t('cine.coverRemove', 'Quitar la portada')}
+              onClick={() => {
+                onRemove();
+                const input = document.getElementById(id);
+                if (input) input.value = '';
+              }}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </span>
+        </>
+      ) : (
+        <label htmlFor={id} className="cine-figure__empty">
+          <Plus size={26} aria-hidden="true" />
+          <span>{t('cine.coverAdd', 'Añade la portada')}</span>
+        </label>
+      )}
+    </figure>
+  );
+
   const stepProject = isEditorialType ? (
     <>
-      {mainLangPicker()}
+      <div className="cine-question cine-in">{mainLangPicker()}</div>
+      <div className="cine-question cine-in" style={{ '--i': 2 }}>
       <p className="pub-step-note">
         {t('editorial.editor.projectNote', 'Estás escribiendo una editorial: no va en ningún proyecto. Se publica en Editorial cuando la aprueban todos los super admins.')}
       </p>
       <button type="button" className="pub-link" onClick={() => setStep(3)}>
         {t('editorial.editor.changeType', 'Cambiar el tipo de publicación')}
       </button>
+      </div>
     </>
   ) : (
     <>
-      {mainLangPicker()}
-      <h3 className="pub-step-subtitle">{t('editor.wizard.projectQuestion', '¿Va en un proyecto?')}</h3>
-      <p className="pub-step-hint">
-        {t('editor.wizard.projectHint', 'Una publicación puede formar parte de un proyecto (una serie, un fanzine, un libro…) o ir suelta. Crea un proyecto nuevo, añádela a uno que ya exista o publícala sin proyecto.')}
-      </p>
-      <div className={`pub-choice-grid pub-choice-grid--3`}>
+      <div className="cine-question cine-in">{mainLangPicker()}</div>
+      <div className="cine-question cine-in" style={{ '--i': 2 }}>
+      <h3 className="pub-step-subtitle" id="pub-project-question">{t('editor.wizard.projectQuestion', '¿Va en un proyecto?')}</h3>
+      <div className="cine-choices" role="group" aria-labelledby="pub-project-question">
         <button
           type="button"
           className={`pub-choice ${projectMode === 'none' ? 'is-selected' : ''}`}
@@ -1791,9 +1928,7 @@ function ArticleEditorBlocks() {
           }}
           aria-pressed={projectMode === 'none'}
         >
-          <FileIcon size={28} />
           <span className="pub-choice__title">{t('editor.wizard.noProject', 'Sin proyecto')}</span>
-          <span className="pub-choice__desc">{t('editor.wizard.noProjectDesc', 'Una publicación suelta, que no pertenece a ningún proyecto.')}</span>
         </button>
         <button
           type="button"
@@ -1802,9 +1937,7 @@ function ArticleEditorBlocks() {
           onClick={() => { setProjectMode('new'); }}
           aria-pressed={projectMode === 'new'}
         >
-          <FolderPlus size={28} />
           <span className="pub-choice__title">{t('editor.wizard.newProject', 'Nuevo proyecto')}</span>
-          <span className="pub-choice__desc">{t('editor.wizard.newProjectDesc', 'Crea un proyecto que contenga esta publicación.')}</span>
         </button>
         <button
           type="button"
@@ -1812,13 +1945,17 @@ function ArticleEditorBlocks() {
           onClick={() => { setProjectMode('existing'); }}
           aria-pressed={projectMode === 'existing'}
         >
-          <FolderOpen size={28} />
           <span className="pub-choice__title">{t('editor.wizard.existingProject', 'Proyecto existente')}</span>
-          <span className="pub-choice__desc">{t('editor.wizard.existingProjectDesc', 'Añade la publicación a un proyecto que ya existe.')}</span>
         </button>
       </div>
+      <p className="cine-note" role="status">
+        {projectMode === 'new' ? t('editor.wizard.newProjectDesc', 'Crea un proyecto que contenga esta publicación.')
+          : projectMode === 'existing' ? t('editor.wizard.existingProjectDesc', 'Añade la publicación a un proyecto que ya existe.')
+          : t('editor.wizard.noProjectDesc', 'Una publicación suelta, que no pertenece a ningún proyecto.')}
+      </p>
 
       {projectMode === 'existing' && (
+        <div className="cine-fields cine-in">
         <div className="form-group pub-field">
           <label htmlFor="pub-project">{t('editor.project.label')}</label>
           <div className="project-selector-row">
@@ -1870,11 +2007,12 @@ function ArticleEditorBlocks() {
             <p className="pub-project-desc">{selectedProject.description_project}</p>
           )}
         </div>
+        </div>
       )}
 
       {projectMode === 'new' && (
-        <div className="pub-new-project">
-          {langBar(projectLangsFilled(wizardProject), editLang, setEditLang, 'wizardProject')}
+        <div className="pub-new-project cine-fields cine-in">
+          {langLine(projectLangsFilled(wizardProject), 'wizardProject')}
           <div className="form-group">
             <label htmlFor="pub-project-title">{t('editor.project.titleLabel')}{langSuffix(editLang)}</label>
             <input
@@ -1923,49 +2061,22 @@ function ArticleEditorBlocks() {
             />
             {translating && originalNote(wizardProject.description_project)}
           </div>
-          <div className="form-group cover-image-group">
-            <label>{t('editor.project.coverLabel')}</label>
-            <div className="cover-image-upload">
-              {wizardProjectCoverPreview ? (
-                <div className="cover-image-preview">
-                  <img src={wizardProjectCoverPreview} alt={t('editor.coverImage.preview')} />
-                  <button
-                    type="button"
-                    className="btn-remove-preview"
-                    onClick={() => { setWizardProjectCoverFile(null); setWizardProjectCoverPreview(null); }}
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <input
-                    type="file"
-                    id="wizard_project_cover"
-                    accept="image/*"
-                    onChange={handleWizardProjectCoverChange}
-                    className="cover-image-input"
-                  />
-                  <label htmlFor="wizard_project_cover" className="cover-image-label">
-                    <Plus size={24} />
-                    <span>{t('editor.coverImage.select')}</span>
-                  </label>
-                </>
-              )}
-            </div>
-          </div>
+          {coverFrame({
+            id: 'wizard_project_cover',
+            label: t('editor.project.coverLabel'),
+            preview: wizardProjectCoverPreview,
+            onPick: handleWizardProjectCoverChange,
+            onRemove: () => { setWizardProjectCoverFile(null); setWizardProjectCoverPreview(null); }
+          })}
         </div>
       )}
-
-      {projectMode === 'none' && (
-        <p className="pub-step-note">{t('editor.wizard.noProjectNote', 'Esta publicación no pertenece a ningún proyecto. Puedes añadirla a uno más adelante.')}</p>
-      )}
+      </div>
     </>
   );
 
   // ---- Step 3: the content type comes first -----------------------------
   const typeChoice = (
-    <fieldset className="pub-fieldset">
+    <fieldset className="pub-fieldset cine-in">
       <legend>{t('editor.wizard.step.typeLong', 'Tipo de contenido')}</legend>
       <div className="pub-type-grid">
         {CONTENT_TYPES.map(({ key, Icon, title }) => {
@@ -1983,14 +2094,14 @@ function ArticleEditorBlocks() {
             disabled={locked}
             title={locked ? t('editorial.editor.typeLocked', 'Pásala a borrador para cambiar entre editorial y otro tipo.') : undefined}
           >
-            <Icon size={22} aria-hidden="true" />
+            <Icon size={26} strokeWidth={1.5} aria-hidden="true" />
             <span className="pub-choice__title">{title}</span>
           </button>
           );
         })}
       </div>
       {/* What the chosen type is. */}
-      <p className="pub-step-hint" role="status">
+      <p className="cine-note" role="status">
         {isEditorialType
           ? t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')
           : CONTENT_TYPES.find((c) => c.key === articleContentType)?.desc}
@@ -2004,7 +2115,7 @@ function ArticleEditorBlocks() {
       {typeChoice}
 
       {projectMode === 'new' && (
-        <fieldset className="pub-fieldset">
+        <fieldset className="pub-fieldset cine-fields cine-in" style={{ '--i': 1 }}>
           <legend>{t('editor.wizard.projectClassification', 'Clasificación del proyecto')}</legend>
           <div className="form-row-2">
             <div className="form-group">
@@ -2056,9 +2167,9 @@ function ArticleEditorBlocks() {
       )}
 
       {usesTags && (
-      <fieldset className="pub-fieldset">
+      <fieldset className="pub-fieldset cine-in" style={{ '--i': 1.4 }}>
         <legend>{t('tags.label', 'Etiquetas')}</legend>
-        <p className="pub-step-hint">
+        <p className="cine-note">
           {t('tags.hint', { min: TAGS_MIN, max: TAGS_MAX, defaultValue: 'Dicen de un vistazo de qué va la publicación. Elige entre {{min}} y {{max}}.' })}
         </p>
         <TagPicker
@@ -2072,6 +2183,7 @@ function ArticleEditorBlocks() {
       )}
 
       {/* An editorial is published in Editorial only: no sections. */}
+      <div className="cine-folds cine-in" style={{ '--i': 2.6 }}>
       {!isEditorialType && (
       <Fold
         title={t('sections.editor.legend', 'Secciones de la revista')}
@@ -2159,84 +2271,47 @@ function ArticleEditorBlocks() {
         </div>
         {fieldErrors.authors && <span className="field-error-msg" role="alert">{fieldErrors.authors}</span>}
       </Fold>
+      </div>
     </>
   );
 
-  // ---- Step 2: cover, title, excerpt -------------------------------------
+  // ---- Step 2: cover, title, excerpt — written on the story's own hero ----
+  const heroProject = projectMode === 'new' ? wizardProject.title_project.trim()
+    : projectMode === 'existing' ? selectedProject?.title_project : '';
   const stepBasics = (
-    <>
-      <div className="form-group full-width cover-image-group">
-        <label>{t('editor.wizard.coverLabel', 'Imagen de portada')}</label>
-        <div className="cover-image-upload">
-          {coverImagePreview ? (
-            <div className="cover-image-preview">
-              <img src={coverImagePreview} alt={t('editor.coverImage.preview')} />
-              <button
-                type="button"
-                className="btn-remove-preview"
-                onClick={() => {
-                  setCoverImageFile(null);
-                  setCoverImagePreview(null);
-                  // The file <input> is only mounted when there's no preview,
-                  // so it may not exist here — guard against a null crash.
-                  const coverInput = document.getElementById('cover');
-                  if (coverInput) coverInput.value = '';
-                }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          ) : (
-            <>
-              <input
-                type="file"
-                id="cover"
-                accept="image/*"
-                onChange={handleCoverImageChange}
-                className="cover-image-input"
-              />
-              <label htmlFor="cover" className="cover-image-label">
-                <Plus size={24} />
-                <span>{t('editor.coverImage.select')}</span>
-              </label>
-            </>
-          )}
-        </div>
-      </div>
+    <div className="cine-hero">
+      <div className="cine-in" style={{ '--i': 0 }}>{langLine(articleLangsFilled)}</div>
 
-      {langBar(articleLangsFilled)}
-
-      <div className="form-group full-width">
-        <label htmlFor="title">
-          {translating ? `${t('editor.wizard.titleLabel', 'Título *').replace(' *', '')}${langSuffix(editLang)}` : t('editor.wizard.titleLabel', 'Título *')}
-        </label>
-        <input
-          type="text"
+      <div className="cine-band cine-in" style={{ '--i': 1 }}>
+        {heroProject && (
+          <span className="cine-band__project">{t('article.projectLabel', { title: heroProject, defaultValue: 'Proyecto: {{title}}' })}</span>
+        )}
+        <GrowingText
+          line
           id="title"
           name="title_article"
           lang={editLang}
           value={translating ? trOf(formData.translations_article, editLang, 'title') : formData.title_article}
           onChange={translating ? (e) => setArticleTr('title', e.target.value) : handleInputChange}
-          placeholder={translating ? formData.title_article : t('editor.title.placeholder')}
-          className={fieldErrors.title_article ? 'input-error' : ''}
+          placeholder={(translating && formData.title_article) || t('cine.titlePlaceholder', 'Escribe el título')}
+          className={`cine-write--title ${fieldErrors.title_article ? 'input-error' : ''}`}
+          aria-label={`${t('editor.wizard.titleLabel', 'Título *').replace(' *', '')}${langSuffix(editLang)}`}
+          aria-required={!translating}
           aria-invalid={!!fieldErrors.title_article}
         />
         {translating && originalNote(formData.title_article)}
         {fieldErrors.title_article && <span className="field-error-msg" role="alert">{fieldErrors.title_article}</span>}
-      </div>
-
-      <div className="form-group full-width">
-        <label htmlFor="subtitle">{t('editor.wizard.subtitleLabel', 'Subtítulo (opcional)')}{langSuffix(editLang)}</label>
-        <input
-          type="text"
+        <GrowingText
+          line
           id="subtitle"
           name="subtitle_article"
           lang={editLang}
           maxLength={SUBTITLE_MAX}
           value={translating ? trOf(formData.translations_article, editLang, 'subtitle') : (formData.subtitle_article || '')}
           onChange={translating ? (e) => setArticleTr('subtitle', e.target.value) : handleInputChange}
-          placeholder={translating ? formData.subtitle_article : t('editor.subtitle.placeholder', 'Una línea bajo el título')}
-          className={fieldErrors.subtitle_article ? 'input-error' : ''}
+          placeholder={(translating && formData.subtitle_article) || t('editor.wizard.subtitleLabel', 'Subtítulo (opcional)')}
+          className={`cine-write--subtitle ${fieldErrors.subtitle_article ? 'input-error' : ''}`}
+          aria-label={`${t('editor.wizard.subtitleLabel', 'Subtítulo (opcional)')}${langSuffix(editLang)}`}
           aria-invalid={!!fieldErrors.subtitle_article}
         />
         <span className="pub-count">{(translating ? trOf(formData.translations_article, editLang, 'subtitle') : (formData.subtitle_article || '')).length}/{SUBTITLE_MAX}</span>
@@ -2244,37 +2319,61 @@ function ArticleEditorBlocks() {
         {fieldErrors.subtitle_article && <span className="field-error-msg" role="alert">{fieldErrors.subtitle_article}</span>}
       </div>
 
-      <div className="form-group full-width">
-        <label htmlFor="excerpt">{t('editor.wizard.excerptLabel', 'Extracto')}{langSuffix(editLang)}</label>
-        <textarea
-          id="excerpt"
-          name="excerpt_article"
-          lang={editLang}
-          value={translating ? trOf(formData.translations_article, editLang, 'excerpt') : formData.excerpt_article}
-          onChange={translating ? (e) => setArticleTr('excerpt', e.target.value) : handleInputChange}
-          rows="3"
-          placeholder={translating ? formData.excerpt_article : t('editor.excerpt.placeholder')}
-          className={fieldErrors.excerpt_article ? 'input-error' : ''}
-          aria-invalid={!!fieldErrors.excerpt_article}
-        />
-        {translating && originalNote(formData.excerpt_article)}
+      <div className="cine-body cine-in" style={{ '--i': 2.4 }}>
+        <div>
+          <GrowingText
+            id="excerpt"
+            name="excerpt_article"
+            lang={editLang}
+            value={translating ? trOf(formData.translations_article, editLang, 'excerpt') : (formData.excerpt_article || '')}
+            onChange={translating ? (e) => setArticleTr('excerpt', e.target.value) : handleInputChange}
+            placeholder={(translating && formData.excerpt_article) || t('cine.excerptPlaceholder', 'Un par de frases que inviten a leer. Salen en la portada y en las tarjetas.')}
+            className={`cine-write--excerpt ${fieldErrors.excerpt_article ? 'input-error' : ''}`}
+            aria-label={`${t('editor.wizard.excerptLabel', 'Extracto')}${langSuffix(editLang)}`}
+            aria-invalid={!!fieldErrors.excerpt_article}
+          />
+          {translating && originalNote(formData.excerpt_article)}
         {fieldErrors.excerpt_article && <span className="field-error-msg" role="alert">{fieldErrors.excerpt_article}</span>}
+        </div>
+        {coverFrame({
+          id: 'cover',
+          label: t('editor.wizard.coverLabel', 'Imagen de portada'),
+          preview: coverImagePreview,
+          onPick: handleCoverImageChange,
+          onRemove: () => { setCoverImageFile(null); setCoverImagePreview(null); }
+        })}
       </div>
-    </>
+    </div>
   );
 
   // ---- Step 4: content ---------------------------------------------------
+  const usesBlocks = ['regular', 'editorial'].includes(articleContentType);
+  const ADD_BLOCKS = [
+    { type: 'text', Icon: FileText, label: t('editor.blocks.textLabel', 'Texto') },
+    { type: 'image', Icon: ImageIcon, label: t('editor.blocks.imageLabel', 'Imagen') },
+    { type: 'iframe', Icon: Video, label: t('cine.blockVideo', 'Vídeo') }
+  ];
+  const addOpen = adding || blocks.length === 0;
+  // The story's title, at the head of the sheet, in the language being written.
+  const heroTitle = (translating && trOf(formData.translations_article, editLang, 'title')) || formData.title_article;
   const stepContent = (
     <>
-      <p className="pub-step-hint">
+      <div className="cine-in">
+      {usesBlocks || articleContentType === 'microperfil' ? langLine(articleLangsFilled) : null}
+      <p className="cine-note cine-kind">
         {CONTENT_TYPES.find(c => c.key === articleContentType)?.title}
         {' · '}
         <button type="button" className="pub-link" onClick={() => setStep(3)}>
           {t('editor.wizard.changeType', 'Cambiar tipo')}
         </button>
       </p>
+      </div>
       {fieldErrors.content && <span className="field-error-msg" role="alert">{fieldErrors.content}</span>}
-      <div className={`form-group full-width pub-content ${fieldErrors.content ? 'has-error' : ''}`}>
+      {/* A white sheet to write on; the comic's editor is already dark. */}
+      <div
+        className={`pub-content cine-in ${articleContentType === 'cómic' ? 'cine-wide' : 'cine-paper'} ${usesBlocks ? 'cine-paper--story' : ''} ${fieldErrors.content ? 'has-error' : ''}`}
+        style={{ '--i': 1 }}
+      >
         {articleContentType === 'cómic' ? (
           // H-Scroll Editor for Comics
           <HScrollEditor
@@ -2311,59 +2410,70 @@ function ArticleEditorBlocks() {
         ) : articleContentType === 'microperfil' ? (
           // Dedicated micro-perfil UI (single image + caption + optional audio);
           // its captions in English / Basque too (and the translator).
-          <>
-            {langBar(articleLangsFilled)}
-            <MicroPerfilEditor
-              block={blocks[0]}
-              onChange={(newBlock) => setBlocks([newBlock])}
-              onUploadImage={uploadBlockImage}
-              onUploadAudio={uploadPanelAudio}
-              lang={editLang}
-              mainLang={mainLang}
-            />
-          </>
+          <MicroPerfilEditor
+            block={blocks[0]}
+            onChange={(newBlock) => setBlocks([newBlock])}
+            onUploadImage={uploadBlockImage}
+            onUploadAudio={uploadPanelAudio}
+            lang={editLang}
+            mainLang={mainLang}
+          />
         ) : (
           // Regular Block Editor for non-comic articles
           <>
-            {langBar(articleLangsFilled)}
-            <div className="blocks-container">
-              {blocks.map((block) => (
-                <div key={block.id_block || block.tempId} className="block-wrapper">
-                  {block.block_type === 'text' && (
-                    <TextBlock block={block} onUpdate={handleBlockUpdate} onDelete={handleBlockDelete} isEditing={true} lang={editLang} mainLang={mainLang} />
-                  )}
-                  {block.block_type === 'image' && (
-                    <ImageBlock
-                      block={block}
-                      onUpdate={handleBlockUpdate}
-                      onDelete={handleBlockDelete}
-                      onUploadImage={uploadBlockImage}
-                      isEditing={true}
-                      lang={editLang}
-                      mainLang={mainLang}
-                    />
-                  )}
-                  {block.block_type === 'iframe' && (
-                    <IframeBlock block={block} onUpdate={handleBlockUpdate} onDelete={handleBlockDelete} isEditing={true} />
-                  )}
-                </div>
-              ))}
-            </div>
+            {heroTitle && <p className="cine-paper__title" lang={editLang}>{heroTitle}</p>}
+            {blocks.length > 0 && (
+              <div className="story-blocks">
+                {blocks.map((block, index) => {
+                  const shared = {
+                    block,
+                    onUpdate: handleBlockUpdate,
+                    onDelete: handleBlockDelete,
+                    onMove: (by) => moveBlock(index, by),
+                    first: index === 0,
+                    last: index === blocks.length - 1
+                  };
+                  const activate = () => setActiveBlock(blockKey(block));
+                  return (
+                    <div
+                      key={blockKey(block)}
+                      className={`block-wrapper ${activeBlock === blockKey(block) ? 'is-active' : ''}`}
+                      onPointerDown={activate}
+                      onFocus={activate}
+                    >
+                      {block.block_type === 'text' && <TextBlock {...shared} lang={editLang} mainLang={mainLang} />}
+                      {block.block_type === 'image' && <ImageBlock {...shared} onUploadImage={uploadBlockImage} lang={editLang} mainLang={mainLang} />}
+                      {block.block_type === 'iframe' && <IframeBlock {...shared} />}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
-            {/* Add Block Buttons */}
-            <div className="add-block-buttons">
-              <button type="button" className="btn-add-block" onClick={() => addBlock('text')}>
-                <FileText size={20} />
-                {t('editor.blocks.addText')}
-              </button>
-              <button type="button" className="btn-add-block" onClick={() => addBlock('image')}>
-                <ImageIcon size={20} />
-                {t('editor.blocks.addImage')}
-              </button>
-              <button type="button" className="btn-add-block" onClick={() => addBlock('iframe')}>
-                <Video size={20} />
-                {t('editor.blocks.addIframe')}
-              </button>
+            {/* One «+» that opens what can be added; open on an empty sheet. */}
+            <div className={`cine-add ${addOpen ? 'is-open' : ''}`}>
+              {blocks.length > 0 && (
+                <button
+                  type="button"
+                  className="cine-add__plus"
+                  onClick={() => setAdding((v) => !v)}
+                  aria-expanded={adding}
+                  aria-label={t('cine.addBlock', 'Añadir')}
+                  title={t('cine.addBlock', 'Añadir')}
+                >
+                  <Plus size={24} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              )}
+              {addOpen && (
+                <div className="cine-add__options" role="group" aria-label={t('cine.addBlock', 'Añadir')}>
+                  {ADD_BLOCKS.map(({ type, Icon, label }) => (
+                    <button key={type} type="button" className="btn-add-block" onClick={() => addBlock(type)}>
+                      <Icon size={24} strokeWidth={1.5} aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -2371,7 +2481,7 @@ function ArticleEditorBlocks() {
     </>
   );
 
-  // ---- Step 6: review + publish ------------------------------------------
+  // ---- Step 5: the finished cover, and publish ---------------------------
   const reviewProjectName = projectMode === 'new'
     ? t('editor.wizard.review.newProject', { title: wizardProject.title_project || '—', defaultValue: '{{title}} (nuevo)' })
     : selectedProject?.title_project || t('editor.project.noProject');
@@ -2391,160 +2501,157 @@ function ArticleEditorBlocks() {
     ? (editorArticles.find((a) => a.id_article === editingArticle?.id_article)?.review_state || editingArticle?.review_state || null)
     : null;
 
+  // The main action, in the bar at the bottom like «Siguiente» on the others.
+  const publishIntent = status === 'draft' ? 'publish' : 'update';
+  const finalLabel = saving
+    ? t('editor.saving')
+    : status === 'draft'
+    ? publishLabel
+    : canPublishDirectly
+    ? t('editor.wizard.saveChanges', 'Guardar cambios')
+    : t('editorial.editor.saveAndReview', 'Guardar y volver a revisión');
+  const authorNames = formData.authors.map((id) => getAuthorDetails(id)?.name_user).filter(Boolean).join(', ');
+  const reviewRow = (label, value, n) => (
+    <div className="pub-review__row">
+      <dt>{label}</dt>
+      <dd>
+        <span>{value}</span>
+        {n && (
+          <button type="button" className="pub-link" onClick={() => setStep(n)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
+        )}
+      </dd>
+    </div>
+  );
+
   const stepReview = (
     <div className="pub-review">
-      <dl className="pub-review__list">
-        <dt>{t('editor.wizard.review.project', 'Proyecto')}</dt>
-        <dd>
-          {reviewProjectName}
-          <button type="button" className="pub-link" onClick={() => setStep(1)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
-        </dd>
-        <dt>{t('editor.wizard.step.typeLong', 'Tipo de contenido')}</dt>
-        <dd>
-          {CONTENT_TYPES.find(c => c.key === articleContentType)?.title}
-          <button type="button" className="pub-link" onClick={() => setStep(3)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
-        </dd>
-        {usesTags && (
-          <>
-            <dt>{t('tags.label', 'Etiquetas')}</dt>
-            <dd>
-              {articleLabelNames(formData, t).join(', ') || '—'}
-              <button type="button" className="pub-link" onClick={() => setStep(3)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
-            </dd>
-          </>
-        )}
-        <dt>{t('sections.review.label', 'Secciones')}</dt>
-        {isEditorialType ? (
-          <dd>{t('editorial.editor.reviewSection', 'Editorial (Más › Editorial)')}</dd>
-        ) : (
-        <dd>
-          {sectionList(formData.sections, sectionCatalog, t('sections.review.none', 'Solo «Artículos»'))}
-          {!isSuperAdmin && formData.sections.length > 0 && !sameSections(formData.sections, editingArticle ? sectionsOf(editingArticle) : []) && (
-            <> · {t('sections.review.pending', 'pendiente de aprobación')}</>
-          )}
-          <button type="button" className="pub-link" onClick={() => setStep(3)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
-        </dd>
-        )}
-        <dt>{t('editor.authors.label')}</dt>
-        <dd>{formData.authors.map(id => getAuthorDetails(id)?.name_user).filter(Boolean).join(', ') || '—'}</dd>
-        <dt>{t('contentLang.reviewLabel', 'Idiomas')}</dt>
-        <dd>
-          {articleLangsFilled.map((l) => LANG_NAMES[l]).join(', ') || LANG_NAMES[mainLang]}
-          {articleLangsFilled.length > 1 && ` · ${t('contentLang.original', 'Original')}: ${LANG_NAMES[mainLang]}`}
-          <button type="button" className="pub-link" onClick={() => setStep(1)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
-        </dd>
-        <dt>{t('editor.wizard.titleLabel', 'Título *').replace(' *', '')}</dt>
-        <dd>
-          {formData.title_article || '—'}
-          {formData.subtitle_article && <span className="pub-review__subtitle">{formData.subtitle_article}</span>}
-          <button type="button" className="pub-link" onClick={() => setStep(2)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
-        </dd>
-        <dt>{t('editor.wizard.coverLabel', 'Imagen de portada')}</dt>
-        <dd>
-          {coverImagePreview
-            ? <img src={coverImagePreview} alt="" className="pub-review__cover" />
-            : t('editor.wizard.review.noCover', 'Sin portada')}
-        </dd>
-        <dt>{t('editor.wizard.step.content', 'Contenido')}</dt>
-        <dd>
-          {reviewContent}
-          <button type="button" className="pub-link" onClick={() => setStep(4)}>{t('editor.wizard.review.change', 'Cambiar')}</button>
-        </dd>
-        <dt>{t('editor.status.label')}</dt>
-        <dd>
-          <span className={`status status-${status}`}>{statusLabel(status)}</span>
-          {reviewState && (
-            <span className="pub-review__approvals">
-              {t('review.progress', { count: reviewState.count, total: reviewState.total, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })}
-              {reviewState.approvers?.length > 0 && (
-                <> · {reviewState.approvers.map((a) => `${a.name_user}${a.approved ? ' ✓' : ''}`).join(', ')}</>
-              )}
-            </span>
-          )}
-        </dd>
-      </dl>
-
-      {publishIssues.length > 0 && (
-        <div className="pub-review__issues" role="status">
-          <AlertCircle size={18} />
-          <div>
-            <strong>{t('editor.wizard.review.issuesTitle', 'Antes de publicar:')}</strong>
-            <ul>{publishIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+      {/* As it will open the magazine: cover, project, title, subtitle, names. */}
+      <div className={`cine-poster ${coverImagePreview ? '' : 'is-bare'}`}>
+        {coverImagePreview && (
+          <div className="cine-poster__cover" aria-hidden="true">
+            <img src={coverImagePreview} alt="" className="cine-poster__img" />
           </div>
+        )}
+        <div className="cine-poster__text">
+          {heroProject && (
+            <span className="cine-band__project cine-in" style={{ '--i': 1.2 }}>{t('article.projectLabel', { title: heroProject, defaultValue: 'Proyecto: {{title}}' })}</span>
+          )}
+          <p className="cine-poster__title cine-in" style={{ '--i': 1.8 }} lang={mainLang}>{formData.title_article || '—'}</p>
+          {formData.subtitle_article && (
+            <p className="cine-poster__subtitle cine-in" style={{ '--i': 2.6 }} lang={mainLang}>{formData.subtitle_article}</p>
+          )}
+          <p className="cine-poster__by cine-in" style={{ '--i': 3.3 }}>
+            {authorNames && <span>{authorNames}</span>}
+            <button type="button" className="pub-link" onClick={() => setStep(2)}>
+              {coverImagePreview
+                ? t('cine.changeCover', 'Cambiar portada y título')
+                : `${t('editor.wizard.review.noCover', 'Sin portada')} · ${t('cine.coverAdd', 'Añade la portada')}`}
+            </button>
+          </p>
         </div>
-      )}
+      </div>
 
-      {/* An editorial goes in the hero only if a super admin puts it there
-          (Admin › Portada). */}
-      {!isEditorialType && (
-      <label className="checkbox-label">
-        <input
-          type="checkbox"
-          name="featured_article"
-          checked={!!formData.featured_article}
-          onChange={handleInputChange}
-        />
-        <span>{t('editor.featured.label')}</span>
-      </label>
-      )}
-
-      {/* Who publishes it (back-end utils/review.js): every super admin
-          approves it — the president publishes directly. */}
-      <p className="pub-step-note">
-        {canPublishDirectly
-          ? t('review.editor.notePresident2', 'Como presidencia, puedes publicarlo directamente o enviarlo a revisión para que lo aprueben antes los demás super admins (tu aprobación ya cuenta).')
-          : status === 'published'
-          ? t('review.editor.notePublished', 'Si guardas cambios, vuelve a revisión y deja de verse hasta que lo aprueben de nuevo todos los super admins.')
-          : status === 'pending_approval'
-          ? t('review.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarlo de nuevo.')
-          : t('review.editor.noteDraft', 'Todo lo que se publica en la revista lo aprueban antes todos los super admins.')}
-      </p>
-
-      {status === 'draft' && (
-        <p className="pub-step-note">{t('editor.wizard.review.draftNote', 'La publicación se guarda como borrador hasta que la publiques.')}</p>
-      )}
-
-      <div className="pub-review__actions">
-        {editingArticle?.id_article && status === 'published' ? (
-          <button type="button" className="pub-btn pub-btn--ghost" onClick={() => openPublishedInNewTab(editingArticle.id_article)} title={t('editor.viewArticleHint', 'Abre el artículo publicado, tal como lo ven los lectores')}>
-            <ExternalLink size={18} />
-            <span>{t('editor.viewArticle', 'Ver artículo')}</span>
-          </button>
-        ) : editingArticle?.id_article ? (
-          <button type="button" className="pub-btn pub-btn--ghost" onClick={handlePreviewDraft} title={t('editor.previewDraftHint')}>
-            <Eye size={18} />
-            <span>{t('editor.previewDraft')}</span>
-          </button>
-        ) : (
-          <span className="pub-review__preview-hint">{t('editor.wizard.review.previewNeedsSave', 'Guarda el borrador para ver la vista previa.')}</span>
+      <div className="cine-final cine-in" style={{ '--i': 4 }}>
+        {/* What's missing, in one line: each thing takes you to its step. */}
+        {publishIssues.length > 0 && (
+          <p className="pub-review__issues" role="status">
+            <AlertCircle size={18} aria-hidden="true" />
+            <span>
+              {t('editor.wizard.review.issuesTitle', 'Antes de publicar:')}{' '}
+              {publishIssues.map(({ n, message }, i) => (
+                <span key={message}>
+                  {i > 0 && ' · '}
+                  <button type="button" className="pub-link" onClick={() => setStep(n)}>{message}</button>
+                </span>
+              ))}
+            </span>
+          </p>
         )}
 
-        {status === 'draft' ? (
-          <>
+        <dl className="pub-review__list">
+          {!isEditorialType && reviewRow(t('editor.wizard.review.project', 'Proyecto'), reviewProjectName, 1)}
+          {reviewRow(t('editor.wizard.step.typeLong', 'Tipo de contenido'), CONTENT_TYPES.find((c) => c.key === articleContentType)?.title, 3)}
+          {usesTags && reviewRow(t('tags.label', 'Etiquetas'), articleLabelNames(formData, t).join(', ') || '—', 3)}
+          {isEditorialType
+            ? reviewRow(t('sections.review.label', 'Secciones'), t('editorial.editor.reviewSection', 'Editorial (Más › Editorial)'))
+            : reviewRow(t('sections.review.label', 'Secciones'), (
+              <>
+                {sectionList(formData.sections, sectionCatalog, t('sections.review.none', 'Solo «Artículos»'))}
+                {!isSuperAdmin && formData.sections.length > 0 && !sameSections(formData.sections, editingArticle ? sectionsOf(editingArticle) : []) && (
+                  <> · {t('sections.review.pending', 'pendiente de aprobación')}</>
+                )}
+              </>
+            ), 3)}
+          {reviewRow(t('editor.authors.label'), authorNames || '—', 3)}
+          {reviewRow(t('contentLang.reviewLabel', 'Idiomas'), (
+            <>
+              {articleLangsFilled.map((l) => LANG_NAMES[l]).join(', ') || LANG_NAMES[mainLang]}
+              {articleLangsFilled.length > 1 && ` · ${t('contentLang.original', 'Original')}: ${LANG_NAMES[mainLang]}`}
+            </>
+          ), 1)}
+          {reviewRow(t('editor.wizard.step.content', 'Contenido'), reviewContent, 4)}
+          {reviewRow(t('editor.status.label'), (
+            <>
+              {statusLabel(status)}
+              {reviewState && (
+                <span className="pub-review__approvals">
+                  {t('review.progress', { count: reviewState.count, total: reviewState.total, defaultValue: 'Aprobaciones: {{count}} de {{total}} super admins' })}
+                  {reviewState.approvers?.length > 0 && (
+                    <> · {reviewState.approvers.map((a) => `${a.name_user}${a.approved ? ' ✓' : ''}`).join(', ')}</>
+                  )}
+                </span>
+              )}
+            </>
+          ))}
+        </dl>
+
+        {/* An editorial goes in the hero only if a super admin puts it there
+            (Admin › Portada). */}
+        {!isEditorialType && (
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              name="featured_article"
+              checked={!!formData.featured_article}
+              onChange={handleInputChange}
+            />
+            <span>{t('editor.featured.label')}</span>
+          </label>
+        )}
+
+        {/* Who publishes it (back-end utils/review.js): every super admin
+            approves it — the president publishes directly. */}
+        <p className="cine-note">
+          {canPublishDirectly
+            ? t('review.editor.notePresident2', 'Como presidencia, puedes publicarlo directamente o enviarlo a revisión para que lo aprueben antes los demás super admins (tu aprobación ya cuenta).')
+            : status === 'published'
+            ? t('review.editor.notePublished', 'Si guardas cambios, vuelve a revisión y deja de verse hasta que lo aprueben de nuevo todos los super admins.')
+            : status === 'pending_approval'
+            ? t('review.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarlo de nuevo.')
+            : t('review.editor.noteDraft', 'Todo lo que se publica en la revista lo aprueban antes todos los super admins.')}
+          {status === 'draft' && ` ${t('editor.wizard.review.draftNote', 'La publicación se guarda como borrador hasta que la publiques.')}`}
+          {!editingArticle?.id_article && ` ${t('editor.wizard.review.previewNeedsSave', 'Guarda el borrador para ver la vista previa.')}`}
+        </p>
+
+        {/* The other actions; the main one is in the bar at the bottom. */}
+        <div className="pub-review__actions">
+          {editingArticle?.id_article && (status === 'published' ? (
+            <button type="button" className="pub-btn pub-btn--ghost" onClick={() => openPublishedInNewTab(editingArticle.id_article)} title={t('editor.viewArticleHint', 'Abre el artículo publicado, tal como lo ven los lectores')}>
+              <ExternalLink size={18} />
+              <span>{t('editor.viewArticle', 'Ver artículo')}</span>
+            </button>
+          ) : (
+            <button type="button" className="pub-btn pub-btn--ghost" onClick={handlePreviewDraft} title={t('editor.previewDraftHint')}>
+              <Eye size={18} />
+              <span>{t('editor.previewDraft')}</span>
+            </button>
+          ))}
+          {status === 'draft' ? (
             <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('draft')} disabled={saving}>
               <Save size={18} />
               <span>{saving ? t('editor.saving') : t('editor.project.saveDraftButton')}</span>
             </button>
-            {/* The president chooses: publish it, or have the other super
-                admins review it first. */}
-            {canPublishDirectly && (
-              <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('review')} disabled={saving || publishIssues.length > 0} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
-                <UserCheck size={18} />
-                <span>{t('editor.wizard.submitReview', 'Enviar a revisión')}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="pub-btn pub-btn--primary"
-              onClick={() => saveArticle('publish')}
-              disabled={saving || publishIssues.length > 0}
-            >
-              <Send size={18} />
-              <span>{publishLabel}</span>
-            </button>
-          </>
-        ) : (
-          <>
+          ) : (
             <button type="button" className="pub-btn pub-btn--ghost" onClick={() => handleRevertToDraft(editingArticle)} disabled={saving}>
               <Undo2 size={18} />
               <span>
@@ -2553,33 +2660,28 @@ function ArticleEditorBlocks() {
                   : t('editor.mine.revert', 'Pasar a borrador')}
               </span>
             </button>
-            {status === 'pending_approval' && canPublishDirectly && (
-              <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('publish')} disabled={saving || publishIssues.length > 0}>
-                <Send size={18} />
-                <span>{t('editor.wizard.publish', 'Publicar')}</span>
-              </button>
-            )}
-            {/* The president: save the changes published, or ask for the
-                others' review of them. */}
-            {canPublishDirectly && status === 'published' && (
-              <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('update-review')} disabled={saving || publishIssues.length > 0} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
-                <UserCheck size={18} />
-                <span>{t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="pub-btn pub-btn--primary"
-              onClick={() => saveArticle('update')}
-              disabled={saving || publishIssues.length > 0}
-            >
-              <Save size={18} />
-              <span>{saving ? t('editor.saving') : !canPublishDirectly
-                ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')
-                : t('editor.wizard.saveChanges', 'Guardar cambios')}</span>
+          )}
+          {/* The president chooses: publish it, or have the other super admins
+              review it first. */}
+          {canPublishDirectly && status === 'draft' && (
+            <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('review')} disabled={saving || publishIssues.length > 0} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
+              <UserCheck size={18} />
+              <span>{t('editor.wizard.submitReview', 'Enviar a revisión')}</span>
             </button>
-          </>
-        )}
+          )}
+          {canPublishDirectly && status === 'pending_approval' && (
+            <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('publish')} disabled={saving || publishIssues.length > 0}>
+              <Send size={18} />
+              <span>{t('editor.wizard.publish', 'Publicar')}</span>
+            </button>
+          )}
+          {canPublishDirectly && status === 'published' && (
+            <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('update-review')} disabled={saving || publishIssues.length > 0} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
+              <UserCheck size={18} />
+              <span>{t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')}</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -2602,7 +2704,16 @@ function ArticleEditorBlocks() {
   ];
 
   return (
-    <div className="article-editor-blocks">
+    <div className={`article-editor-blocks ${view === 'wizard' ? 'is-cine' : ''}`} style={{ '--cine-dir': leaving ? Math.sign(step - stage.n) : stage.dir }}>
+      {/* The cover stays behind the whole process; in full on its step. */}
+      {view === 'wizard' && (
+        <>
+          <div className={`cine-backdrop ${step === 5 ? 'is-off' : coverImagePreview && step === 2 ? 'is-strong' : ''}`} aria-hidden="true">
+            {coverImagePreview && <div key={coverImagePreview} className="cine-backdrop__img" style={{ backgroundImage: `url("${coverImagePreview}")` }} />}
+          </div>
+          <div className="cine-line" aria-hidden="true"><span style={{ transform: `scaleX(${step / TOTAL_STEPS})` }} /></div>
+        </>
+      )}
       <div className="editor-container pub-editor">
         <header className="pub-editor-header">
           {/* Top-right toolbar: switch between the creator and "Mis
@@ -2653,7 +2764,7 @@ function ArticleEditorBlocks() {
             </button>
           </div>
 
-          <h1 className="pub-editor-title">
+          <h1 className={`pub-editor-title ${view === 'wizard' ? 'cine-hidden' : ''}`}>
             {view === 'mine'
               ? t('editor.mine.title', 'Mis publicaciones')
               : editingArticle ? t('editor.title.edit') : t('editor.title.create')}
@@ -2705,21 +2816,25 @@ function ArticleEditorBlocks() {
               </div>
             )}
 
-            <section className="pub-step-panel" aria-labelledby="pub-step-title">
-              <div className="pub-step-heading">
-                <span className="pub-step-eyebrow">
-                  {t('editor.wizard.stepOf', { n: step, total: TOTAL_STEPS, defaultValue: 'Paso {{n}} de {{total}}' })}
+            <section
+              key={stage.n}
+              className={`pub-step-panel cine-stage cine-stage--${stage.n} ${leaving ? 'is-leaving' : ''}`}
+              aria-labelledby="pub-step-title"
+            >
+              <div className="cine-hidden">
+                <span>
+                  {t('editor.wizard.stepOf', { n: stage.n, total: TOTAL_STEPS, defaultValue: 'Paso {{n}} de {{total}}' })}
                 </span>
-                <h2 id="pub-step-title" className="pub-step-title">{STEPS[step - 1].long}</h2>
+                <h2 id="pub-step-title">{STEPS[stage.n - 1].long}</h2>
               </div>
-              {step === 1 && stepProject}
-              {step === 2 && stepBasics}
-              {step === 3 && stepClassification}
-              {step === 4 && stepContent}
-              {step === 5 && stepReview}
+              {stage.n === 1 && stepProject}
+              {stage.n === 2 && stepBasics}
+              {stage.n === 3 && stepClassification}
+              {stage.n === 4 && stepContent}
+              {stage.n === 5 && stepReview}
             </section>
 
-            <div className="pub-wizard-footer">
+            <div className={`pub-wizard-footer ${step === TOTAL_STEPS ? 'is-final' : ''}`}>
               <div className="pub-wizard-footer__side">
                 {step > 1 && (
                   <button type="button" className="pub-btn pub-btn--ghost" onClick={goPrev}>
@@ -2745,6 +2860,17 @@ function ArticleEditorBlocks() {
                   <button type="button" className="pub-btn pub-btn--primary" onClick={goNext}>
                     <span>{t('editor.wizard.next', 'Siguiente')}</span>
                     <ChevronRight size={18} />
+                  </button>
+                )}
+                {step === TOTAL_STEPS && (
+                  <button
+                    type="button"
+                    className="pub-btn pub-btn--primary"
+                    onClick={() => saveArticle(publishIntent)}
+                    disabled={saving || publishIssues.length > 0}
+                  >
+                    {publishIntent === 'publish' ? <Send size={18} /> : <Save size={18} />}
+                    <span>{finalLabel}</span>
                   </button>
                 )}
               </div>
@@ -3102,6 +3228,13 @@ function ArticleEditorBlocks() {
               </button>
             </div>
           </div>
+        </div>
+      , document.body)}
+      {/* Published or sent (lowerCurtain). */}
+      {curtain && createPortal(
+        <div className={`cine-curtain ${curtain.up ? 'is-up' : ''}`} role="status">
+          <img src="/LogoLaRabiaWhite.png" alt="La Rabia" className="cine-curtain__logo" />
+          <p className="cine-curtain__text">{curtain.text}</p>
         </div>
       , document.body)}
     </div>
