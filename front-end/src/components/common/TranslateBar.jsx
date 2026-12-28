@@ -7,6 +7,9 @@
 // ES when a version exists. The parent builds and applies the translation:
 // onTranslate(source, target, onProgress) — it fills only EMPTY fields.
 // `made`: that language's version was just translated (the review note).
+// `cine`: on the dark steps (the workshops' editor) — the creator's own line
+// (CreatorCine.css, .cine-lang): just ES · EN · EU, which only explains itself
+// while a version is being written.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Languages } from 'lucide-react';
@@ -14,7 +17,7 @@ import LangSwitch from './LangSwitch';
 import { LANG_NAMES } from '../../utils/contentLang';
 import './TranslateBar.css';
 
-function TranslateBar({ value, onChange, filled = [], onTranslate, made = false, hint, idPrefix = 'tr' }) {
+function TranslateBar({ value, onChange, filled = [], onTranslate, made = false, hint, idPrefix = 'tr', cine = false }) {
   const { t } = useTranslation();
   const [pct, setPct] = useState(null);
   const sources = value === 'es' ? filled.filter((l) => l !== 'es') : (filled.includes('es') ? ['es'] : []);
@@ -29,19 +32,25 @@ function TranslateBar({ value, onChange, filled = [], onTranslate, made = false,
     }
   };
 
+  const css = cine
+    ? { bar: 'pub-lang-bar cine-lang', hint: 'pub-lang-bar__hint', mt: 'pub-mt', btn: 'pub-mt__btn', mtHint: 'pub-mt__hint' }
+    : { bar: 'tr-bar', hint: 'tr-bar__hint', mt: 'tr-bar__mt', btn: 'tr-bar__btn', mtHint: 'tr-bar__mt-hint' };
+
   return (
-    <div className="tr-bar" id={`${idPrefix}-bar`}>
-      <span className="tr-bar__label">{t('contentLang.writing', 'Idioma en el que escribes')}</span>
+    <div className={css.bar} id={`${idPrefix}-bar`}>
+      {!cine && <span className="tr-bar__label">{t('contentLang.writing', 'Idioma en el que escribes')}</span>}
       <LangSwitch value={value} onChange={onChange} filled={filled} label={t('contentLang.writing', 'Idioma en el que escribes')} />
-      <p className="tr-bar__hint">
-        {hint || (value === 'es'
-          ? t('contentLang.originalHint', 'El original, en castellano. Si quieres, añade la versión en inglés o en euskera: lo que dejes vacío se leerá en castellano.')
-          : t('contentLang.translatingHint', { lang: LANG_NAMES[value], defaultValue: 'Escribes la versión en {{lang}}. Lo que dejes vacío se leerá en el original.' }))}
-      </p>
+      {(!cine || value !== 'es') && (
+        <p className={css.hint}>
+          {hint || (value === 'es'
+            ? t('contentLang.originalHint', 'El original, en castellano. Si quieres, añade la versión en inglés o en euskera: lo que dejes vacío se leerá en castellano.')
+            : t('contentLang.translatingHint', { lang: LANG_NAMES[value], defaultValue: 'Escribes la versión en {{lang}}. Lo que dejes vacío se leerá en el original.' }))}
+        </p>
+      )}
       {onTranslate && sources.length > 0 && (
-        <div className="tr-bar__mt">
+        <div className={css.mt}>
           {sources.map((src) => (
-            <button key={src} type="button" className="tr-bar__btn" onClick={() => run(src)} disabled={pct !== null}>
+            <button key={src} type="button" className={css.btn} onClick={() => run(src)} disabled={pct !== null}>
               <Languages size={16} aria-hidden="true" />
               <span>
                 {pct !== null
@@ -52,7 +61,7 @@ function TranslateBar({ value, onChange, filled = [], onTranslate, made = false,
               </span>
             </button>
           ))}
-          <p className="tr-bar__mt-hint">
+          <p className={css.mtHint}>
             {made
               ? <strong>{t('mt.review', 'Traducción automática: léela y corrígela antes de publicar.')}</strong>
               : t('mt.onlyEmpty', 'Con el traductor propio de La Rabia. Solo rellena los campos vacíos.')}

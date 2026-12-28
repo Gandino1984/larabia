@@ -1,5 +1,5 @@
 // magazine-front/src/components/admin/ArticleEditorBlocks.jsx
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense, lazy } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app_context/AuthContext';
@@ -35,58 +35,10 @@ import { blockFields, blockKey, isBlockComplete } from '../../utils/articleBlock
 import useDraftAutosave from './useDraftAutosave';
 import MyPublications, { SEE_ALL } from './MyPublications';
 import { adminImageUrl } from './permissions/AdminKit';
+import { CoverFrame, Fold, GrowingText, useCurtain, useStage } from './CineKit';
 import './ArticleEditorBlocks.css';
 import './CreatorCine.css';
 import { userPhotoUrl } from '../../utils/userPhoto';
-
-// Text written in place on step 2 (it looks as it will be read): it grows with
-// what's in it. `line`: a single line of text, however many rows it takes.
-function GrowingText({ line = false, onChange, className = '', ...props }) {
-  const ref = useRef(null);
-  const fit = () => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight + 2}px`;
-  };
-  useLayoutEffect(fit, [props.value, props.placeholder]);
-  // The title's typeface arrives late the first time; and the width changes.
-  useEffect(() => {
-    document.fonts?.ready.then(fit);
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, []);
-  return (
-    <textarea
-      ref={ref}
-      rows={1}
-      className={`cine-write ${className}`}
-      onKeyDown={line ? (e) => { if (e.key === 'Enter') e.preventDefault(); } : undefined}
-      onChange={(e) => {
-        if (line && /[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, ' ');
-        onChange(e);
-      }}
-      {...props}
-    />
-  );
-}
-
-// A part of step 3 that's usually left as it comes: folded, with what it holds
-// in its heading. It opens by itself when `startOpen` turns true (an error).
-function Fold({ title, summary, startOpen = false, invalid = false, children }) {
-  const [open, setOpen] = useState(startOpen);
-  useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
-  return (
-    <details className={`pub-fold ${invalid ? 'has-error' : ''}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        <span className="pub-fold__title">{title}</span>
-        <span className="pub-fold__summary">{summary}</span>
-        <ChevronRight size={18} className="pub-fold__arrow" aria-hidden="true" />
-      </summary>
-      <div className="pub-fold__body">{children}</div>
-    </details>
-  );
-}
 
 // Decide which editor UI to show for an article: comic panels win, then the
 // category-driven micro-perfil format, otherwise the regular block editor.
@@ -151,19 +103,8 @@ function ArticleEditorBlocks() {
   // lives apart in "Mis publicaciones" ('mine').
   const [view, setView] = useState(editorInitialView || 'wizard');
   const [step, setStep] = useState(1);
-  // The step on stage: it leaves before the next one comes in (CreatorCine.css).
-  // `dir`: 1 moving on, -1 going back.
-  const [stage, setStage] = useState({ n: 1, dir: 1 });
-  const leaving = stage.n !== step;
-  useEffect(() => {
-    if (stage.n === step) return undefined;
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const timer = setTimeout(() => {
-      setStage({ n: step, dir: step > stage.n ? 1 : -1 });
-      window.scrollTo(0, 0);
-    }, calm ? 0 : 300);
-    return () => clearTimeout(timer);
-  }, [step, stage.n]);
+  // The step on stage: it leaves before the next one comes in (CineKit.jsx).
+  const stage = useStage(step);
   // On a computer, step 2 is ready to write the title once it's in.
   useEffect(() => {
     if (stage.n !== 2 || window.matchMedia?.('(pointer: coarse)').matches) return undefined;
@@ -1236,17 +1177,8 @@ function ArticleEditorBlocks() {
   //   'review'        — the president sends it to the others' review
   //   'update-review' — the president saves changes and asks for their review
   // Published or sent: fade to black with the logo, and the author's list
-  // appears behind it. Not for people who prefer less motion.
-  const [curtain, setCurtain] = useState(null); // { text, up }
-  const lowerCurtain = async (text) => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    setCurtain({ text, up: false });
-    await new Promise((resolve) => setTimeout(resolve, 2400));
-  };
-  const raiseCurtain = () => {
-    setCurtain((c) => c && { ...c, up: true });
-    setTimeout(() => setCurtain(null), 800);
-  };
+  // appears behind it (CineKit.jsx).
+  const { curtain, lower: lowerCurtain, raise: raiseCurtain } = useCurtain();
 
   // `settled`: no draft is saving itself (its answer could be on the way: the
   // article would be created twice).
@@ -1931,40 +1863,6 @@ function ArticleEditorBlocks() {
     </div>
   );
 
-  // A cover on the dark steps: a frame to fill, then the picture with «Cambiar»
-  // and ✕. The file input is always there, for the keyboard too.
-  const coverFrame = ({ id, label, preview, onPick, onRemove }) => (
-    <figure className="cine-figure">
-      <input type="file" id={id} accept="image/*" onChange={onPick} className="cine-file cine-hidden" aria-label={label} />
-      {preview ? (
-        <>
-          <img src={preview} alt={t('editor.coverImage.preview')} />
-          <span className="cine-figure__actions">
-            <label htmlFor={id} className="cine-figure__action">{t('editor.wizard.review.change', 'Cambiar')}</label>
-            <button
-              type="button"
-              className="cine-figure__action cine-figure__action--icon btn-remove-preview-cine"
-              aria-label={t('cine.coverRemove', 'Quitar la portada')}
-              title={t('cine.coverRemove', 'Quitar la portada')}
-              onClick={() => {
-                onRemove();
-                const input = document.getElementById(id);
-                if (input) input.value = '';
-              }}
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </span>
-        </>
-      ) : (
-        <label htmlFor={id} className="cine-figure__empty">
-          <Plus size={26} aria-hidden="true" />
-          <span>{t('cine.coverAdd', 'Añade la portada')}</span>
-        </label>
-      )}
-    </figure>
-  );
-
   const stepProject = isEditorialType ? (
     <>
       <div className="cine-question cine-in">{mainLangPicker()}</div>
@@ -2126,13 +2024,13 @@ function ArticleEditorBlocks() {
             />
             {translating && originalNote(wizardProject.description_project)}
           </div>
-          {coverFrame({
-            id: 'wizard_project_cover',
-            label: t('editor.project.coverLabel'),
-            preview: wizardProjectCoverPreview,
-            onPick: handleWizardProjectCoverChange,
-            onRemove: () => { setWizardProjectCoverFile(null); setWizardProjectCoverPreview(null); }
-          })}
+          <CoverFrame
+            id="wizard_project_cover"
+            label={t('editor.project.coverLabel')}
+            preview={wizardProjectCoverPreview}
+            onPick={handleWizardProjectCoverChange}
+            onRemove={() => { setWizardProjectCoverFile(null); setWizardProjectCoverPreview(null); }}
+          />
         </div>
       )}
       </div>
@@ -2400,13 +2298,13 @@ function ArticleEditorBlocks() {
           {translating && originalNote(formData.excerpt_article)}
         {fieldErrors.excerpt_article && <span className="field-error-msg" role="alert">{fieldErrors.excerpt_article}</span>}
         </div>
-        {coverFrame({
-          id: 'cover',
-          label: t('editor.wizard.coverLabel', 'Imagen de portada'),
-          preview: coverImagePreview,
-          onPick: handleCoverImageChange,
-          onRemove: () => { setCoverImageFile(null); setCoverImagePreview(null); }
-        })}
+        <CoverFrame
+          id="cover"
+          label={t('editor.wizard.coverLabel', 'Imagen de portada')}
+          preview={coverImagePreview}
+          onPick={handleCoverImageChange}
+          onRemove={() => { setCoverImageFile(null); setCoverImagePreview(null); }}
+        />
       </div>
     </div>
   );
@@ -2763,7 +2661,7 @@ function ArticleEditorBlocks() {
   const backdrop = coverImagePreview || (view === 'mine' ? mineCover : null);
 
   return (
-    <div className={`article-editor-blocks is-cine ${view === 'mine' ? 'is-mine' : ''}`} style={{ '--cine-dir': leaving ? Math.sign(step - stage.n) : stage.dir }}>
+    <div className={`article-editor-blocks is-cine ${view === 'mine' ? 'is-mine' : ''}`} style={{ '--cine-dir': stage.dir }}>
       {/* The cover stays behind the whole process; in full on its step. */}
       <div className={`cine-backdrop ${view === 'mine' ? '' : step === 5 ? 'is-off' : coverImagePreview && step === 2 ? 'is-strong' : ''}`} aria-hidden="true">
         {backdrop && <div key={backdrop} className="cine-backdrop__img" style={{ backgroundImage: `url("${backdrop}")` }} />}
@@ -2852,7 +2750,7 @@ function ArticleEditorBlocks() {
 
             <section
               key={stage.n}
-              className={`pub-step-panel cine-stage cine-stage--${stage.n} ${leaving ? 'is-leaving' : ''}`}
+              className={`pub-step-panel cine-stage cine-stage--${stage.n} ${stage.leaving ? 'is-leaving' : ''}`}
               aria-labelledby="pub-step-title"
             >
               <div className="cine-hidden">
@@ -3187,12 +3085,7 @@ function ArticleEditorBlocks() {
         </div>
       , document.body)}
       {/* Published or sent (lowerCurtain). */}
-      {curtain && createPortal(
-        <div className={`cine-curtain ${curtain.up ? 'is-up' : ''}`} role="status">
-          <img src="/LogoLaRabiaWhite.png" alt="La Rabia" className="cine-curtain__logo" />
-          <p className="cine-curtain__text">{curtain.text}</p>
-        </div>
-      , document.body)}
+      {curtain}
     </div>
   );
 }

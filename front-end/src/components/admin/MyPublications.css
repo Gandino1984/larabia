@@ -1,6 +1,7 @@
 /* front-end/src/components/admin/MyPublications.css — mobile first
  *
- * «Mis publicaciones» inside the creator: its background is the creator's
+ * «Mis publicaciones» inside the creator (and «Mis talleres» inside the
+ * workshops' editor, workshops/MyWorkshops.jsx): its background is the creator's
  * (.is-cine) and its pieces are Administración's (AdminCine.css); here, only
  * what neither of them has. */
 

@@ -1,21 +1,23 @@
 // magazine-front/src/components/workshops/WorkshopEditor.jsx
 //
-// The workshop editor, like the publications creator: a full page with four
-// steps (the workshop → when and where → cover and talleristas → review and
-// save) and «Mis talleres y concursos», the ones you manage (super admins:
-// all). It makes contests too (utils/contests.js): chosen in step 1 when
-// creating (fixed afterwards); their step 2 is the sign-up and jury days and
-// the awards. A contest by anyone but a super admin is sent for review.
+// The workshops' editor, like the publications' creator and made of the same
+// pieces (admin/CineKit.jsx, admin/CreatorCine.css): a full dark page with
+// four steps — what it is and who it's for → cover, title and description,
+// written in place → when, where and who → review and publish — and «Mis
+// talleres y convocatorias» (MyWorkshops.jsx), the ones you manage (super
+// admins: all). It makes convocatorias too (utils/contests.js): chosen in
+// step 1 when creating (fixed afterwards); their step 3 is the sign-up and
+// jury days and the prizes. All of it waits for the super admins' review,
+// except the president's.
 // Its talleristas on the team edit a workshop like an article's authors do
 // (useWorkshopAccess.canManageWorkshop, isWorkshopManager on the server);
 // creating one is for admins and super admins. Opened from the workshops
 // page, a workshop's ⋯ options and Admin › Talleres (UIContext:
 // navigateToWorkshopEditor / navigateToMyWorkshops).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  X, Plus, Edit, Check, ChevronLeft, ChevronRight, Save, Eye, Trash2,
-  CalendarDays, Users, Baby, User, MapPin, Gift, Lock, Trophy, Medal, Send, Megaphone
+  X, Check, ChevronLeft, ChevronRight, Save, ExternalLink, CalendarDays, User, UserCheck, Send, AlertCircle
 } from 'lucide-react';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { sameKey, sectionLabel } from '../../utils/sections';
@@ -26,15 +28,16 @@ import axiosInstance from '../../utils/axiosConfig';
 import { useAuthorPhoto } from '../../app_context/AuthorContext';
 import { canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import LocationPicker from '../maps/LocationPicker';
-import { localDate, serverDate } from '../../utils/locale';
+import { localDate } from '../../utils/locale';
 import { toForm, toAuthors, toPayload, formDate, resolveCover, priceProblem, PRICE_MIN, PRICE_MAX } from './workshopForm';
 import { formatPrice } from '../../utils/price';
-import WorkshopAccessTag from './WorkshopAccessTag';
-import WorkshopKindTag, { WorkshopReviewTag, WorkshopFinishedTag } from './WorkshopKindTag';
 import { isContest, formatDay, signupRange, AWARD_PLACES, awardLabel, reviewStateOf } from '../../utils/contests';
-import { workshopDate, isPastWorkshop } from '../../utils/workshopFilters';
+import { isPastWorkshop, workshopDate } from '../../utils/workshopFilters';
+import { CoverFrame, Fold, GrowingText, useCurtain, useStage } from '../admin/CineKit';
 import '../admin/ArticleEditorBlocks.css';
+import '../admin/CreatorCine.css';
 import './WorkshopEditor.css';
+import MyWorkshops, { SEE_COMING } from './MyWorkshops';
 import TranslateBar from '../common/TranslateBar';
 import { LANG_NAMES, hasText, hasLang, withTranslation } from '../../utils/contentLang';
 import { textJob, translateJobs } from '../../utils/machineTranslate';
@@ -42,11 +45,37 @@ import { textJob, translateJobs } from '../../utils/machineTranslate';
 const TOTAL_STEPS = 4;
 const TITLE_MAX = 255;
 
-const whenOf = (w) => {
-  const d = serverDate(w?.date_workshop);
-  return d ? localDate(d, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
-};
 const AWARD_TEXT_MAX = 255;
+const NOT_HALF = { date_day: false, date_time: false };
+// Each step's look (CreatorCine.css): the review is the creator's fifth.
+const STAGE_LOOK = { 1: 1, 2: 2, 3: 3, 4: 5 };
+
+// A question of step 1: its answers in a row and, under them, what the chosen
+// one means. `big`: the first one, in full size.
+function Question({ label, options, value, onPick, big = false, i = 0, children }) {
+  const id = useId();
+  const chosen = options.find((o) => o.value === value);
+  return (
+    <div className="cine-question cine-in" style={{ '--i': i }} role="group" aria-labelledby={id}>
+      <p className="pub-step-subtitle" id={id}>{label}</p>
+      <div className={big ? 'pub-main-lang__options' : 'cine-choices'}>
+        {options.map((o) => (
+          <button
+            key={String(o.value)}
+            type="button"
+            className={`${big ? 'pub-main-lang__btn' : 'pub-choice'} ${o.value === value ? 'is-selected' : ''}`}
+            onClick={() => onPick(o.value)}
+            aria-pressed={o.value === value}
+          >
+            {big ? o.title : <span className="pub-choice__title">{o.title}</span>}
+          </button>
+        ))}
+      </div>
+      {chosen?.desc && <p className="cine-note" aria-live="polite">{chosen.desc}</p>}
+      {children}
+    </div>
+  );
+}
 
 function WorkshopEditor() {
   const { t } = useTranslation();
@@ -76,6 +105,7 @@ function WorkshopEditor() {
   const [coverPreview, setCoverPreview] = useState(() => resolveCover(initial?.cover_image_workshop));
   const [coverRemoved, setCoverRemoved] = useState(false);
   const [step, setStep] = useState(1);
+  const stage = useStage(step);
   const [dirty, setDirty] = useState(false);
   // Its title and description in English / Basque, and La Rabia's translator
   // (TranslateBar): the language being written, the versions just translated.
@@ -83,13 +113,17 @@ function WorkshopEditor() {
   const [mtMade, setMtMade] = useState({});
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
-  const [mineFilter, setMineFilter] = useState('upcoming');
+  // «Mis talleres»: how it's being looked at, and whether it has arrived.
+  const [seeing, setSeeing] = useState(SEE_COMING);
+  const [listLoaded, setListLoaded] = useState(false);
   // A day or time typed only halfway: the field's value stays empty
   // (validity.badInput), so it's tracked apart to warn about it.
-  const [halfTyped, setHalfTyped] = useState({ date_day: false, date_time: false });
+  const [halfTyped, setHalfTyped] = useState(NOT_HALF);
   const blobRef = useRef(null);
+  // Published or sent: fade to black, and the list appears behind it.
+  const { curtain, lower: lowerCurtain, raise: raiseCurtain } = useCurtain();
 
-  useEffect(() => { fetchWorkshops(); }, [fetchWorkshops]);
+  useEffect(() => { fetchWorkshops().then(() => setListLoaded(true)); }, [fetchWorkshops]);
   useEffect(() => {
     if (!currentUser?.id_user) return;
     axiosInstance.get('/magazine-workshop/hosts', { headers: { 'x-user-id': currentUser.id_user } })
@@ -97,6 +131,18 @@ function WorkshopEditor() {
       .catch(() => setHosts([]));
   }, [currentUser?.id_user]);
   useEffect(() => () => { if (blobRef.current) URL.revokeObjectURL(blobRef.current); }, []);
+
+  // Off its step, a day typed halfway is gone (the field starts again).
+  useEffect(() => { if (stage.n !== 3) setHalfTyped(NOT_HALF); }, [stage.n]);
+  // On a computer, step 2 is ready to write the title once it's in.
+  useEffect(() => {
+    if (stage.n !== 2 || window.matchMedia?.('(pointer: coarse)').matches) return undefined;
+    const timer = setTimeout(() => {
+      const el = document.getElementById('ws-title');
+      if (el && !el.value && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) el.focus({ preventScroll: true });
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [stage.n]);
 
   // Load a workshop into the form (the list's copy may lack fields: the
   // whole workshop comes from the server).
@@ -109,7 +155,10 @@ function WorkshopEditor() {
     setCoverPreview(resolveCover(w?.cover_image_workshop));
     setErrors({});
     setDirty(false);
+    setEditLang('es');
+    setMtMade({});
     setStep(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
 
   const editingId = editing?.id_workshop || null;
@@ -145,7 +194,7 @@ function WorkshopEditor() {
   };
   const langsFilled = ['es', 'en', 'eu'].filter((l) => (l === 'es' ? hasText(form.title_workshop) : hasLang(form.translations_workshop, l)));
   const original = (text) => (translating && hasText(text)
-    ? <span className="tr-original">{t('contentLang.original', 'Original')}: {text}</span>
+    ? <span className="pub-original">{t('contentLang.original', 'Original')}: {text}</span>
     : null);
   // The translator fills the EMPTY title / description of `target`.
   const ORIGINAL_FIELD = { title: 'title_workshop', description: 'description_workshop' };
@@ -181,9 +230,11 @@ function WorkshopEditor() {
 
   // ---- Steps ----------------------------------------------------------------
   const stepProblem = (n) => {
-    if (n === 1) {
+    if (n === 2) {
       if (!form.title_workshop.trim()) return { field: 'title_workshop', message: t('workshops.editor.need.title', 'Escribe el título del taller') };
       if (form.title_workshop.length > TITLE_MAX) return { field: 'title_workshop', message: t('workshops.editor.need.titleLong', { max: TITLE_MAX, defaultValue: 'El título es demasiado largo (máximo {{max}} caracteres)' }) };
+    }
+    if (n === 1) {
       if (contest && !form.section_workshop) return { field: 'section_workshop', message: t('calls.editor.need.section', 'Elige la sección donde se publicarán los trabajos') };
       // For socios/as: the price for anyone else, from the start.
       if (!contest && !form.free_workshop) {
@@ -192,7 +243,7 @@ function WorkshopEditor() {
         if (problem) return { field: 'price_workshop', message: t('workshops.editor.need.priceInvalid', 'El precio tiene que estar entre 0,50 € y 999 €') };
       }
     }
-    if (n === 2 && contest) {
+    if (n === 3 && contest) {
       const { registration_start_workshop: start, registration_end_workshop: end, resolution_date_workshop: jury } = form;
       if (!start) return { field: 'registration_start_workshop', message: t('contests.editor.need.start', 'Pon el día en que se abren las inscripciones') };
       if (!end) return { field: 'registration_end_workshop', message: t('contests.editor.need.end', 'Pon el último día de inscripciones') };
@@ -201,7 +252,7 @@ function WorkshopEditor() {
       if (jury < end) return { field: 'resolution_date_workshop', message: prizes ? t('contests.editor.need.juryAfterEnd', 'El fallo del jurado no puede ser antes del cierre de inscripciones') : t('calls.editor.need.resolutionAfterEnd', 'La resolución no puede ser antes del cierre de inscripciones') };
       return null;
     }
-    if (n === 2) {
+    if (n === 3) {
       if (halfTyped.date_day) return { field: 'date_day', message: t('workshops.editor.need.dayIncomplete', 'La fecha está incompleta: pon el día, el mes y el año') };
       if (halfTyped.date_time) return { field: 'date_time', message: t('workshops.editor.need.timeIncomplete', 'La hora está incompleta: pon la hora y los minutos') };
       if (form.date_day && !form.date_time) return { field: 'date_time', message: t('workshops.editor.need.time', 'Pon también la hora del taller') };
@@ -217,9 +268,12 @@ function WorkshopEditor() {
     title_workshop: 'ws-title', section_workshop: 'ws-section', capacity_workshop: 'ws-capacity', date_day: 'ws-date', date_time: 'ws-time', price_workshop: 'ws-price',
     registration_start_workshop: 'ct-start', registration_end_workshop: 'ct-end', resolution_date_workshop: 'ct-jury'
   };
-  const showProblem = (p) => {
+  // Taken to its step, if it's another one (once that one is in).
+  const showProblem = (p, n = step) => {
     setErrors({ [p.field]: p.message });
-    setTimeout(() => document.getElementById(FIELD_IDS[p.field])?.focus(), 0);
+    if (p.field === 'title_workshop') setEditLang('es');
+    if (n !== step) setStep(n);
+    setTimeout(() => document.getElementById(FIELD_IDS[p.field])?.focus(), n === stage.n ? 0 : 450);
   };
   // Editing: any step. Creating: once the steps before it are complete.
   const canVisitStep = (n) => !!editingId || [...Array(n - 1)].every((_, i) => !stepProblem(i + 1));
@@ -227,37 +281,52 @@ function WorkshopEditor() {
     const p = stepProblem(step);
     if (p) { showProblem(p); return; }
     setStep((s) => Math.min(TOTAL_STEPS, s + 1));
-    window.scrollTo(0, 0);
   };
-  const goPrev = () => { setStep((s) => Math.max(1, s - 1)); window.scrollTo(0, 0); };
+  const goPrev = () => setStep((s) => Math.max(1, s - 1));
 
   // ---- Saving ---------------------------------------------------------------
   // `askReview`: the president sends it to the other super admins' review
   // instead of publishing it (back-end utils/review.js).
   const save = async ({ askReview = false } = {}) => {
-    for (const n of [1, 2]) {
+    for (const n of [1, 2, 3]) {
       const p = stepProblem(n);
-      if (p) { setStep(n); showProblem(p); return; }
+      if (p) { showProblem(p, n); return; }
     }
     setSaving(true);
     try {
+      const before = editingId ? reviewStateOf(editing) : null;
       const payload = toPayload(form, authors);
       if (askReview) payload.send_to_review = true;
       if (coverRemoved && !coverFile) payload.cover_image_workshop = null;
-      const result = editingId ? await updateWorkshop(editingId, payload) : await createWorkshop(payload);
+      const result = editingId ? await updateWorkshop(editingId, payload) : await createWorkshop(payload, { quiet: true });
       if (!result?.success || !result.data) return;
       let saved = result.data;
+      let coverOk = true;
       if (coverFile) {
         const up = await uploadWorkshopCover(saved.id_workshop, coverFile);
-        if (up?.success) await fetchWorkshops();
+        coverOk = !!up?.success;
+        if (coverOk) await fetchWorkshops();
       }
       const fresh = await fetchWorkshopById(saved.id_workshop);
       if (fresh?.success && fresh.data) saved = fresh.data;
       setEditing(saved);
+      // The picture didn't go up (its error is on screen): it's still here.
+      if (!coverOk) { setStep(2); return; }
       setCoverFile(null);
       setCoverRemoved(false);
       setCoverPreview(resolveCover(saved.cover_image_workshop));
       setDirty(false);
+      // New, sent to review or published just now: its place is the list.
+      // Otherwise it goes on being edited.
+      const now = reviewStateOf(saved);
+      if (now === before) return;
+      const said = await lowerCurtain(now === 'pending' ? t('contests.review.pending', 'En revisión') : t('editor.status.published', 'Publicado'));
+      if (!said && result.message) showSuccess(result.message);
+      loadWorkshop(null);
+      setSeeing({ ...SEE_COMING, when: isPastWorkshop(saved) ? 'past' : 'upcoming' });
+      setView('mine');
+      window.scrollTo(0, 0);
+      raiseCurtain();
     } finally {
       setSaving(false);
     }
@@ -275,8 +344,11 @@ function WorkshopEditor() {
   const close = () => {
     if (!confirmLeave()) return;
     const back = workshopEditor?.returnTo;
-    if (back === 'workshopDetail' && editing) {
-      setSelectedWorkshop(editing);
+    // Back to the page it was opened from (if it's still there).
+    const page = back === 'workshopDetail'
+      && (editing || (workshops || []).find((w) => w.id_workshop === workshopEditor?.workshop?.id_workshop));
+    if (page) {
+      setSelectedWorkshop(page);
       navigateToWorkshopDetail();
     } else if (back === 'admin') {
       navigateToAdmin('workshops');
@@ -289,6 +361,7 @@ function WorkshopEditor() {
     if (!confirmLeave()) return;
     loadWorkshop(null);
     setView('wizard');
+    window.scrollTo(0, 0);
   };
 
   const editFromList = (w) => {
@@ -336,21 +409,18 @@ function WorkshopEditor() {
   };
   const removeAuthor = (id) => { setAuthors((prev) => prev.filter((a) => a.id_user !== id)); setDirty(true); };
 
-  // ---- «Mis talleres» ---------------------------------------------------------
-  const mine = useMemo(() => {
-    const managed = (workshops || []).filter((w) => canManageWorkshop(w, currentUser, { isSuperAdmin, canCreateContent }));
-    const ts = (w) => workshopDate(w)?.getTime() ?? null;
-    // Finished as on the page: a workshop's day / a contest's jury day is over.
-    const upcoming = managed.filter((w) => !isPastWorkshop(w))
-      .sort((a, b) => (ts(a) ?? Infinity) - (ts(b) ?? Infinity));
-    const past = managed.filter((w) => isPastWorkshop(w)).sort((a, b) => ts(b) - ts(a));
-    return { upcoming, past, all: [...upcoming, ...past] };
-  }, [workshops, currentUser, isSuperAdmin, canCreateContent]);
-  const MINE_FILTERS = [
-    { key: 'upcoming', label: t('workshops.editor.mine.upcoming', 'Próximos') },
-    { key: 'past', label: t('workshops.editor.mine.past', 'Pasados') },
-    { key: 'all', label: t('workshops.editor.mine.all', 'Todos') }
-  ];
+  // ---- «Mis talleres» (MyWorkshops.jsx) ---------------------------------------
+  const mine = useMemo(
+    () => (workshops || []).filter((w) => canManageWorkshop(w, currentUser, { isSuperAdmin, canCreateContent })),
+    [workshops, currentUser, isSuperAdmin, canCreateContent]
+  );
+  // The picture behind the list: the next one's (or the latest).
+  const mineCover = useMemo(() => {
+    const withCover = mine.filter((w) => w.cover_image_workshop);
+    const at = (w) => workshopDate(w)?.getTime() ?? Infinity;
+    const next = withCover.filter((w) => !isPastWorkshop(w)).sort((a, b) => at(a) - at(b))[0];
+    return resolveCover((next || withCover.sort((a, b) => at(b) - at(a))[0])?.cover_image_workshop);
+  }, [mine]);
 
   if (!currentUser || !canCreateContent) {
     return (
@@ -362,548 +432,554 @@ function WorkshopEditor() {
     );
   }
 
-  const STEPS = contest ? [
-    { n: 1, short: t('contests.editor.step.contest', 'Convocatoria'), long: t('contests.editor.step.contestLong', 'La convocatoria') },
-    { n: 2, short: prizes ? t('contests.editor.step.dates', 'Fechas y premios') : t('calls.editor.step.dates', 'Fechas'), long: prizes ? t('contests.editor.step.datesLong', 'Fechas y premios') : t('calls.editor.step.datesLong', 'Fechas') },
-    { n: 3, short: t('contests.editor.step.people', 'Portada y organización'), long: t('contests.editor.step.peopleLong', 'Portada y organización') },
-    { n: 4, short: t('workshops.editor.step.review', 'Guardar'), long: t('workshops.editor.step.reviewLong', 'Revisar y guardar') }
-  ] : [
-    { n: 1, short: t('workshops.editor.step.workshop', 'Taller'), long: t('workshops.editor.step.workshopLong', 'El taller') },
-    { n: 2, short: t('workshops.editor.step.where', 'Cuándo y dónde'), long: t('workshops.editor.step.whereLong', 'Cuándo y dónde') },
-    { n: 3, short: t('workshops.editor.step.people', 'Portada y talleristas'), long: t('workshops.editor.step.peopleLong', 'Portada y talleristas') },
-    { n: 4, short: t('workshops.editor.step.review', 'Guardar'), long: t('workshops.editor.step.reviewLong', 'Revisar y guardar') }
+
+  const STEPS = [
+    { n: 1, short: t('workshops.editor.step.kind', 'Qué es'), long: t('workshops.editor.step.kindLong', 'Qué es y para quién') },
+    { n: 2, short: t('editor.wizard.step.basics', 'Portada y título'), long: t('workshops.editor.step.textsLong', 'Portada, título y descripción') },
+    contest
+      ? {
+        n: 3,
+        short: prizes ? t('contests.editor.step.dates', 'Fechas y premios') : t('calls.editor.step.dates', 'Fechas'),
+        long: prizes ? t('contests.editor.step.datesLong', 'Fechas, premios y organización') : t('calls.editor.step.datesLong', 'Fechas y organización')
+      }
+      : { n: 3, short: t('workshops.editor.step.where', 'Cuándo y dónde'), long: t('workshops.editor.step.whereLong', 'Cuándo, dónde y quién') },
+    { n: 4, short: t('editor.wizard.step.review', 'Publicar'), long: t('editor.wizard.step.reviewLong', 'Revisar y publicar') }
   ];
   // Every super admin approves a workshop or contest before it's published —
   // the president's is published at once (back-end utils/review.js). Its
   // review is shown while editing one that's pending or was sent back.
   const needsReview = !canPublishDirectly;
   const review = editing ? reviewStateOf(editing) : 'approved';
-  const audienceLabel = (a) => (a === 'infantil' ? t('workshops.form.audienceKids', 'Taller infantil') : t('workshops.form.audienceGeneral', 'Taller'));
-  const change = (n) => <button type="button" className="pub-link" onClick={() => setStep(n)}>{t('editor.wizard.review.change', 'Cambiar')}</button>;
+  const kindLabel = contest
+    ? (prizes ? t('contests.kindPrizes', 'Convocatoria con premios') : t('contests.kind', 'Convocatoria'))
+    : form.audience_workshop === 'infantil' ? t('workshops.form.audienceKids', 'Taller infantil') : t('workshops.form.audienceGeneral', 'Taller');
   const errorOf = (field) => (errors[field] ? <span className="field-error-msg" role="alert">{errors[field]}</span> : null);
+  const names = authors.map((a) => a.name_user).join(', ');
 
-  // ---- Step 1: the workshop (or the contest) ----
-  const stepWorkshop = (
+  // ---- Step 1: what it is and who it's for ----
+  const stepKind = (
     <>
       {editingId ? (
-        <p className="pub-step-hint workshop-editor__kind-fixed">
-          <WorkshopKindTag workshop={editing} /> {t('contests.editor.kindFixed', 'Lo que es (taller o convocatoria) no se cambia una vez creado.')}
-        </p>
+        <div className="cine-question cine-in">
+          <p className="workshop-editor__kind">{contest ? t('contests.kind', 'Convocatoria') : t('workshops.form.audienceGeneral', 'Taller')}</p>
+          <p className="cine-note">{t('contests.editor.kindFixed', 'Lo que es (taller o convocatoria) no se cambia una vez creado.')}</p>
+        </div>
       ) : (
-        <fieldset className="pub-fieldset">
-          <legend>{t('contests.editor.kind', '¿Qué vas a crear?')}</legend>
-          <div className="pub-choice-grid">
-            {[
-              { key: 'workshop', Icon: Users, title: t('workshops.form.audienceGeneral', 'Taller'), desc: t('contests.editor.kindWorkshopDesc', 'Con fecha, lugar y plazas: la gente reserva la suya.') },
-              { key: 'contest', Icon: Megaphone, title: t('contests.kind', 'Convocatoria'), desc: t('calls.editor.kindDesc', 'Una llamada a enviar obras: participa quien tenga cuenta, las aceptadas se publican en la sección que elijas y el público las vota. También puede ser un concurso, con premios.') }
-            ].map(({ key, Icon, title, desc }) => (
-              <button
-                key={key}
-                type="button"
-                className={`pub-choice ${form.kind_workshop === key ? 'is-selected' : ''}`}
-                onClick={() => set('kind_workshop', key)}
-                aria-pressed={form.kind_workshop === key}
-              >
-                <Icon size={28} />
-                <span className="pub-choice__title">{title}</span>
-                <span className="pub-choice__desc">{desc}</span>
-              </button>
-            ))}
-          </div>
-          {needsReview && <p className="pub-step-hint">{contest
-            ? t('contests.editor.reviewHint', 'Todos los super admins revisan la convocatoria antes de publicarla.')
-            : t('workshops.editor.reviewHint', 'Todos los super admins revisan el taller antes de publicarlo.')}</p>}
-        </fieldset>
+        <Question
+          big
+          label={t('contests.editor.kind', '¿Qué vas a crear?')}
+          value={form.kind_workshop}
+          onPick={(kind) => set('kind_workshop', kind)}
+          options={[
+            { value: 'workshop', title: t('workshops.form.audienceGeneral', 'Taller'), desc: t('contests.editor.kindWorkshopDesc', 'Con fecha, lugar y plazas: la gente reserva la suya.') },
+            { value: 'contest', title: t('contests.kind', 'Convocatoria'), desc: t('calls.editor.kindDesc', 'Una llamada a enviar obras: participa quien tenga cuenta, las aceptadas se publican en la sección que elijas y el público las vota.') }
+          ]}
+        />
       )}
 
-      <TranslateBar value={editLang} onChange={setEditLang} filled={langsFilled} onTranslate={translateTexts} made={!!mtMade[editLang]} idPrefix="ws-tr" />
+      {contest ? (
+        <>
+          <Question
+            i={1.6}
+            label={t('calls.editor.prizes', '¿Es también un concurso?')}
+            value={!!form.with_prizes_workshop}
+            onPick={(value) => set('with_prizes_workshop', value)}
+            options={[
+              { value: false, title: t('calls.editor.plain', 'Solo convocatoria'), desc: t('calls.editor.plainDesc', 'Se publican las obras aceptadas y el público las vota. Sin premios.') },
+              { value: true, title: t('calls.editor.withPrizes', 'Concurso con premios'), desc: t('calls.editor.withPrizesDesc', 'Además, premios (1.º, 2.º y 3.º puesto y mención) que decide un jurado el día de resolución.') }
+            ]}
+          />
+          <div className="cine-question cine-in" style={{ '--i': 2.6 }}>
+            <div className="cine-fields">
+              <div className="form-group">
+                <label htmlFor="ws-section">{t('calls.editor.section', 'Sección donde se publican los trabajos *')}</label>
+                <select
+                  id="ws-section"
+                  value={form.section_workshop}
+                  onChange={(e) => set('section_workshop', e.target.value)}
+                  className={errors.section_workshop ? 'input-error' : ''}
+                  aria-invalid={!!errors.section_workshop}
+                  aria-describedby="ws-section-hint"
+                >
+                  <option value="">{t('calls.editor.sectionPick', 'Elige una sección…')}</option>
+                  {sectionCatalog.map((sec) => (
+                    <option key={sec.key} value={sec.key}>{[...sec.path, sec.label].join(' › ')}</option>
+                  ))}
+                  {form.section_workshop && !sectionCatalog.some((sec) => sameKey(sec.key, form.section_workshop)) && (
+                    <option value={form.section_workshop}>{form.section_workshop}</option>
+                  )}
+                </select>
+                {errorOf('section_workshop')}
+                <p className="workshop-editor__hint" id="ws-section-hint">{t('calls.editor.sectionHint', 'Un super admin revisa cada obra recibida: las que acepta se publican en esta sección, con su autor/a, y el público puede votarlas.')}</p>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <Question
+            i={1.6}
+            label={t('workshops.editor.audience', '¿Para quién es?')}
+            value={form.audience_workshop}
+            onPick={(value) => set('audience_workshop', value)}
+            options={[
+              { value: 'general', title: t('workshops.editor.audienceAdults', 'Personas adultas'), desc: t('workshops.editor.generalDesc', 'Sale en «Talleres».') },
+              { value: 'infantil', title: t('workshops.editor.audienceKids', 'Niñas y niños'), desc: t('workshops.editor.kidsDesc', 'Sale en «Talleres infantiles».') }
+            ]}
+          />
+          <Question
+            i={2.6}
+            label={t('workshops.editor.accessQuestion', '¿Quién puede reservar plaza?')}
+            value={!!form.free_workshop}
+            onPick={(value) => set('free_workshop', value)}
+            options={[
+              { value: false, title: t('workshops.access.members', 'Gratis para socios/as'), desc: t('workshops.editor.membersDesc', 'Los socios/as reservan sin pagar; quien no lo es paga el precio que pongas aquí.') },
+              { value: true, title: t('workshops.access.free', 'Gratis'), desc: t('workshops.editor.freeDesc', 'Cualquier persona con cuenta en la revista puede reservar plaza, sin ser socio/a.') }
+            ]}
+          >
+            {/* For socios/as: what someone who isn't one pays, online, to book. */}
+            {!form.free_workshop && (
+              <div className="cine-fields workshop-editor__price">
+                <div className="form-group">
+                  <label htmlFor="ws-price">{t('workshops.editor.price', 'Precio para quien no es socio/a (€) *')}</label>
+                  <input
+                    type="number"
+                    id="ws-price"
+                    min={PRICE_MIN}
+                    max={PRICE_MAX}
+                    step="0.01"
+                    inputMode="decimal"
+                    value={form.price_workshop}
+                    onChange={(e) => set('price_workshop', e.target.value)}
+                    placeholder={t('workshops.editor.pricePlaceholder', 'Ej. 15')}
+                    className={errors.price_workshop ? 'input-error' : ''}
+                    aria-invalid={!!errors.price_workshop}
+                  />
+                  {errorOf('price_workshop')}
+                </div>
+              </div>
+            )}
+          </Question>
+        </>
+      )}
+    </>
+  );
 
-      <div className="form-group full-width">
-        <label htmlFor="ws-title">{translating ? `${t('workshops.editor.titleLabel', 'Título *').replace(' *', '')} (${LANG_NAMES[editLang]})` : t('workshops.editor.titleLabel', 'Título *')}</label>
-        <input
-          type="text"
+  // ---- Step 2: cover, title and description, written on its own hero ----
+  const langSuffix = translating ? ` (${LANG_NAMES[editLang]})` : '';
+  const stepTexts = (
+    <div className="cine-hero">
+      <div className="cine-in" style={{ '--i': 0 }}>
+        <TranslateBar cine value={editLang} onChange={setEditLang} filled={langsFilled} onTranslate={translateTexts} made={!!mtMade[editLang]} idPrefix="ws-tr" />
+      </div>
+
+      <div className="cine-band cine-in" style={{ '--i': 1 }}>
+        <span className="cine-band__project">{kindLabel}</span>
+        <GrowingText
+          line
           id="ws-title"
           lang={editLang}
           value={translating ? trOf('title') : form.title_workshop}
           maxLength={TITLE_MAX}
           onChange={(e) => (translating ? setTr('title', e.target.value) : set('title_workshop', e.target.value))}
-          placeholder={translating ? form.title_workshop : contest ? t('contests.editor.titlePlaceholder', 'Título de la convocatoria') : t('workshops.form.titlePlaceholder', 'Título del taller')}
-          className={!translating && errors.title_workshop ? 'input-error' : ''}
+          placeholder={(translating && form.title_workshop) || t('cine.titlePlaceholder', 'Escribe el título')}
+          className={`cine-write--title ${!translating && errors.title_workshop ? 'input-error' : ''}`}
+          aria-label={`${t('workshops.form.title', 'Título')}${langSuffix}`}
+          aria-required={!translating}
           aria-invalid={!translating && !!errors.title_workshop}
         />
-        {translating ? original(form.title_workshop) : errorOf('title_workshop')}
+        {original(form.title_workshop)}
+        {!translating && errorOf('title_workshop')}
       </div>
 
-      {contest && (<>
-      <div className="form-group full-width">
-        <label htmlFor="ws-section">{t('calls.editor.section', 'Sección donde se publican los trabajos *')}</label>
-        <select
-          id="ws-section"
-          value={form.section_workshop}
-          onChange={(e) => set('section_workshop', e.target.value)}
-          className={errors.section_workshop ? 'input-error' : ''}
-          aria-invalid={!!errors.section_workshop}
-          aria-describedby="ws-section-hint"
-        >
-          <option value="">{t('calls.editor.sectionPick', 'Elige una sección…')}</option>
-          {sectionCatalog.map((sec) => (
-            <option key={sec.key} value={sec.key}>{[...sec.path, sec.label].join(' › ')}</option>
-          ))}
-          {form.section_workshop && !sectionCatalog.some((sec) => sameKey(sec.key, form.section_workshop)) && (
-            <option value={form.section_workshop}>{form.section_workshop}</option>
-          )}
-        </select>
-        <p className="pub-step-hint" id="ws-section-hint">{t('calls.editor.sectionHint', 'Un super admin revisa cada obra recibida: las que acepta se publican en esta sección, con su autor/a, y el público puede votarlas.')}</p>
-        {errorOf('section_workshop')}
-      </div>
-
-      <fieldset className="pub-fieldset">
-        <legend>{t('calls.editor.prizes', '¿Es también un concurso?')}</legend>
-        <div className="pub-choice-grid">
-          {[
-            { value: false, Icon: Megaphone, title: t('calls.editor.plain', 'Solo convocatoria'), desc: t('calls.editor.plainDesc', 'Se publican las obras aceptadas y el público las vota. Sin premios.') },
-            { value: true, Icon: Trophy, title: t('calls.editor.withPrizes', 'Concurso con premios'), desc: t('calls.editor.withPrizesDesc', 'Además, premios (1.º, 2.º y 3.º puesto y mención) que decide un jurado el día de resolución.') }
-          ].map(({ value, Icon, title, desc }) => (
-            <button
-              key={String(value)}
-              type="button"
-              className={`pub-choice ${!!form.with_prizes_workshop === value ? 'is-selected' : ''}`}
-              onClick={() => set('with_prizes_workshop', value)}
-              aria-pressed={!!form.with_prizes_workshop === value}
-            >
-              <Icon size={28} />
-              <span className="pub-choice__title">{title}</span>
-              <span className="pub-choice__desc">{desc}</span>
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      </>)}
-
-      {!contest && (<>
-      <fieldset className="pub-fieldset">
-        <legend>{t('workshops.form.audience', 'Tipo de taller')}</legend>
-        <div className="pub-choice-grid">
-          {[
-            { key: 'general', Icon: Users, title: t('workshops.form.audienceGeneral', 'Taller'), desc: t('workshops.editor.generalDesc', 'Para personas adultas. Aparece en «Talleres».') },
-            { key: 'infantil', Icon: Baby, title: t('workshops.form.audienceKids', 'Taller infantil'), desc: t('workshops.editor.kidsDesc', 'Para niñas y niños. Aparece en «Talleres infantiles».') }
-          ].map(({ key, Icon, title, desc }) => (
-            <button
-              key={key}
-              type="button"
-              className={`pub-choice ${form.audience_workshop === key ? 'is-selected' : ''}`}
-              onClick={() => set('audience_workshop', key)}
-              aria-pressed={form.audience_workshop === key}
-            >
-              <Icon size={28} />
-              <span className="pub-choice__title">{title}</span>
-              <span className="pub-choice__desc">{desc}</span>
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset className="pub-fieldset">
-        <legend>{t('workshops.editor.access', 'Quién puede reservar plaza')}</legend>
-        <div className="pub-choice-grid">
-          {[
-            { free: false, Icon: Lock, title: t('workshops.access.members', 'Gratis para socios/as'), desc: t('workshops.editor.membersDesc', 'Solo reservan plaza los socios/as de la revista (y el equipo).') },
-            { free: true, Icon: Gift, title: t('workshops.access.free', 'Gratis'), desc: t('workshops.editor.freeDesc', 'Cualquier persona con cuenta en la revista puede reservar plaza, sin ser socio/a.') }
-          ].map(({ free, Icon, title, desc }) => (
-            <button
-              key={String(free)}
-              type="button"
-              className={`pub-choice ${form.free_workshop === free ? 'is-selected' : ''}`}
-              onClick={() => set('free_workshop', free)}
-              aria-pressed={form.free_workshop === free}
-            >
-              <Icon size={28} />
-              <span className="pub-choice__title">{title}</span>
-              <span className="pub-choice__desc">{desc}</span>
-            </button>
-          ))}
-        </div>
-        {/* For socios/as: what someone who isn't one pays, online, to book. */}
-        {!form.free_workshop && (
-          <div className="form-group ws-price-field">
-            <label htmlFor="ws-price">{t('workshops.editor.price', 'Precio para quien no es socio/a (€) *')}</label>
-            <input
-              type="number"
-              id="ws-price"
-              min={PRICE_MIN}
-              max={PRICE_MAX}
-              step="0.01"
-              inputMode="decimal"
-              value={form.price_workshop}
-              onChange={(e) => set('price_workshop', e.target.value)}
-              placeholder={t('workshops.editor.pricePlaceholder', 'Ej. 15')}
-              className={errors.price_workshop ? 'input-error' : ''}
-              aria-invalid={!!errors.price_workshop}
-            />
-            <p className="pub-step-hint">{t('workshops.editor.priceHint', 'Los socios/as reservan sin pagar. Quien no lo es paga este precio con tarjeta al reservar su plaza.')}</p>
-            {errorOf('price_workshop')}
-          </div>
-        )}
-      </fieldset>
-
-      </>)}
-
-      <div className="form-group full-width">
-        <label htmlFor="ws-description">{contest ? t('contests.editor.description', 'Descripción y bases') : t('workshops.form.description', 'Descripción')}{translating ? ` (${LANG_NAMES[editLang]})` : ''}</label>
-        <textarea
-          id="ws-description"
-          lang={editLang}
-          rows={contest ? 10 : 6}
-          value={translating ? trOf('description') : form.description_workshop}
-          onChange={(e) => (translating ? setTr('description', e.target.value) : set('description_workshop', e.target.value))}
-          placeholder={translating ? form.description_workshop : contest
-            ? t('contests.editor.descriptionPlaceholder', '¿De qué trata? ¿Quién puede participar, cómo y qué hay que presentar?')
-            : t('workshops.form.descriptionPlaceholder', '¿De qué trata el taller?')}
-        />
-        {original(form.description_workshop)}
-      </div>
-    </>
-  );
-
-  // ---- Step 2 (a contest): its days and awards ----
-  const stepContestDates = (
-    <>
-      <p className="pub-step-hint">
-        {prizes
-          ? t('calls.editor.datesHintPrizes', 'Las inscripciones se abren el primer día y se cierran al acabar el último. El público vota las obras publicadas hasta el día del fallo: ese día se publican las ganadoras y los ganadores y los resultados de la votación.')
-          : t('calls.editor.datesHint', 'Las inscripciones se abren el primer día y se cierran al acabar el último. El público vota las obras publicadas hasta el día de resolución: ese día se cierra la votación y se publican sus resultados.')}
-      </p>
-      <div className="workshop-editor__row workshop-editor__row--three">
-        {[
-          { field: 'registration_start_workshop', id: 'ct-start', label: t('contests.editor.start', 'Se abren las inscripciones') },
-          { field: 'registration_end_workshop', id: 'ct-end', label: t('contests.editor.end', 'Último día de inscripción') },
-          { field: 'resolution_date_workshop', id: 'ct-jury', label: prizes ? t('contests.editor.jury', 'Fallo del jurado') : t('calls.editor.resolution', 'Resolución (fin de la votación)') }
-        ].map(({ field, id, label }) => (
-          <div className="form-group" key={field}>
-            <label htmlFor={id}>{label}</label>
-            <input
-              type="date"
-              id={id}
-              value={form[field]}
-              onChange={(e) => set(field, e.target.value)}
-              className={errors[field] ? 'input-error' : ''}
-              aria-invalid={!!errors[field]}
-            />
-            {errorOf(field)}
-          </div>
-        ))}
-      </div>
-
-      {prizes && (
-      <fieldset className="pub-fieldset">
-        <legend>{t('contests.editor.awards', 'Premios')}</legend>
-        <p className="pub-step-hint">{t('contests.editor.awardsHint', 'Opcional. El premio de cada puesto se ve desde el principio; las ganadoras y los ganadores, a partir del día del fallo (escríbelos cuando el jurado decida).')}</p>
-        <div className="contest-editor__awards">
-          {AWARD_PLACES.map((place) => (
-            <div key={place} className="contest-editor__award">
-              <span className="contest-editor__place">
-                {place === 'mention' ? <Medal size={16} aria-hidden="true" /> : <Trophy size={16} aria-hidden="true" />}
-                {awardLabel(place, t)}
-              </span>
-              <div className="form-group">
-                <label htmlFor={`ct-prize-${place}`}>{t('contests.editor.prize', 'Premio')}</label>
-                <input
-                  type="text"
-                  id={`ct-prize-${place}`}
-                  maxLength={AWARD_TEXT_MAX}
-                  value={form.awards_workshop[place].prize}
-                  onChange={(e) => setAward(place, 'prize', e.target.value)}
-                  placeholder={place === 'mention'
-                    ? t('contests.editor.mentionPrizePlaceholder', 'Ej. publicación en la revista')
-                    : t('contests.editor.prizePlaceholder', 'Ej. 300 € y publicación')}
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor={`ct-winner-${place}`}>
-                  {place === 'mention' ? t('contests.editor.mentionWinners', 'Quién la recibe') : t('contests.editor.winner', 'Ganador/a')}
-                </label>
-                {place === 'mention' ? (
-                  <textarea
-                    id={`ct-winner-${place}`}
-                    rows={2}
-                    maxLength={1000}
-                    value={form.awards_workshop[place].winner}
-                    onChange={(e) => setAward(place, 'winner', e.target.value)}
-                    placeholder={t('contests.editor.mentionPlaceholder', 'Uno o varios nombres (y sus obras)')}
-                  />
-                ) : (
-                  <input
-                    type="text"
-                    id={`ct-winner-${place}`}
-                    maxLength={AWARD_TEXT_MAX}
-                    value={form.awards_workshop[place].winner}
-                    onChange={(e) => setAward(place, 'winner', e.target.value)}
-                    placeholder={t('contests.editor.winnerPlaceholder', 'Nombre (y su obra)')}
-                  />
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </fieldset>
-      )}
-    </>
-  );
-
-  // ---- Step 2: when and where ----
-  const stepWhere = (
-    <>
-      <p className="pub-step-hint">{t('workshops.editor.dateHint', 'La fecha y la hora salen en la tarjeta y en la página del taller. Déjalas vacías si aún no están decididas.')}</p>
-      <div className="workshop-editor__row">
-        {[
-          { field: 'date_day', id: 'ws-date', type: 'date', label: t('workshops.editor.day', 'Fecha') },
-          { field: 'date_time', id: 'ws-time', type: 'time', label: t('workshops.editor.time', 'Hora') }
-        ].map(({ field, id, type, label }) => (
-          <div className="form-group" key={field}>
-            <label htmlFor={id}>{label}</label>
-            <input
-              type={type}
-              id={id}
-              value={form[field]}
-              onChange={(e) => { set(field, e.target.value); setHalfTyped((h) => ({ ...h, [field]: e.target.validity.badInput })); }}
-              onBlur={(e) => setHalfTyped((h) => ({ ...h, [field]: e.target.validity.badInput }))}
-              className={errors[field] ? 'input-error' : ''}
-              aria-invalid={!!errors[field]}
-            />
-            {errorOf(field)}
-          </div>
-        ))}
-      </div>
-      <div className="workshop-editor__row">
-        <div className="form-group">
-          <label htmlFor="ws-capacity">{t('workshops.form.capacity', 'Aforo (plazas)')}</label>
-          <input
-            type="number"
-            id="ws-capacity"
-            min="0"
-            step="1"
-            inputMode="numeric"
-            value={form.capacity_workshop}
-            onChange={(e) => set('capacity_workshop', e.target.value)}
-            placeholder={t('workshops.form.capacityPlaceholder', 'Ej. 20')}
-            className={errors.capacity_workshop ? 'input-error' : ''}
-            aria-invalid={!!errors.capacity_workshop}
+      <div className="cine-body cine-in" style={{ '--i': 2.4 }}>
+        <div>
+          <GrowingText
+            id="ws-description"
+            lang={editLang}
+            value={translating ? trOf('description') : form.description_workshop}
+            onChange={(e) => (translating ? setTr('description', e.target.value) : set('description_workshop', e.target.value))}
+            placeholder={(translating && form.description_workshop) || (contest
+              ? t('contests.editor.descriptionPlaceholder', '¿De qué trata? ¿Quién puede participar, cómo y qué hay que presentar?')
+              : t('workshops.form.descriptionPlaceholder', '¿De qué trata el taller?'))}
+            className="cine-write--excerpt"
+            aria-label={`${contest ? t('contests.editor.description', 'Descripción y bases') : t('workshops.form.description', 'Descripción')}${langSuffix}`}
           />
-          <p className="pub-step-hint">{t('workshops.editor.capacityHint', 'Vacío = sin límite de plazas.')}</p>
-          {errorOf('capacity_workshop')}
+          {original(form.description_workshop)}
         </div>
-      </div>
-      <div className="form-group full-width">
-        <label htmlFor="ws-place">{t('workshops.form.place', 'Lugar')}</label>
-        <input
-          type="text"
-          id="ws-place"
-          value={form.location_workshop}
-          onChange={(e) => set('location_workshop', e.target.value)}
-          placeholder={t('workshops.form.placePlaceholder', 'Lugar del taller')}
+        <CoverFrame
+          id="ws-cover"
+          label={t('workshops.form.cover', 'Imagen de portada')}
+          preview={coverPreview}
+          onPick={pickCover}
+          onRemove={removeCover}
         />
-      </div>
-      <div className="form-group full-width workshop-editor__map">
-        <span className="pub-field-label">{t('workshops.form.mapLocation', 'Ubicación en el mapa')}</span>
-        <p className="pub-step-hint">{t('workshops.editor.mapHint', 'Busca la dirección o mueve el marcador. Es lo que verá la gente en la página del taller.')}</p>
-        <LocationPicker
-          lat={form.lat_workshop}
-          lng={form.lng_workshop}
-          initialQuery={form.location_workshop}
-          onChange={({ lat, lng }) => { setForm((f) => ({ ...f, lat_workshop: lat, lng_workshop: lng })); setDirty(true); }}
-        />
-      </div>
-    </>
-  );
-
-  // ---- Step 3: cover and talleristas ----
-  const stepPeople = (
-    <>
-      <div className="form-group full-width cover-image-group">
-        <label>{t('workshops.form.cover', 'Imagen de portada')}</label>
-        <div className="cover-image-upload">
-          {coverPreview ? (
-            <div className="cover-image-preview">
-              <img src={coverPreview} alt="" />
-              <button type="button" className="btn-remove-preview" onClick={removeCover} aria-label={t('workshops.editor.removeCover', 'Quitar la imagen')} title={t('workshops.editor.removeCover', 'Quitar la imagen')}>
-                <X size={16} />
-              </button>
-            </div>
-          ) : (
-            <>
-              <input type="file" id="ws-cover" accept="image/*" onChange={pickCover} className="cover-image-input" />
-              <label htmlFor="ws-cover" className="cover-image-label">
-                <Plus size={24} />
-                <span>{t('editor.coverImage.select')}</span>
-              </label>
-            </>
-          )}
-        </div>
-      </div>
-
-      <fieldset className="pub-fieldset">
-        <legend>{contest ? t('contests.editor.organizers', 'Organizan') : t('workshops.form.hosts', 'Autoras/es (talleristas)')}</legend>
-        <p className="pub-step-hint">
-          {contest
-            ? t('contests.editor.organizersHint', 'Quien organiza la convocatoria. Las personas del equipo que la organizan también pueden editarla y ver las inscripciones.')
-            : t('workshops.editor.hostsHint', 'Quien imparte el taller. Sus talleristas del equipo también pueden editarlo y gestionar las plazas.')}
-        </p>
-        <div className="workshop-editor__hosts">
-          {authors.length === 0 && <span className="pub-step-hint">{contest ? t('contests.editor.noOrganizers', 'Nadie todavía.') : t('workshops.editor.noHosts', 'Sin talleristas todavía.')}</span>}
-          {authors.map((a) => (
-            <span key={a.id_user} className="workshop-editor__host">
-              {photoOf(a) ? <img src={photoOf(a)} alt="" /> : <User size={14} />}
-              <span>{a.name_user}</span>
-              <button type="button" onClick={() => removeAuthor(a.id_user)} aria-label={t('workshops.form.removeHost', 'Quitar')} title={t('workshops.form.removeHost', 'Quitar')}>
-                <X size={14} />
-              </button>
-            </span>
-          ))}
-        </div>
-        <div className="form-group">
-          <label htmlFor="ws-add-host" className="workshop-editor__sr">{contest ? t('contests.editor.addOrganizer', '+ Añadir a la organización') : t('workshops.form.addHost', '+ Añadir tallerista')}</label>
-          <select id="ws-add-host" value="" onChange={(e) => { if (e.target.value) addAuthor(e.target.value); }}>
-            <option value="">{contest ? t('contests.editor.addOrganizer', '+ Añadir a la organización') : t('workshops.form.addHost', '+ Añadir tallerista')}</option>
-            {hosts.filter((e) => !authors.some((a) => a.id_user === e.id_user)).map((ed) => (
-              <option key={ed.id_user} value={ed.id_user}>
-                {ed.name_user}
-                {ed.kind === 'artist' ? ` · ${t('workshops.editor.hostArtist', 'artista')}`
-                  : ed.kind === 'invited' ? ` · ${t('workshops.editor.hostInvited', 'invitación pendiente')}` : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-      </fieldset>
-    </>
-  );
-
-  // ---- Step 4: review and save ----
-  const when = formDate(form) ? localDate(formDate(form), { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
-  const stepReview = (
-    <div className="pub-review">
-      <dl className="pub-review__list">
-        <dt>{t('workshops.form.title', 'Título')}</dt>
-        <dd>{form.title_workshop || '—'} {change(1)}</dd>
-        {contest ? (<>
-        <dt>{t('contests.editor.kind', '¿Qué vas a crear?')}</dt>
-        <dd>{prizes ? t('contests.kindPrizes', 'Convocatoria con premios') : t('contests.kind', 'Convocatoria')} {change(1)}</dd>
-        <dt>{t('calls.editor.sectionShort', 'Se publica en')}</dt>
-        <dd>{form.section_workshop ? sectionLabel(form.section_workshop, sectionCatalog) : '—'} {change(1)}</dd>
-        <dt>{t('contests.editor.signups', 'Inscripciones')}</dt>
-        <dd>{t('contests.editor.range', { from: signupRange(form.registration_start_workshop, form.registration_end_workshop).from || '—', to: formatDay(form.registration_end_workshop) || '—', defaultValue: 'Del {{from}} al {{to}}' })} {change(2)}</dd>
-        <dt>{prizes ? t('contests.editor.jury', 'Fallo del jurado') : t('calls.editor.resolution', 'Resolución (fin de la votación)')}</dt>
-        <dd>{formatDay(form.resolution_date_workshop) || '—'} {change(2)}</dd>
-        {prizes && (<>
-        <dt>{t('contests.editor.awards', 'Premios')}</dt>
-        <dd>
-          {AWARD_PLACES.filter((p) => form.awards_workshop[p].prize || form.awards_workshop[p].winner).map((p) => (
-            <span key={p} className="contest-editor__review-award">
-              <strong>{awardLabel(p, t)}</strong>
-              {[form.awards_workshop[p].prize, form.awards_workshop[p].winner].filter(Boolean).join(' — ')}
-            </span>
-          ))}
-          {!AWARD_PLACES.some((p) => form.awards_workshop[p].prize || form.awards_workshop[p].winner) && '—'} {change(2)}
-        </dd>
-        </>)}
-        <dt>{t('contests.editor.organizers', 'Organizan')}</dt>
-        <dd>{authors.map((a) => a.name_user).join(', ') || '—'} {change(3)}</dd>
-        <dt>{t('workshops.form.cover', 'Imagen de portada')}</dt>
-        <dd>{coverPreview ? <img src={coverPreview} alt="" className="pub-review__cover" /> : t('editor.wizard.review.noCover', 'Sin portada')} {change(3)}</dd>
-        </>) : (<>
-        <dt>{t('workshops.form.audience', 'Tipo de taller')}</dt>
-        <dd>{audienceLabel(form.audience_workshop)} {change(1)}</dd>
-        <dt>{t('workshops.editor.access', 'Quién puede reservar plaza')}</dt>
-        <dd>{form.free_workshop ? t('workshops.access.free', 'Gratis') : t('workshops.access.members', 'Gratis para socios/as')} {change(1)}</dd>
-        {!form.free_workshop && (<>
-          <dt>{t('workshops.editor.priceShort', 'Precio sin ser socio/a')}</dt>
-          <dd>{form.price_workshop ? formatPrice(form.price_workshop) : '—'} {change(1)}</dd>
-        </>)}
-        <dt>{t('workshops.form.date', 'Fecha y hora')}</dt>
-        <dd>{when || t('admin.workshops.noDate', 'Sin fecha')} {change(2)}</dd>
-        <dt>{t('workshops.form.place', 'Lugar')}</dt>
-        <dd>{form.location_workshop || '—'} {change(2)}</dd>
-        <dt>{t('workshops.form.capacity', 'Aforo (plazas)')}</dt>
-        <dd>{form.capacity_workshop === '' ? t('workshops.editor.noLimit', 'Sin límite') : form.capacity_workshop} {change(2)}</dd>
-        <dt>{t('workshops.form.hosts', 'Autoras/es (talleristas)')}</dt>
-        <dd>{authors.map((a) => a.name_user).join(', ') || '—'} {change(3)}</dd>
-        <dt>{t('workshops.form.cover', 'Imagen de portada')}</dt>
-        <dd>{coverPreview ? <img src={coverPreview} alt="" className="pub-review__cover" /> : t('editor.wizard.review.noCover', 'Sin portada')} {change(3)}</dd>
-        </>)}
-      </dl>
-
-      {needsReview && !editingId && <p className="pub-step-note">{t('contests.editor.reviewNote', 'Al guardarlo se envía a revisión: se publicará cuando lo aprueben todos los super admins.')}</p>}
-      {!needsReview && review !== 'pending' && (
-        <p className="pub-step-note">{t('review.editor.notePresident2', 'Como presidencia, puedes publicarlo directamente o enviarlo a revisión para que lo aprueben antes los demás super admins (tu aprobación ya cuenta).')}</p>
-      )}
-      {/* Published or in review: saving changes sends it back to review. */}
-      {needsReview && editingId && review !== 'rejected' && (
-        <p className="pub-step-note">{review === 'approved'
-          ? t('review.editor.notePublished', 'Si guardas cambios, vuelve a revisión y deja de verse hasta que lo aprueben de nuevo todos los super admins.')
-          : t('review.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarlo de nuevo.')}</p>
-      )}
-
-      {dirty && editingId && <p className="pub-step-note">{t('workshops.editor.unsaved', 'Hay cambios sin guardar.')}</p>}
-
-      <div className="pub-review__actions">
-        {editingId && (
-          <button type="button" className="pub-btn pub-btn--ghost" onClick={() => openWorkshop(editing)}>
-            <Eye size={18} />
-            <span>{contest ? t('contests.editor.view', 'Ver la convocatoria') : t('workshops.editor.view', 'Ver el taller')}</span>
-          </button>
-        )}
-        {/* The president chooses: publish it (or save it published), or
-            have the other super admins review it first. */}
-        {!needsReview && review !== 'pending' && (
-          <button type="button" className="pub-btn pub-btn--ghost" onClick={() => save({ askReview: true })} disabled={saving} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
-            <Send size={18} />
-            <span>{editingId && review === 'approved'
-              ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')
-              : t('editor.wizard.submitReview', 'Enviar a revisión')}</span>
-          </button>
-        )}
-        <button type="button" className="pub-btn pub-btn--primary" onClick={() => save()} disabled={saving}>
-          {(needsReview && !editingId) || review === 'rejected' ? <Send size={18} /> : <Save size={18} />}
-          <span>
-            {saving
-              ? t('editor.saving')
-              : review === 'rejected' ? t('contests.editor.resubmit', 'Guardar y enviar de nuevo a revisión')
-              : editingId ? (needsReview ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión') : t('editor.wizard.saveChanges', 'Guardar cambios'))
-              : needsReview ? t('contests.editor.submit', 'Enviar a revisión')
-              : !contest ? t('workshops.create', 'Crear taller')
-              : t('contests.create', 'Crear convocatoria')}
-          </span>
-        </button>
       </div>
     </div>
   );
 
-  const mineShown = mine[mineFilter];
+  // ---- Who teaches it / organizes it: folded, their names in its heading ----
+  const people = (
+    <div className="cine-folds cine-in" style={{ '--i': 3 }}>
+      <Fold
+        title={contest ? t('contests.editor.organizers', 'Organizan') : t('workshops.form.hosts', 'Talleristas')}
+        summary={names || (contest ? t('contests.editor.noOrganizers', 'Nadie todavía.') : t('workshops.editor.noHosts', 'Sin talleristas todavía.'))}
+      >
+        <p className="workshop-editor__hint">
+          {contest
+            ? t('contests.editor.organizersHint', 'Quien organiza la convocatoria. Las personas del equipo que la organizan también pueden editarla y ver las inscripciones.')
+            : t('workshops.editor.hostsHint', 'Quien imparte el taller. Sus talleristas del equipo también pueden editarlo y gestionar las plazas.')}
+        </p>
+        <div className="authors-list-compact">
+          {authors.map((a) => (
+            <div key={a.id_user} className="author-item-compact">
+              {photoOf(a) ? <img src={photoOf(a)} alt="" className="author-avatar-tiny" /> : <User size={20} className="author-icon-placeholder" aria-hidden="true" />}
+              <span className="author-name-compact">{a.name_user}</span>
+              <button
+                type="button"
+                className="btn-remove-author-compact"
+                onClick={() => removeAuthor(a.id_user)}
+                aria-label={`${t('workshops.form.removeHost', 'Quitar')}: ${a.name_user}`}
+                title={t('workshops.form.removeHost', 'Quitar')}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <select
+          id="ws-add-host"
+          className="author-selector-compact"
+          value=""
+          onChange={(e) => { if (e.target.value) addAuthor(e.target.value); }}
+          aria-label={contest ? t('contests.editor.addOrganizer', '+ Añadir a la organización') : t('workshops.form.addHost', '+ Añadir tallerista')}
+        >
+          <option value="">{contest ? t('contests.editor.addOrganizer', '+ Añadir a la organización') : t('workshops.form.addHost', '+ Añadir tallerista')}</option>
+          {hosts.filter((e) => !authors.some((a) => a.id_user === e.id_user)).map((ed) => (
+            <option key={ed.id_user} value={ed.id_user}>
+              {ed.name_user}
+              {ed.kind === 'artist' ? ` · ${t('workshops.editor.hostArtist', 'artista')}`
+                : ed.kind === 'invited' ? ` · ${t('workshops.editor.hostInvited', 'invitación pendiente')}` : ''}
+            </option>
+          ))}
+        </select>
+      </Fold>
+    </div>
+  );
+
+  // ---- Step 3 (a convocatoria): its days, its prizes and who organizes it ----
+  const stepContestDates = (
+    <>
+      <div className="cine-in">
+        <div className="cine-fields workshop-editor__fields workshop-editor__fields--three">
+          {[
+            { field: 'registration_start_workshop', id: 'ct-start', label: t('contests.editor.start', 'Se abren las inscripciones') },
+            { field: 'registration_end_workshop', id: 'ct-end', label: t('contests.editor.end', 'Último día de inscripción') },
+            { field: 'resolution_date_workshop', id: 'ct-jury', label: prizes ? t('contests.editor.jury', 'Fallo del jurado') : t('calls.editor.resolution', 'Resolución (fin de la votación)') }
+          ].map(({ field, id, label }) => (
+            <div className="form-group" key={field}>
+              <label htmlFor={id}>{label}</label>
+              <input
+                type="date"
+                id={id}
+                value={form[field]}
+                onChange={(e) => set(field, e.target.value)}
+                className={errors[field] ? 'input-error' : ''}
+                aria-invalid={!!errors[field]}
+              />
+              {errorOf(field)}
+            </div>
+          ))}
+        </div>
+        <p className="workshop-editor__hint">
+          {prizes
+            ? t('calls.editor.datesHintPrizes', 'Las inscripciones se abren el primer día y se cierran al acabar el último. El público vota las obras publicadas hasta el día del fallo: ese día se publican las ganadoras y los ganadores y los resultados de la votación.')
+            : t('calls.editor.datesHint', 'Las inscripciones se abren el primer día y se cierran al acabar el último. El público vota las obras publicadas hasta el día de resolución: ese día se cierra la votación y se publican sus resultados.')}
+        </p>
+      </div>
+
+      {prizes && (
+        <fieldset className="pub-fieldset cine-in" style={{ '--i': 1.5 }}>
+          <legend>{t('contests.editor.awards', 'Premios')}</legend>
+          <p className="workshop-editor__hint">{t('contests.editor.awardsHint', 'Opcional. El premio de cada puesto se ve desde el principio; las ganadoras y los ganadores, a partir del día del fallo (escríbelos cuando el jurado decida).')}</p>
+          <div className="contest-editor__awards">
+            {AWARD_PLACES.map((place) => (
+              <div key={place} className="contest-editor__award cine-fields" role="group" aria-label={awardLabel(place, t)}>
+                <span className="contest-editor__place">{awardLabel(place, t)}</span>
+                <div className="form-group">
+                  <label htmlFor={`ct-prize-${place}`}>{t('contests.editor.prize', 'Premio')}</label>
+                  <input
+                    type="text"
+                    id={`ct-prize-${place}`}
+                    maxLength={AWARD_TEXT_MAX}
+                    value={form.awards_workshop[place].prize}
+                    onChange={(e) => setAward(place, 'prize', e.target.value)}
+                    placeholder={place === 'mention'
+                      ? t('contests.editor.mentionPrizePlaceholder', 'Ej. publicación en la revista')
+                      : t('contests.editor.prizePlaceholder', 'Ej. 300 € y publicación')}
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor={`ct-winner-${place}`}>
+                    {place === 'mention' ? t('contests.editor.mentionWinners', 'Quién la recibe') : t('contests.editor.winner', 'Ganador/a')}
+                  </label>
+                  {place === 'mention' ? (
+                    <GrowingText
+                      id={`ct-winner-${place}`}
+                      maxLength={1000}
+                      value={form.awards_workshop[place].winner}
+                      onChange={(e) => setAward(place, 'winner', e.target.value)}
+                      placeholder={t('contests.editor.mentionPlaceholder', 'Uno o varios nombres (y sus obras)')}
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      id={`ct-winner-${place}`}
+                      maxLength={AWARD_TEXT_MAX}
+                      value={form.awards_workshop[place].winner}
+                      onChange={(e) => setAward(place, 'winner', e.target.value)}
+                      placeholder={t('contests.editor.winnerPlaceholder', 'Nombre (y su obra)')}
+                    />
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {people}
+    </>
+  );
+
+  // ---- Step 3: when, where and who ----
+  const stepWhere = (
+    <>
+      <div className="cine-in">
+        <div className="cine-fields workshop-editor__fields workshop-editor__fields--three">
+          {[
+            { field: 'date_day', id: 'ws-date', type: 'date', label: t('workshops.editor.day', 'Fecha') },
+            { field: 'date_time', id: 'ws-time', type: 'time', label: t('workshops.editor.time', 'Hora') }
+          ].map(({ field, id, type, label }) => (
+            <div className="form-group" key={field}>
+              <label htmlFor={id}>{label}</label>
+              <input
+                type={type}
+                id={id}
+                value={form[field]}
+                onChange={(e) => { set(field, e.target.value); setHalfTyped((h) => ({ ...h, [field]: e.target.validity.badInput })); }}
+                onBlur={(e) => setHalfTyped((h) => ({ ...h, [field]: e.target.validity.badInput }))}
+                className={errors[field] ? 'input-error' : ''}
+                aria-invalid={!!errors[field]}
+              />
+              {errorOf(field)}
+            </div>
+          ))}
+          <div className="form-group">
+            <label htmlFor="ws-capacity">{t('workshops.form.capacity', 'Aforo (plazas)')}</label>
+            <input
+              type="number"
+              id="ws-capacity"
+              min="0"
+              step="1"
+              inputMode="numeric"
+              value={form.capacity_workshop}
+              onChange={(e) => set('capacity_workshop', e.target.value)}
+              placeholder={t('workshops.editor.noLimit', 'Sin límite')}
+              className={errors.capacity_workshop ? 'input-error' : ''}
+              aria-invalid={!!errors.capacity_workshop}
+            />
+            {errorOf('capacity_workshop')}
+          </div>
+        </div>
+        <p className="workshop-editor__hint">{t('workshops.editor.whenHint', 'Si la fecha aún no está decidida, déjala vacía.')}</p>
+      </div>
+
+      <div className="cine-fields workshop-editor__fields cine-in" style={{ '--i': 1.5 }}>
+        <div className="form-group">
+          <label htmlFor="ws-place">{t('workshops.form.place', 'Lugar')}</label>
+          <input
+            type="text"
+            id="ws-place"
+            value={form.location_workshop}
+            onChange={(e) => set('location_workshop', e.target.value)}
+            placeholder={t('workshops.editor.placePlaceholder', 'El nombre del sitio')}
+          />
+        </div>
+        <div className="form-group workshop-editor__map">
+          <span className="pub-field-label">{t('workshops.form.mapLocation', 'Ubicación en el mapa')}</span>
+          <p className="workshop-editor__hint">{t('workshops.editor.mapHint', 'Sale en la página del taller. Si no es aquí, busca la dirección o mueve el marcador.')}</p>
+          <LocationPicker
+            lat={form.lat_workshop}
+            lng={form.lng_workshop}
+            initialQuery={form.location_workshop}
+            onChange={({ lat, lng }) => { setForm((f) => ({ ...f, lat_workshop: lat, lng_workshop: lng })); setDirty(true); }}
+          />
+        </div>
+      </div>
+
+      {people}
+    </>
+  );
+
+  // ---- Step 4: as it will be announced, the details, and publish ----
+  const when = formDate(form) ? localDate(formDate(form), { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
+  const signups = t('contests.editor.range', {
+    from: signupRange(form.registration_start_workshop, form.registration_end_workshop).from || '—',
+    to: formatDay(form.registration_end_workshop) || '—',
+    defaultValue: 'Del {{from}} al {{to}}'
+  });
+  const awards = AWARD_PLACES.filter((p) => form.awards_workshop[p].prize || form.awards_workshop[p].winner);
+  const row = (label, value, n) => (
+    <div className="pub-review__row">
+      <dt>{label}</dt>
+      <dd>
+        <span>{value}</span>
+        {n && <button type="button" className="pub-link" onClick={() => setStep(n)}>{t('editor.wizard.review.change', 'Cambiar')}</button>}
+      </dd>
+    </div>
+  );
+  // What's missing (only while editing: creating, each step asks for its own).
+  const issues = [1, 2, 3].map((n) => ({ n, problem: stepProblem(n) })).filter((x) => x.problem);
+  const stepReview = (
+    <div className="pub-review">
+      <div className={`cine-poster ${coverPreview ? '' : 'is-bare'}`}>
+        {coverPreview && (
+          <div className="cine-poster__cover" aria-hidden="true">
+            <img src={coverPreview} alt="" className="cine-poster__img" />
+          </div>
+        )}
+        <div className="cine-poster__text">
+          <span className="cine-band__project cine-in" style={{ '--i': 1.2 }}>{kindLabel}</span>
+          <p className="cine-poster__title cine-in" style={{ '--i': 1.8 }} lang="es">{form.title_workshop || '—'}</p>
+          <p className="cine-poster__by cine-in" style={{ '--i': 2.8 }}>
+            {names && <span>{names}</span>}
+            <button type="button" className="pub-link" onClick={() => setStep(2)}>
+              {coverPreview
+                ? t('cine.changeCover', 'Cambiar portada y título')
+                : `${t('editor.wizard.review.noCover', 'Sin portada')} · ${t('cine.coverAdd', 'Añade la portada')}`}
+            </button>
+          </p>
+        </div>
+      </div>
+
+      <div className="cine-final cine-in" style={{ '--i': 3.6 }}>
+        {issues.length > 0 && (
+          <p className="pub-review__issues" role="status">
+            <AlertCircle size={18} aria-hidden="true" />
+            <span>
+              {t('editor.wizard.review.issuesTitle', 'Antes de publicar:')}{' '}
+              {issues.map(({ n, problem }, i) => (
+                <span key={problem.field}>
+                  {i > 0 && ' · '}
+                  <button type="button" className="pub-link" onClick={() => showProblem(problem, n)}>{problem.message}</button>
+                </span>
+              ))}
+            </span>
+          </p>
+        )}
+
+        <dl className="pub-review__list">
+          {contest ? (
+            <>
+              {row(t('calls.editor.sectionShort', 'Se publica en'), form.section_workshop ? sectionLabel(form.section_workshop, sectionCatalog) : '—', 1)}
+              {row(t('contests.editor.signups', 'Inscripciones'), signups, 3)}
+              {row(prizes ? t('contests.editor.jury', 'Fallo del jurado') : t('calls.editor.resolution', 'Resolución (fin de la votación)'), formatDay(form.resolution_date_workshop) || '—', 3)}
+              {prizes && row(t('contests.editor.awards', 'Premios'), awards.length === 0 ? '—' : awards.map((p) => (
+                <span key={p} className="contest-editor__review-award">
+                  <strong>{awardLabel(p, t)}</strong>
+                  {[form.awards_workshop[p].prize, form.awards_workshop[p].winner].filter(Boolean).join(' — ')}
+                </span>
+              )), 3)}
+            </>
+          ) : (
+            <>
+              {row(t('workshops.form.date', 'Fecha y hora'), when || t('admin.workshops.noDate', 'Sin fecha'), 3)}
+              {row(t('workshops.form.place', 'Lugar'), form.location_workshop || '—', 3)}
+              {row(t('workshops.form.capacity', 'Aforo (plazas)'), form.capacity_workshop === '' ? t('workshops.editor.noLimit', 'Sin límite') : form.capacity_workshop, 3)}
+              {row(t('workshops.editor.access', 'Quién puede reservar plaza'), form.free_workshop ? t('workshops.access.free', 'Gratis') : (
+                <>
+                  {t('workshops.access.members', 'Gratis para socios/as')}
+                  {' · '}
+                  {t('workshops.editor.priceShort', 'Precio sin ser socio/a')}: {form.price_workshop ? formatPrice(form.price_workshop) : '—'}
+                </>
+              ), 1)}
+            </>
+          )}
+          {row(contest ? t('contests.editor.organizers', 'Organizan') : t('workshops.form.hosts', 'Talleristas'), names || '—', 3)}
+          {row(
+            contest ? t('contests.editor.description', 'Descripción y bases') : t('workshops.form.description', 'Descripción'),
+            hasText(form.description_workshop) ? <span className="workshop-editor__excerpt" lang="es">{form.description_workshop}</span> : '—',
+            2
+          )}
+          {row(t('contentLang.reviewLabel', 'Idiomas'), langsFilled.map((l) => LANG_NAMES[l]).join(', ') || LANG_NAMES.es, 2)}
+          {editingId && row(t('editor.status.label', 'Estado'), review === 'pending' ? t('contests.review.pending', 'En revisión')
+            : review === 'rejected' ? t('contests.review.rejected', 'Devuelto') : t('editor.status.published', 'Publicado'))}
+        </dl>
+
+        {/* Who publishes it: every super admin approves it — the president
+            publishes directly. */}
+        <p className="cine-note">
+          {review === 'pending'
+            ? t('review.editor.notePending', 'Si guardas cambios, se borran las aprobaciones que ya tiene: todos los super admins tendrán que aprobarlo de nuevo.')
+            : !needsReview
+            ? t('review.editor.notePresident2', 'Como presidencia, puedes publicarlo directamente o enviarlo a revisión para que lo aprueben antes los demás super admins (tu aprobación ya cuenta).')
+            : editingId && review === 'approved'
+            ? t('review.editor.notePublished', 'Si guardas cambios, vuelve a revisión y deja de verse hasta que lo aprueben de nuevo todos los super admins.')
+            : t('contests.editor.reviewNote', 'Al guardarlo se envía a revisión: se publicará cuando lo aprueben todos los super admins.')}
+          {dirty && editingId && <strong> {t('workshops.editor.unsaved', 'Hay cambios sin guardar.')}</strong>}
+        </p>
+
+        {/* The other actions; the main one is in the bar at the bottom. */}
+        <div className="pub-review__actions">
+          {editingId && (
+            <button type="button" className="pub-btn pub-btn--ghost" onClick={() => openWorkshop(editing)}>
+              <ExternalLink size={18} />
+              <span>{contest ? t('contests.editor.view', 'Ver la convocatoria') : t('workshops.editor.view', 'Ver el taller')}</span>
+            </button>
+          )}
+          {/* The president chooses: publish it (or save it published), or
+              have the other super admins review it first. */}
+          {!needsReview && review !== 'pending' && (
+            <button type="button" className="pub-btn pub-btn--ghost" onClick={() => save({ askReview: true })} disabled={saving} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
+              <UserCheck size={18} />
+              <span>{editingId && review === 'approved'
+                ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')
+                : t('editor.wizard.submitReview', 'Enviar a revisión')}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+  // The main action: publish or send to review what isn't yet; save the rest.
+  const publishes = !editingId || review === 'rejected';
+  const finalLabel = saving ? t('editor.saving')
+    : publishes && !needsReview ? t('editor.wizard.publish', 'Publicar')
+    : !editingId ? t('contests.editor.submit', 'Enviar a revisión')
+    : review === 'rejected' ? t('contests.editor.resubmit', 'Enviar de nuevo a revisión')
+    : needsReview && review === 'approved' ? t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')
+    : t('editor.wizard.saveChanges', 'Guardar cambios');
+
+  const backdrop = view === 'mine' ? mineCover : coverPreview;
 
   return (
-    <div className="article-editor-blocks workshop-editor">
+    <div className={`article-editor-blocks is-cine workshop-editor ${view === 'mine' ? 'is-mine' : ''}`} style={{ '--cine-dir': stage.dir }}>
+      {/* The cover stays behind the whole process; in full on its step. */}
+      <div className={`cine-backdrop ${view === 'mine' ? '' : step === TOTAL_STEPS ? 'is-off' : coverPreview && step === 2 ? 'is-strong' : ''}`} aria-hidden="true">
+        {backdrop && <div key={backdrop} className="cine-backdrop__img" style={{ backgroundImage: `url("${backdrop}")` }} />}
+      </div>
+      {view === 'wizard' && (
+        <div className="cine-line" aria-hidden="true"><span style={{ transform: `scaleX(${step / TOTAL_STEPS})` }} /></div>
+      )}
       <div className="editor-container pub-editor">
         <header className="pub-editor-header">
           <div className="pub-editor-toolbar">
-            {view === 'wizard' ? (
-              <button type="button" className="pub-btn pub-btn--ghost" onClick={() => setView('mine')} title={t('workshops.editor.mine.button', 'Mis talleres y convocatorias')}>
+            {view === 'wizard' && (
+              <button type="button" className="pub-btn pub-btn--ghost" onClick={() => { setView('mine'); window.scrollTo(0, 0); }} title={t('workshops.editor.mine.button', 'Mis talleres y convocatorias')}>
                 <CalendarDays size={18} />
                 <span className="pub-btn__text">{t('workshops.editor.mine.button', 'Mis talleres y convocatorias')}</span>
               </button>
-            ) : (
-              <>
-                {(editingId || dirty) && (
-                  <button type="button" className="pub-btn pub-btn--ghost" onClick={() => setView('wizard')} title={t('workshops.editor.mine.backToEditor', 'Volver al que estabas editando')}>
-                    <Edit size={18} />
-                    <span className="pub-btn__text">{t('workshops.editor.mine.backToEditor', 'Volver al que estabas editando')}</span>
-                  </button>
-                )}
-                {canCreate && (
-                  <button type="button" className="pub-btn pub-btn--primary" onClick={startNew} title={t('workshops.editor.mine.new', 'Nuevo taller o convocatoria')}>
-                    <Plus size={18} />
-                    <span className="pub-btn__text">{t('workshops.editor.mine.new', 'Nuevo taller o convocatoria')}</span>
-                  </button>
-                )}
-              </>
             )}
             <button
               type="button"
@@ -916,16 +992,16 @@ function WorkshopEditor() {
             </button>
           </div>
 
-          <h1 className="pub-editor-title">
-            {view === 'mine'
-              ? t('workshops.editor.mine.button', 'Mis talleres y convocatorias')
-              : contest
-              ? (editingId ? t('contests.edit', 'Editar convocatoria') : t('contests.editor.createTitle', 'Crea una convocatoria'))
-              : editingId ? t('workshops.edit', 'Editar taller') : t('workshops.editor.createTitle', 'Crea un taller')}
-          </h1>
+          {view === 'wizard' && (
+            <h1 className="pub-editor-title cine-hidden">
+              {contest
+                ? (editingId ? t('contests.edit', 'Editar convocatoria') : t('contests.editor.createTitle', 'Crea una convocatoria'))
+                : editingId ? t('workshops.edit', 'Editar taller') : t('workshops.editor.createTitle', 'Crea un taller')}
+            </h1>
+          )}
 
           {view === 'wizard' && (
-            <nav className="pub-progress" aria-label={t('workshops.editor.stepsLabel', 'Pasos del taller')}>
+            <nav className="pub-progress" aria-label={contest ? t('contests.editor.stepsLabel', 'Pasos de la convocatoria') : t('workshops.editor.stepsLabel', 'Pasos del taller')}>
               <ol className="pub-steps">
                 {STEPS.map(({ n, short }) => {
                   const state = n < step ? 'is-done' : n === step ? 'is-current' : 'is-next';
@@ -956,28 +1032,38 @@ function WorkshopEditor() {
 
         {view === 'wizard' && (
           <div className="pub-wizard">
-            <section className="pub-step-panel" aria-labelledby="ws-step-title">
-              <div className="pub-step-heading">
-                <span className="pub-step-eyebrow">
-                  {t('editor.wizard.stepOf', { n: step, total: TOTAL_STEPS, defaultValue: 'Paso {{n}} de {{total}}' })}
-                </span>
-                <h2 id="ws-step-title" className="pub-step-title">{STEPS[step - 1].long}</h2>
+            {/* Waiting for review, or sent back: why. */}
+            {editingId && review === 'pending' && (
+              <div className="editor-review-banner" role="status">
+                <strong>{t('editor.review.pendingTitle', 'En revisión')}</strong>
+                <p>{t('editor.review.pendingBody', 'Se publicará cuando lo aprueben todos los super admins.')}</p>
               </div>
-              {/* A contest of theirs waiting for review, or sent back: why. */}
-              {editingId && review !== 'approved' && (
-                <p className={`workshop-review-note workshop-review-note--${review}`} role="status">
-                  {review === 'rejected'
-                    ? t('contests.review.rejectedNote', { reason: editing.rejection_reason_workshop || t('contests.review.noReason', 'sin motivo'), defaultValue: 'Lo han devuelto: {{reason}}. Edítalo y guárdalo para enviarlo de nuevo a revisión.' })
-                    : t('contests.review.pendingNote', 'En revisión: se publicará cuando lo aprueben todos los super admins.')}
-                </p>
-              )}
-              {step === 1 && stepWorkshop}
-              {step === 2 && (contest ? stepContestDates : stepWhere)}
-              {step === 3 && stepPeople}
-              {step === 4 && stepReview}
+            )}
+            {editingId && review === 'rejected' && (
+              <div className="editor-rejection-banner" role="alert">
+                <strong>{t('editor.rejection.title')}</strong>
+                <p>{editing.rejection_reason_workshop || t('contests.review.noReason', 'sin motivo')}</p>
+              </div>
+            )}
+
+            <section
+              key={stage.n}
+              className={`pub-step-panel cine-stage cine-stage--${STAGE_LOOK[stage.n]} ${stage.leaving ? 'is-leaving' : ''}`}
+              aria-labelledby="ws-step-title"
+            >
+              <div className="cine-hidden">
+                <span>
+                  {t('editor.wizard.stepOf', { n: stage.n, total: TOTAL_STEPS, defaultValue: 'Paso {{n}} de {{total}}' })}
+                </span>
+                <h2 id="ws-step-title">{STEPS[stage.n - 1].long}</h2>
+              </div>
+              {stage.n === 1 && stepKind}
+              {stage.n === 2 && stepTexts}
+              {stage.n === 3 && (contest ? stepContestDates : stepWhere)}
+              {stage.n === 4 && stepReview}
             </section>
 
-            <div className="pub-wizard-footer">
+            <div className={`pub-wizard-footer ${step === TOTAL_STEPS ? 'is-final' : ''}`}>
               <div className="pub-wizard-footer__side">
                 {step > 1 && (
                   <button type="button" className="pub-btn pub-btn--ghost" onClick={goPrev}>
@@ -986,17 +1072,24 @@ function WorkshopEditor() {
                   </button>
                 )}
               </div>
-              {step < TOTAL_STEPS && editingId && (
+              {/* Not when it was sent back: saving it sends it again, and that's
+                  the last step's button. */}
+              {step < TOTAL_STEPS && editingId && review !== 'rejected' && (
                 <button type="button" className="pub-btn pub-btn--ghost" onClick={() => save()} disabled={saving}>
                   <Save size={18} />
                   <span>{saving ? t('editor.saving') : t('editor.wizard.saveChanges', 'Guardar cambios')}</span>
                 </button>
               )}
               <div className="pub-wizard-footer__side pub-wizard-footer__side--end">
-                {step < TOTAL_STEPS && (
+                {step < TOTAL_STEPS ? (
                   <button type="button" className="pub-btn pub-btn--primary" onClick={goNext}>
                     <span>{t('editor.wizard.next', 'Siguiente')}</span>
                     <ChevronRight size={18} />
+                  </button>
+                ) : (
+                  <button type="button" className="pub-btn pub-btn--primary" onClick={() => save()} disabled={saving}>
+                    {publishes ? <Send size={18} /> : <Save size={18} />}
+                    <span>{finalLabel}</span>
                   </button>
                 )}
               </div>
@@ -1005,84 +1098,23 @@ function WorkshopEditor() {
         )}
 
         {view === 'mine' && (
-          <div className="pub-mine">
-            <p className="list-subtitle">
-              {isSuperAdmin
-                ? t('workshops.editor.mine.subtitleAll', 'Como super-administrador ves todos los talleres y convocatorias. Edítalos, elimínalos o ábrelos.')
-                : t('workshops.editor.mine.subtitle', 'Los talleres y convocatorias que impartes, organizas o creaste. Edítalos, elimínalos o ábrelos.')}
-            </p>
-            <div className="articles-filter">
-              {MINE_FILTERS.map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  className={`articles-filter__btn ${mineFilter === f.key ? 'is-active' : ''}`}
-                  onClick={() => setMineFilter(f.key)}
-                >
-                  {f.label} <span className="articles-filter__count">{mine[f.key].length}</span>
-                </button>
-              ))}
-            </div>
-            {mineShown.length === 0 ? (
-              <div className="empty-state">
-                <p>{t('workshops.editor.mine.empty', 'No hay talleres aquí.')}</p>
-                {canCreate && <p>{t('workshops.editor.mine.emptyHint', 'Crea uno con «Nuevo taller o convocatoria».')}</p>}
-              </div>
-            ) : (
-              <div className="articles-grid">
-                {mineShown.map((w) => {
-                  const contestItem = isContest(w);
-                  const date = contestItem
-                    ? t('contests.editor.range', { from: signupRange(w.registration_start_workshop, w.registration_end_workshop).from || '—', to: formatDay(w.registration_end_workshop) || '—', defaultValue: 'Del {{from}} al {{to}}' })
-                    : whenOf(w);
-                  const spots = contestItem
-                    ? t('contests.signedUp', { count: w.reservation_count || 0 })
-                    : w.capacity_workshop != null
-                    ? t('workshops.editor.mine.spots', { taken: w.reservation_count || 0, total: w.capacity_workshop, defaultValue: '{{taken}}/{{total}} plazas' })
-                    : t('workshops.editor.mine.signedUp', { count: w.reservation_count || 0 });
-                  return (
-                    <div key={w.id_workshop} className={`article-item ${editingId === w.id_workshop ? 'is-current' : ''}`}>
-                      <div className="article-item-info">
-                        <h4>{w.title_workshop}</h4>
-                        <p className="article-meta">
-                          <WorkshopKindTag workshop={w} />
-                          <WorkshopFinishedTag workshop={w} />
-                          {!contestItem && <WorkshopAccessTag workshop={w} />}
-                          <WorkshopReviewTag workshop={w} />
-                          <span>{spots}</span>
-                        </p>
-                        <p className="article-author workshop-editor__when">
-                          <CalendarDays size={14} aria-hidden="true" /> {date || t('admin.workshops.noDate', 'Sin fecha')}
-                        </p>
-                        {w.location_workshop && (
-                          <p className="article-author workshop-editor__when">
-                            <MapPin size={14} aria-hidden="true" /> {w.location_workshop}
-                          </p>
-                        )}
-                        {w.authors?.length > 0 && (
-                          <p className="article-author">{w.authors.map((a) => a.name_user).join(', ')}</p>
-                        )}
-                      </div>
-                      <div className="article-item-actions">
-                        <button type="button" className="btn-view-article" onClick={() => openWorkshop(w)} title={contestItem ? t('contests.editor.view', 'Ver la convocatoria') : t('workshops.editor.view', 'Ver el taller')}>
-                          <Eye size={16} />
-                          <span>{contestItem ? t('contests.editor.view', 'Ver la convocatoria') : t('workshops.editor.view', 'Ver el taller')}</span>
-                        </button>
-                        <button type="button" className="btn-edit" onClick={() => editFromList(w)} title={t('common.buttons.edit', 'Editar')} aria-label={t('common.buttons.edit', 'Editar')}>
-                          <Edit size={18} />
-                        </button>
-                        <button type="button" className="btn-delete" onClick={() => removeWorkshop(w)} title={t('common.buttons.delete', 'Eliminar')} aria-label={t('common.buttons.delete', 'Eliminar')}>
-                          <Trash2 size={18} />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <MyWorkshops
+            workshops={mine}
+            loaded={listLoaded}
+            current={editingId || dirty ? { title: form.title_workshop.trim() } : null}
+            everyone={isSuperAdmin}
+            canCreate={canCreate}
+            seeing={seeing}
+            onSee={setSeeing}
+            onContinue={() => { setView('wizard'); window.scrollTo(0, 0); }}
+            onNew={startNew}
+            onEdit={editFromList}
+            onView={openWorkshop}
+            onDelete={removeWorkshop}
+          />
         )}
       </div>
+      {curtain}
     </div>
   );
 }

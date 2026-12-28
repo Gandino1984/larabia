@@ -79,13 +79,15 @@ export const WorkshopProvider = ({ children }) => {
     }
   }, [authHeader, showError]);
 
-  const createWorkshop = useCallback(async (data) => {
+  // `quiet`: without the «created» card (the editor says it its own way).
+  const createWorkshop = useCallback(async (data, { quiet = false } = {}) => {
     try {
       const res = await axiosInstance.post('/magazine-workshop/create', data, authHeader());
       if (res.data?.error) { showError(res.data.error); return { error: res.data.error }; }
-      showSuccess(res.data.success || i18n.t('messages.success.workshopCreated', 'Taller creado'));
+      const message = res.data.success || i18n.t('messages.success.workshopCreated', 'Taller creado');
+      if (!quiet) showSuccess(message);
       await fetchWorkshops();
-      return { success: true, data: res.data.data };
+      return { success: true, data: res.data.data, message };
     } catch (err) {
       const msg = err.response?.data?.error || i18n.t('messages.error.createWorkshop', 'Error al crear el taller');
       showError(msg);

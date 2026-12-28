@@ -3,8 +3,8 @@
  * The publication creator with the landing's look: near-black greys, white
  * Alfa Slab titles, hairlines instead of boxes, orange only for where you are
  * and the main action, and things that rise in one after another. Everything
- * hangs from .is-cine (ArticleEditorBlocks.jsx, the wizard view), because the
- * workshops' editor shares ArticleEditorBlocks.css and stays as it is. */
+ * hangs from .is-cine: the creator (ArticleEditorBlocks.jsx) and the
+ * workshops' editor (workshops/WorkshopEditor.jsx), both made of CineKit.jsx. */
 
 .article-editor-blocks.is-cine {
   --cine-bg: #232323;

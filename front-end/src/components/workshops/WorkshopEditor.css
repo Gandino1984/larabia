@@ -1,210 +1,247 @@
-/* magazine-front/src/components/workshops/WorkshopEditor.css
-   The workshop editor reuses the publications creator's styles
-   (ArticleEditorBlocks.css: pub-*, form-group, articles-grid…); here only
-   what it adds. Mobile first. */
+/* magazine-front/src/components/workshops/WorkshopEditor.css — mobile first
+ *
+ * The workshops' editor has the publications creator's look (CreatorCine.css,
+ * .is-cine) and «Mis talleres» the publications' list (MyPublications.css);
+ * here, only what neither of them has: days and places, the map, the prizes. */
 
-/* Date + time side by side from tablets up (and capacity). */
-.workshop-editor__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem 1rem;
-  margin-bottom: 0.75rem;
+/* A poster behind the text, with its own lettering: blurred, except on the
+   step where it's chosen. */
+.workshop-editor .cine-backdrop__img {
+  inset: -24px;
+  filter: blur(9px);
+  transition: filter 0.6s ease;
+}
+.workshop-editor .cine-backdrop.is-strong .cine-backdrop__img {
+  filter: none;
+}
+.workshop-editor .cine-backdrop {
+  overflow: hidden;
+}
+/* Creating, there's nothing to save halfway: «Siguiente» stays on its side. */
+.is-cine.workshop-editor .pub-wizard-footer:not(.is-final) .pub-wizard-footer__side--end {
+  grid-column: 3;
 }
 
-.workshop-editor .form-group input[type='date'],
-.workshop-editor .form-group input[type='time'],
-.workshop-editor .form-group input[type='number'] {
+/* ---- Step 1 ---- */
+.is-cine.workshop-editor .cine-stage--1 {
+  gap: 3.25rem;
+}
+.is-cine.workshop-editor .cine-question .pub-main-lang__options {
+  margin-top: 0.9rem;
+}
+.is-cine.workshop-editor .cine-question .pub-main-lang__btn {
+  font-size: clamp(2.1rem, 10.5vw, 5.6rem); /* «Convocatoria» on a small phone */
+}
+/* Editing: what it is can't change any more. */
+.workshop-editor__kind {
+  margin: 0;
+  color: var(--cine-ink);
+  font-family: 'Alfa Slab One', sans-serif;
+  font-size: clamp(2.1rem, 10.5vw, 3.6rem);
+  line-height: 1.15;
+}
+.is-cine.workshop-editor .cine-fields.workshop-editor__price {
+  max-width: 320px;
+}
+
+/* ---- Days, times and numbers: a line, like the other fields ---- */
+.workshop-editor__hint {
+  max-width: 84ch;
+  margin: 0.6rem 0 0;
+  color: var(--cine-soft);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+.is-cine.workshop-editor .cine-fields.workshop-editor__fields {
+  max-width: none;
+  margin: 0;
+}
+.is-cine.workshop-editor .cine-fields .form-group {
+  min-width: 0;
+  margin: 0;
+}
+/* Three in a row; on a phone, two and the third under them. */
+.is-cine.workshop-editor .cine-fields.workshop-editor__fields--three {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 1.5rem 1.25rem;
+}
+.workshop-editor__fields--three .form-group:nth-child(3) {
+  grid-column: 1 / -1;
+}
+.is-cine.workshop-editor .cine-fields .form-group input[type='date'],
+.is-cine.workshop-editor .cine-fields .form-group input[type='time'],
+.is-cine.workshop-editor .cine-fields .form-group input[type='number'] {
   width: 100%;
   min-width: 0;
   min-height: 46px;
-  padding: 0.7rem 0.85rem;
-  border: var(--border-w) solid #d6d6d6;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #1a1a1a;
-  font: inherit;
-  font-size: 1rem;
-}
-
-.workshop-editor .form-group input[type='date']:focus,
-.workshop-editor .form-group input[type='time']:focus,
-.workshop-editor .form-group input[type='number']:focus {
-  border-color: #1a1a1a;
-  outline: none;
-}
-
-.workshop-editor .form-group input.input-error {
-  border-color: #e53935;
-}
-
-.workshop-editor__map .location-picker {
-  margin-top: 0.4rem;
-}
-
-/* Talleristas: chips with their photo and a remove button. */
-.workshop-editor__hosts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.4rem 0 0.9rem;
-}
-
-.workshop-editor__host {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  max-width: 100%;
-  padding: 0.3rem 0.35rem 0.3rem 0.4rem;
-  border: 1px solid #d6d6d6;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #1a1a1a;
-  font-size: 0.9rem;
-}
-
-.workshop-editor__host img {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.workshop-editor__host span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workshop-editor__host button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  padding: 0.55rem 0;
   border: none;
-  border-radius: 50%;
-  background: #ececec;
-  color: #1a1a1a;
-  cursor: pointer;
+  border-bottom: var(--border-w, 1px) solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: var(--cine-ink);
+  color-scheme: dark;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 1.05rem;
+}
+.is-cine.workshop-editor .cine-fields .form-group input[type='date']:focus,
+.is-cine.workshop-editor .cine-fields .form-group input[type='time']:focus,
+.is-cine.workshop-editor .cine-fields .form-group input[type='number']:focus {
+  border-color: var(--cine-ink);
+  outline: none;
+  box-shadow: 0 1px 0 0 var(--cine-ink);
+}
+.is-cine.workshop-editor .cine-stage .cine-fields .field-error-msg {
+  text-align: left;
 }
 
-.workshop-editor__host button:hover,
-.workshop-editor__host button:focus-visible {
-  background: #1a1a1a;
-  color: #ffffff;
+/* ---- The map ---- */
+.is-cine.workshop-editor .cine-fields .workshop-editor__map .pub-field-label,
+.is-cine.workshop-editor .cine-fields .workshop-editor__map .workshop-editor__hint {
+  margin: 0;
+}
+.is-cine .location-picker__search {
+  align-items: flex-end;
+}
+.is-cine .location-picker__search button,
+.is-cine .location-picker__clear {
+  min-height: 42px;
+  border: var(--border-w, 1px) solid rgba(255, 255, 255, 0.45);
+  background: none;
+  color: var(--cine-ink);
+  text-transform: uppercase;
+}
+.is-cine .location-picker__search button:hover:not(:disabled),
+.is-cine .location-picker__clear:hover {
+  background: var(--cine-ink);
+  color: #000000;
+}
+.is-cine .location-picker__search button:focus-visible,
+.is-cine .location-picker__clear:focus-visible,
+.is-cine .location-picker__results button:focus-visible {
+  outline: 2px solid var(--cine-ink);
+  outline-offset: 2px;
+}
+.is-cine .location-picker__msg {
+  color: var(--cine-error);
+}
+.is-cine .location-picker__results {
+  border-color: var(--cine-line);
+  border-radius: 0;
+}
+.is-cine .location-picker__results li + li {
+  border-top-color: var(--cine-line);
+}
+.is-cine .location-picker__results button {
+  min-height: 44px;
+  background: #2e2e2e;
+  color: var(--cine-ink);
+  text-transform: none;
+}
+.is-cine .location-picker__results button:hover {
+  background: var(--cine-ink);
+  color: #000000;
+}
+.is-cine .location-picker__results button:focus-visible {
+  outline-offset: -2px;
+}
+.is-cine .location-picker__footer {
+  color: var(--cine-soft);
+}
+.is-cine .map-frame {
+  border: none;
+  border-radius: 0;
 }
 
-/* A label only for screen readers (the select's first option says it). */
-.workshop-editor__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+/* ---- A convocatoria's prizes: one line per place ---- */
+.is-cine.workshop-editor .pub-fieldset legend {
+  margin-bottom: 0;
+  text-align: left;
 }
-
-/* «Mis talleres»: each workshop with its details on top and the actions
-   underneath (side by side they squeezed the text into a narrow column). */
-.workshop-editor .article-item {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 1rem;
+.is-cine.workshop-editor .cine-fields textarea.cine-write {
+  min-height: 46px;
 }
-.workshop-editor .article-item-info {
-  min-width: 0;
-}
-.workshop-editor .article-item-actions {
-  flex-wrap: wrap;
-  align-items: center;
-  margin-left: 0;
-}
-.workshop-editor__when {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.workshop-editor__when svg {
-  flex-shrink: 0;
-}
-
-.workshop-editor .article-item.is-current {
-  border-color: #1a1a1a;
-  box-shadow: 0 0 0 var(--border-w) #1a1a1a inset;
-}
-
-@media (min-width: 641px) {
-  .workshop-editor__row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* A contest: its three days side by side from tablets up. */
-@media (min-width: 641px) {
-  .workshop-editor__row--three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-/* Editing: what it is can't change any more. */
-.workshop-editor__kind-fixed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* A contest's awards: per place, the prize and the winner (one under the
-   other on phones, side by side from tablets up). */
 .contest-editor__awards {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
+  border-bottom: var(--border-w, 1px) solid var(--cine-line);
 }
-.contest-editor__award {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.4rem 1rem;
-  padding: 0.8rem 0.9rem;
-  border: 1px solid #e2e2e2;
-  border-radius: 10px;
-  background: #fafafa;
+.is-cine.workshop-editor .cine-fields.contest-editor__award {
+  gap: 0.9rem 1.5rem;
+  max-width: none;
+  margin: 0;
+  padding: 1.1rem 0 1.4rem;
+  border-top: var(--border-w, 1px) solid var(--cine-line);
 }
-.contest-editor__award .form-group { margin: 0; }
-.contest-editor__award input,
-.contest-editor__award textarea { width: 100%; min-width: 0; }
 .contest-editor__place {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: 700;
-  color: #5c4a12;
+  color: var(--cine-ink);
+  font-family: 'Alfa Slab One', sans-serif;
+  font-size: 1.1rem;
+  line-height: 1.3;
 }
-.contest-editor__place svg { color: #b8901f; }
-@media (min-width: 641px) {
-  .contest-editor__award {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .contest-editor__place { grid-column: 1 / -1; }
+.is-cine .pub-fieldset .workshop-editor__hint {
+  margin: 0;
 }
 .contest-editor__review-award {
   display: block;
 }
-.contest-editor__review-award strong { margin-right: 0.4rem; }
-
-/* «Para socios/as»: the price for non-members, under the two choices. */
-.ws-price-field {
-  max-width: 320px;
-  margin: 1rem 0 0;
-}
-.ws-price-field input {
-  width: 100%;
+.contest-editor__review-award strong {
+  margin-right: 0.5rem;
 }
 
-/* «Mis talleres»: the places taken (they took the site's pale grey). */
-.pub-mine .article-item .article-meta {
-  color: #555555;
+/* ---- Who teaches it ---- */
+.pub-fold__body .workshop-editor__hint {
+  margin: 0 0 0.6rem;
+}
+.is-cine.workshop-editor .author-icon-placeholder {
+  flex: none;
+  width: 28px;
+  color: var(--cine-soft);
+}
+
+/* ---- The review: a few lines of the description ---- */
+.workshop-editor__excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 641px) {
+  .is-cine.workshop-editor .cine-fields.workshop-editor__fields--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem 2rem;
+  }
+  .workshop-editor__fields--three .form-group:nth-child(3) {
+    grid-column: auto;
+  }
+  .is-cine.workshop-editor .cine-fields.contest-editor__award {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0 2rem;
+  }
+}
+@media (min-width: 700px) {
+  .is-cine.workshop-editor .cine-question .pub-main-lang__btn {
+    font-size: clamp(2.7rem, 6vw, 5.6rem);
+  }
+}
+
+/* Just wide enough for the steps' names: the list's button, only its icon. */
+@media (min-width: 901px) and (max-width: 1119px) {
+  .workshop-editor .pub-editor-toolbar .pub-btn {
+    width: 44px;
+    padding: 0;
+  }
+  .workshop-editor .pub-editor-toolbar .pub-btn__text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workshop-editor .cine-backdrop__img {
+    transition: none;
+  }
 }

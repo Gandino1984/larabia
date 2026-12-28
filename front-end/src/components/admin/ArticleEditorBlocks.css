@@ -745,43 +745,10 @@
   font-family: 'Alfa Slab One', sans-serif;
 }
 
-.list-subtitle {
-  margin: 0 0 2rem;
-  color: #666;
-  font-size: 1rem;
-}
-
 .articles-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
   gap: 1.5rem;
-}
-
-.article-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.5rem;
-  background: white;
-  border: var(--border-w) solid #f0f0f0;
-  border-radius: 8px;
-  transition: all 0.3s;
-}
-
-.article-item:hover {
-  border-color: #333333;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.article-item-info {
-  flex: 1;
-}
-
-.article-item h4 {
-  margin: 0 0 0.75rem;
-  color: #1a1a2e;
-  font-size: 1.1rem;
-  font-family: 'Raleway', sans-serif;
 }
 
 .article-meta {
@@ -829,19 +796,6 @@
   font-family: 'Source Code Pro', monospace;
 }
 
-.article-author {
-  margin: 0;
-  color: #666;
-  font-size: 0.875rem;
-}
-
-.article-item-actions {
-  display: flex;
-  gap: 0.5rem;
-  margin-left: 1rem;
-}
-
-.btn-edit,
 .btn-delete {
   padding: 0.5rem;
   background: transparent;
@@ -852,38 +806,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.btn-edit {
-  color: #333333;
-}
-
-/* "Ver artículo": go to a published publication as readers see it. */
-.btn-view-article {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 36px;
-  padding: 0.4rem 0.75rem;
-  border: none;
-  border-radius: 6px;
-  background: #000000;
-  color: #ffffff;
-  font-family: 'Source Code Pro', monospace;
-  font-size: 0.78rem;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-.btn-view-article:hover,
-.btn-view-article:focus-visible {
-  background: #3a3a3a;
-}
-
-.btn-edit:hover {
-  background: #f0f0f0;
-  transform: scale(1.1);
 }
 
 .btn-delete {
@@ -1004,17 +926,6 @@
   .form-row-3,
   .form-row-4 {
     grid-template-columns: 1fr;
-  }
-
-  .article-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .article-item-actions {
-    align-self: flex-end;
-    margin-left: 0;
   }
 
   .form-actions {
@@ -1314,47 +1225,6 @@
 }
 .editor-review-banner strong { display: block; margin-bottom: 4px; font-size: 0.9rem; }
 .editor-review-banner p { margin: 0; font-size: 0.9rem; }
-
-/* ---- Status filter chips in the editor article list ---- */
-.articles-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0 18px;
-}
-.articles-filter__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid #ccc;
-  border-radius: 999px;
-  background: #fff;
-  color: #444;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.articles-filter__btn:hover { background: #f2f2f2; }
-.articles-filter__btn.is-active {
-  background: #1a1a1a;
-  border-color: #1a1a1a;
-  color: #fff;
-}
-.articles-filter__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: rgba(0,0,0,0.12);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-.articles-filter__btn.is-active .articles-filter__count { background: rgba(255,255,255,0.25); }
 
 /* ---- Put the author's existing stories/drafts above the long create form ---- */
 .article-editor-blocks .editor-container {
@@ -1662,16 +1532,6 @@
   color: #777777;
   font-size: 0.85rem;
 }
-
-/* Choice cards (step 1: project, step 3: content type, compact) */
-.pub-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-.pub-choice-grid--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .pub-choice {
   /* Holds text, not a button label: no site-wide button caps. */
   text-transform: none;
@@ -1701,14 +1561,6 @@
   font-family: 'Source Code Pro', monospace;
   font-size: 1.05rem;
   font-weight: 700;
-}
-.pub-choice__desc {
-  color: #666666;
-  font-size: 0.88rem;
-  line-height: 1.45;
-}
-.pub-choice.is-selected .pub-choice__desc {
-  color: #cfcfcf;
 }
 
 .pub-field .project-selector-row select {
@@ -1785,14 +1637,6 @@
   color: #555555;
   font-weight: 400;
 }
-.pub-review__cover {
-  display: block;
-  width: 160px;
-  max-width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  border-radius: 6px;
-}
 .pub-review__issues {
   display: flex;
   align-items: flex-start;
@@ -1845,12 +1689,6 @@
   justify-content: flex-end;
 }
 
-/* «Mis talleres» (the workshops' editor; «Mis publicaciones» has its own
-   MyPublications.css). */
-.pub-mine .articles-grid {
-  margin-top: 1rem;
-}
-
 /* Small screens: numbers only in the progress bar (+ the current step's name
    below), cards in one column, footer buttons sharing the row. */
 @media (max-width: 700px) {
@@ -1879,10 +1717,6 @@
   }
   .pub-progress__mobile {
     display: block;
-  }
-  .pub-choice-grid,
-  .pub-choice-grid--3 {
-    grid-template-columns: 1fr;
   }
   .pub-step-title {
     font-size: 1.3rem;
@@ -1949,10 +1783,6 @@
 .form-group select.input-error:focus {
   border-color: #e53935 !important;
   box-shadow: 0 0 0 3px rgba(229, 57, 53, 0.15) !important;
-}
-.pub-choice-grid.has-error .pub-choice:not(.is-selected) {
-  border-color: #e53935;
-  background: #fff6f6;
 }
 .pub-fieldset.has-error {
   border-color: #e53935;
@@ -2054,12 +1884,6 @@
 .pub-review__issues {
   border-radius: 8px;
 }
-.article-editor-blocks .articles-filter__btn {
-  border-radius: 6px;
-}
-.article-editor-blocks .articles-filter__count {
-  border-radius: 4px;
-}
 
 /* ---- Progress bar: a thin segmented bar — one segment per step (black when
    done or current, light gray ahead) with "01 Proyecto" under each. Space
@@ -2138,21 +1962,6 @@
 }
 .pub-progress__mobile {
   display: none;
-}
-
-/* Step heading: "Paso 2 de 6" eyebrow above the title. */
-.pub-step-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.pub-step-eyebrow {
-  color: #8a8a8a;
-  font-family: 'Source Code Pro', monospace;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 
 @media (max-width: 700px) {
