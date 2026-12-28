@@ -36,6 +36,23 @@ import axiosInstance from '../../utils/axiosConfig';
 import './ArticleEditorBlocks.css';
 import { userPhotoUrl } from '../../utils/userPhoto';
 
+// A part of step 3 that's usually left as it comes: folded, with what it holds
+// in its heading. It opens by itself when `startOpen` turns true (an error).
+function Fold({ title, summary, startOpen = false, invalid = false, children }) {
+  const [open, setOpen] = useState(startOpen);
+  useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
+  return (
+    <details className={`pub-fold ${invalid ? 'has-error' : ''}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        <span className="pub-fold__title">{title}</span>
+        <span className="pub-fold__summary">{summary}</span>
+        <ChevronRight size={18} className="pub-fold__arrow" aria-hidden="true" />
+      </summary>
+      <div className="pub-fold__body">{children}</div>
+    </details>
+  );
+}
+
 // Decide which editor UI to show for an article: comic panels win, then the
 // category-driven micro-perfil format, otherwise the regular block editor.
 const detectContentType = (blocks, category) => {
@@ -115,7 +132,7 @@ function ArticleEditorBlocks() {
   const [view, setView] = useState(editorInitialView || 'wizard');
   const [step, setStep] = useState(1);
   // Step 1: the publication goes in a new project, an existing one or none.
-  const [projectMode, setProjectMode] = useState(null); // 'new' | 'existing' | 'none' | null
+  const [projectMode, setProjectMode] = useState('none'); // 'new' | 'existing' | 'none'
   // The new project being set up in the wizard (created on the first save).
   const [wizardProject, setWizardProject] = useState(EMPTY_WIZARD_PROJECT);
   const [wizardProjectCoverFile, setWizardProjectCoverFile] = useState(null);
@@ -870,9 +887,7 @@ function ArticleEditorBlocks() {
         return formData.project_id ? null
           : problem('project_id', t('editor.wizard.need.projectPick', 'Elige un proyecto'));
       }
-      if (projectMode === 'none') return null;
-      return editingArticle ? null
-        : problem('project_mode', t('editor.wizard.need.projectMode', 'Elige si la publicación va en un proyecto nuevo, en uno existente o en ninguno'));
+      return null;
     }
     if (n === 3) {
       if (projectMode === 'new' && !wizardProject.type_project) {
@@ -907,7 +922,6 @@ function ArticleEditorBlocks() {
 
   // The element to focus for each field with a problem.
   const FIELD_IDS = {
-    project_mode: 'pub-choice-new',
     project_title: 'pub-project-title',
     project_id: 'pub-project',
     project_type: 'pub-project-type',
@@ -1458,7 +1472,7 @@ function ArticleEditorBlocks() {
     setSelectedProjectFormat(null);
     setArticleContentType('regular');
     setSelectedAuthorToAdd('');
-    setProjectMode(null);
+    setProjectMode('none');
     clearWizardProject();
     setStep(1);
   };
@@ -1766,12 +1780,26 @@ function ArticleEditorBlocks() {
       <p className="pub-step-hint">
         {t('editor.wizard.projectHint', 'Una publicación puede formar parte de un proyecto (una serie, un fanzine, un libro…) o ir suelta. Crea un proyecto nuevo, añádela a uno que ya exista o publícala sin proyecto.')}
       </p>
-      <div className={`pub-choice-grid pub-choice-grid--3 ${fieldErrors.project_mode ? 'has-error' : ''}`}>
+      <div className={`pub-choice-grid pub-choice-grid--3`}>
+        <button
+          type="button"
+          className={`pub-choice ${projectMode === 'none' ? 'is-selected' : ''}`}
+          onClick={() => {
+            setProjectMode('none');
+            setFormData(prev => ({ ...prev, project_id: '' }));
+            setSelectedProjectFormat(null);
+          }}
+          aria-pressed={projectMode === 'none'}
+        >
+          <FileIcon size={28} />
+          <span className="pub-choice__title">{t('editor.wizard.noProject', 'Sin proyecto')}</span>
+          <span className="pub-choice__desc">{t('editor.wizard.noProjectDesc', 'Una publicación suelta, que no pertenece a ningún proyecto.')}</span>
+        </button>
         <button
           type="button"
           id="pub-choice-new"
           className={`pub-choice ${projectMode === 'new' ? 'is-selected' : ''}`}
-          onClick={() => { setProjectMode('new'); clearFieldError('project_mode'); }}
+          onClick={() => { setProjectMode('new'); }}
           aria-pressed={projectMode === 'new'}
         >
           <FolderPlus size={28} />
@@ -1781,30 +1809,14 @@ function ArticleEditorBlocks() {
         <button
           type="button"
           className={`pub-choice ${projectMode === 'existing' ? 'is-selected' : ''}`}
-          onClick={() => { setProjectMode('existing'); clearFieldError('project_mode'); }}
+          onClick={() => { setProjectMode('existing'); }}
           aria-pressed={projectMode === 'existing'}
         >
           <FolderOpen size={28} />
           <span className="pub-choice__title">{t('editor.wizard.existingProject', 'Proyecto existente')}</span>
           <span className="pub-choice__desc">{t('editor.wizard.existingProjectDesc', 'Añade la publicación a un proyecto que ya existe.')}</span>
         </button>
-        <button
-          type="button"
-          className={`pub-choice ${projectMode === 'none' ? 'is-selected' : ''}`}
-          onClick={() => {
-            setProjectMode('none');
-            setFormData(prev => ({ ...prev, project_id: '' }));
-            setSelectedProjectFormat(null);
-            clearFieldError('project_mode');
-          }}
-          aria-pressed={projectMode === 'none'}
-        >
-          <FileIcon size={28} />
-          <span className="pub-choice__title">{t('editor.wizard.noProject', 'Sin proyecto')}</span>
-          <span className="pub-choice__desc">{t('editor.wizard.noProjectDesc', 'Una publicación suelta, que no pertenece a ningún proyecto.')}</span>
-        </button>
       </div>
-      {fieldErrors.project_mode && <span className="field-error-msg" role="alert">{fieldErrors.project_mode}</span>}
 
       {projectMode === 'existing' && (
         <div className="form-group pub-field">
@@ -1955,9 +1967,8 @@ function ArticleEditorBlocks() {
   const typeChoice = (
     <fieldset className="pub-fieldset">
       <legend>{t('editor.wizard.step.typeLong', 'Tipo de contenido')}</legend>
-      <p className="pub-step-hint">{t('editor.wizard.typeHint', 'Elige cómo se va a leer tu publicación.')}</p>
-      <div className="pub-choice-grid pub-choice-grid--3">
-        {CONTENT_TYPES.map(({ key, Icon, title, desc }) => {
+      <div className="pub-type-grid">
+        {CONTENT_TYPES.map(({ key, Icon, title }) => {
           // In review or published, a publication doesn't become an editorial
           // nor stops being one (the server refuses it too).
           const locked = !!editingArticle && status !== 'draft' && key !== articleContentType
@@ -1966,22 +1977,24 @@ function ArticleEditorBlocks() {
           <button
             key={key}
             type="button"
-            className={`pub-choice ${articleContentType === key ? 'is-selected' : ''}`}
+            className={`pub-choice pub-choice--compact ${articleContentType === key ? 'is-selected' : ''}`}
             onClick={() => chooseContentType(key)}
             aria-pressed={articleContentType === key}
             disabled={locked}
             title={locked ? t('editorial.editor.typeLocked', 'Pásala a borrador para cambiar entre editorial y otro tipo.') : undefined}
           >
-            <Icon size={28} />
+            <Icon size={22} aria-hidden="true" />
             <span className="pub-choice__title">{title}</span>
-            <span className="pub-choice__desc">{desc}</span>
           </button>
           );
         })}
       </div>
-      {isEditorialType && (
-        <p className="pub-step-note">{t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')}</p>
-      )}
+      {/* What the chosen type is. */}
+      <p className="pub-step-hint" role="status">
+        {isEditorialType
+          ? t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')
+          : CONTENT_TYPES.find((c) => c.key === articleContentType)?.desc}
+      </p>
     </fieldset>
   );
 
@@ -2060,8 +2073,11 @@ function ArticleEditorBlocks() {
 
       {/* An editorial is published in Editorial only: no sections. */}
       {!isEditorialType && (
-      <fieldset className="pub-fieldset">
-        <legend>{t('sections.editor.legend', 'Secciones de la revista')}</legend>
+      <Fold
+        title={t('sections.editor.legend', 'Secciones de la revista')}
+        summary={sectionList(formData.sections, sectionCatalog, t('sections.review.none', 'Solo «Artículos»'))}
+        startOpen={!!editingArticle && requestedSectionsOf(editingArticle) !== null}
+      >
         <p className="pub-step-hint">
           {t('sections.editor.hintArticle', 'Tu publicación aparece siempre en «Artículos». Si quieres, añade en el desplegable otras secciones del menú en las que también debe aparecer.')}
         </p>
@@ -2072,11 +2088,15 @@ function ArticleEditorBlocks() {
           idPrefix="pub-section"
         />
         {sectionsNote(editingArticle, formData.sections)}
-      </fieldset>
+      </Fold>
       )}
 
-      <fieldset className={`pub-fieldset ${fieldErrors.authors ? 'has-error' : ''}`}>
-        <legend>{t('editor.authors.label')}</legend>
+      <Fold
+        title={t('editor.authors.label')}
+        summary={formData.authors.map((id) => getAuthorDetails(id)?.name_user).filter(Boolean).join(', ') || '—'}
+        startOpen={!!fieldErrors.authors}
+        invalid={!!fieldErrors.authors}
+      >
         <p className="pub-step-hint">
           {t('editor.wizard.authorsHint', '¿Quieres añadir colaboradoras/es? La primera persona de la lista figura como autora principal.')}
         </p>
@@ -2138,7 +2158,7 @@ function ArticleEditorBlocks() {
           </select>
         </div>
         {fieldErrors.authors && <span className="field-error-msg" role="alert">{fieldErrors.authors}</span>}
-      </fieldset>
+      </Fold>
     </>
   );
 

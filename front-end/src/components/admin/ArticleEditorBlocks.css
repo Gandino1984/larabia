@@ -1738,7 +1738,7 @@
   font-size: 0.85rem;
 }
 
-/* Choice cards (step 1: project, step 4: content type) */
+/* Choice cards (step 1: project, step 3: content type, compact) */
 .pub-choice-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2477,4 +2477,84 @@
   color: #555555;
   font-size: 0.88rem;
   line-height: 1.5;
+}
+
+/* Step 3: the content types, small; what the chosen one is goes underneath. */
+.pub-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.pub-choice.pub-choice--compact {
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 72px;
+  padding: 0.7rem 0.5rem;
+  text-align: center;
+}
+.pub-choice--compact .pub-choice__title {
+  font-size: 0.88rem;
+}
+@media (min-width: 768px) {
+  .pub-type-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Step 3: sections and authors, folded with what they hold in view. */
+.pub-fold {
+  border: var(--border-w, 1px) solid #e6e6e6;
+  border-radius: 12px;
+  min-width: 0;
+}
+.pub-fold.has-error {
+  border-color: #c62828;
+}
+.pub-fold > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem 0.75rem;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  color: #1a1a1a;
+  cursor: pointer;
+  list-style: none;
+}
+.pub-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.pub-fold > summary:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+}
+.pub-fold__title {
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.pub-fold__summary {
+  grid-row: 2;
+  color: #555555;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.pub-fold__arrow {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  transition: transform 0.2s ease;
+}
+.pub-fold[open] .pub-fold__arrow {
+  transform: rotate(90deg);
+}
+.pub-fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 1.25rem 1.25rem;
+}
+.pub-fold .authors-list-compact,
+.pub-fold .add-author-row-compact {
+  justify-content: flex-start;
 }

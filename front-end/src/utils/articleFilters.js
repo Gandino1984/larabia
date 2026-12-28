@@ -27,10 +27,66 @@ export const CATEGORIES = [
   ['podcast', 'editor.category.podcast'], ['cómic multimedia', 'editor.category.comic'],
   ['crítica', 'editor.category.critica'], ['ensayo', 'editor.category.ensayo'],
   ['terrenito en pluton', 'editor.category.microAbierto'],
-  ['micro-perfiles', 'editor.category.microperfiles'], ['talleres', 'editor.category.talleres']
+  ['micro-perfiles', 'editor.category.microperfiles'], ['talleres', 'editor.category.talleres'],
+  ['humor', 'editor.category.humor'],
+  ['política', 'tags.name.politica'],
+  ['barrio', 'tags.name.barrio'],
+  ['memoria', 'tags.name.memoria'],
+  ['historia', 'tags.name.historia'],
+  ['feminismos', 'tags.name.feminismos'],
+  ['lgtbiq+', 'tags.name.lgtbiq'],
+  ['migraciones', 'tags.name.migraciones'],
+  ['antirracismo', 'tags.name.antirracismo'],
+  ['derechos', 'tags.name.derechos'],
+  ['vivienda', 'tags.name.vivienda'],
+  ['trabajo', 'tags.name.trabajo'],
+  ['economía', 'tags.name.economia'],
+  ['educación', 'tags.name.educacion'],
+  ['salud', 'tags.name.salud'],
+  ['cuidados', 'tags.name.cuidados'],
+  ['infancia', 'tags.name.infancia'],
+  ['medio ambiente', 'tags.name.medioambiente'],
+  ['tecnología', 'tags.name.tecnologia'],
+  ['euskera', 'tags.name.euskera'],
+  ['fiestas', 'tags.name.fiestas'],
+  ['gastronomía', 'tags.name.gastronomia'],
+  ['deporte', 'tags.name.deporte'],
+  ['arte', 'tags.name.arte'],
+  ['música', 'tags.name.musica'],
+  ['literatura', 'tags.name.literatura'],
+  ['poesía', 'tags.name.poesia'],
+  ['cine', 'tags.name.cine'],
+  ['teatro', 'tags.name.teatro'],
+  ['danza', 'tags.name.danza'],
+  ['fotografía', 'tags.name.fotografia'],
+  ['ilustración', 'tags.name.ilustracion'],
+  ['relato', 'tags.name.relato']
 ];
-const NOT_TAGS = ['editorial', 'micro-perfiles', 'terrenito en pluton'];
-export const ARTICLE_TAGS = CATEGORIES.map(([value]) => value).filter((value) => !NOT_TAGS.includes(value));
+// The tags, as the creator's picker groups them (common/TagPicker.jsx). To add
+// one: here, in CATEGORIES and its name in the three locales.
+export const TAG_GROUPS = [
+  {
+    key: 'topics', label: 'tags.group.topics', tags: [
+      'sociedad', 'política', 'barrio', 'memoria', 'historia', 'feminismos', 'lgtbiq+',
+      'migraciones', 'antirracismo', 'derechos', 'vivienda', 'trabajo', 'economía',
+      'educación', 'salud', 'cuidados', 'infancia', 'medio ambiente', 'tecnología', 'euskera',
+      'fiestas', 'gastronomía', 'deporte'
+    ]
+  },
+  {
+    key: 'arts', label: 'tags.group.arts', tags: [
+      'cultura', 'arte', 'música', 'literatura', 'poesía', 'cine', 'teatro', 'danza',
+      'fotografía', 'ilustración', 'talleres'
+    ]
+  },
+  {
+    key: 'formats', label: 'tags.group.formats', tags: [
+      'reportaje', 'crónica', 'entrevista', 'opinion', 'crítica', 'ensayo', 'relato', 'humor',
+      'fotoreportaje', 'video reportaje', 'podcast', 'multimedia', 'cómic multimedia'
+    ]
+  }
+];
+export const ARTICLE_TAGS = TAG_GROUPS.flatMap((group) => group.tags);
 // How many an article carries (the maximum is the server's too: utils/tags.js).
 export const TAGS_MIN = 2;
 export const TAGS_MAX = 3;
