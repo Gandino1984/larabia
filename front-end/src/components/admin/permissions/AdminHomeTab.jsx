@@ -16,7 +16,7 @@ function AdminHomeTab() {
   const { t } = useTranslation();
   const { go } = useAdminFrame();
   const {
-    pendingArticles, pendingEditorials, pendingProjects, pendingContests, sectionRequestArticles, sectionRequestProjects,
+    pendingArticles, pendingEditorials, pendingProjects, pendingContests, pendingDeletions, sectionRequestArticles, sectionRequestProjects,
     totalPending, newProposals, newActivityProposals, latestActivityProposals, galleryPending, newReports, latestReports,
     totalAttention, refresh, refreshReports, refreshActivityProposals
   } = usePendingReview();
@@ -28,10 +28,10 @@ function AdminHomeTab() {
     return () => { on = false; };
   }, [refresh, refreshReports, refreshActivityProposals]);
 
-  const all = [...pendingEditorials, ...pendingArticles, ...pendingProjects, ...pendingContests];
-  const mine = all.filter((x) => !x.review_state?.approved_by_me);
+  const all = [...pendingEditorials, ...pendingArticles, ...pendingProjects, ...pendingContests, ...pendingDeletions];
+  const mine = all.filter((x) => x.ready || !x.review_state?.approved_by_me);
   const others = all.length - mine.length;
-  const titleOf = (x) => x.title_article || x.title_project || x.title_workshop || '';
+  const titleOf = (x) => x.title_article || x.title_project || x.title_workshop || x.name_user || '';
 
   const lines = [
     { key: 'pending', label: t('admin.tabs.pending', 'Pendientes'), n: totalPending, what: [...mine, ...sectionRequestArticles, ...sectionRequestProjects].map(titleOf) },

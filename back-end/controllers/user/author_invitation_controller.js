@@ -13,16 +13,10 @@
 // user.author_invite_status: null (never invited) | 'pending' | 'accepted' | 'declined'
 import user_model from "../../models/user_model.js";
 import author_profile_model from "../../models/author_profile_model.js";
-import article_author_model from "../../models/article_author_model.js";
-import project_author_model from "../../models/project_author_model.js";
-import workshop_author_model from "../../models/workshop_author_model.js";
-import magazine_article_model from "../../models/magazine_article_model.js";
-import magazine_project_model from "../../models/magazine_project_model.js";
-import magazine_workshop_model from "../../models/magazine_workshop_model.js";
-import magazine_metadata_model from "../../models/magazine_metadata_model.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin } from "../../utils/authHelper.js";
 import { sanitizeUserData } from "./google_oauth_controller.js";
 import { sendAuthorInvitationEmail } from "../../services/emailService.js";
+import { passCreditsToMagazine } from "../../utils/credits.js";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -50,41 +44,6 @@ function invitationOf(user) {
         // Already in the team (a super admin made them editor): nothing to accept.
         in_team: roleSnapshot(user).canCreateContent
     };
-}
-
-// Where someone is credited: the authors table of each kind of publication,
-// plus its legacy primary author (author_id / author_name).
-const CREDITS = [
-    { junction: article_author_model, fk: 'article_id', model: magazine_article_model, pk: 'id_article' },
-    { junction: project_author_model, fk: 'project_id', model: magazine_project_model, pk: 'id_project' },
-    { junction: workshop_author_model, fk: 'workshop_id', model: magazine_workshop_model, pk: 'id_workshop' }
-];
-
-/**
- * Someone declined: their credits go away. A publication still signed by
- * others keeps those; one nobody else signs is signed by the magazine.
- */
-async function passCreditsToMagazine(user) {
-    const meta = await magazine_metadata_model.findByPk(1).catch(() => null);
-    const brand = meta?.name || 'La Rabia';
-    for (const { junction, fk, model, pk } of CREDITS) {
-        const credited = await junction.findAll({ where: { user_id: user.id_user }, attributes: [fk] });
-        const primary = await model.findAll({ where: { author_id: user.id_user }, attributes: [pk] });
-        const ids = [...new Set([...credited.map((r) => r[fk]), ...primary.map((r) => r[pk])])];
-        if (ids.length === 0) continue;
-        await junction.destroy({ where: { user_id: user.id_user } });
-        for (const id of ids) {
-            const record = await model.findByPk(id, { attributes: [pk, 'author_id'] });
-            if (!record) continue;
-            const next = await junction.findOne({ where: { [fk]: id }, order: [['author_order', 'ASC']] });
-            if (!next) {
-                await record.update({ author_id: null, author_name: brand });
-            } else if (record.author_id === user.id_user || record.author_id === null) {
-                const nextUser = await user_model.findByPk(next.user_id, { attributes: ['id_user', 'name_user'] });
-                await record.update({ author_id: next.user_id, author_name: nextUser?.name_user || null });
-            }
-        }
-    }
 }
 
 // Sends the email and records when it went out (only if it did: before, the

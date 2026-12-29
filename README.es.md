@@ -127,6 +127,11 @@ Ver [Idiomas (i18n)](#idiomas-i18n).
 - **Pública desde el 2026-12-22** (`MEMBERSHIP_PUBLIC=true` en el `.env` del servidor): cualquiera puede hacerse socia/o y pagar plazas de taller. Sin ella, solo admins y super admins ven «Hazte socio/a» y pueden pagar —la cuota o una plaza de taller—, para probarlo. El resto no ve el botón, los talleres para socios/as solo avisan de que lo son (sin precio), y el servidor no deja iniciar un pago (`not_open`). Para abrirlo, ponla a `true` y reinicia el back-end.
 - **Las plazas de taller** que pagan quienes no son socios/as usan la misma cuenta de Stripe y el mismo webhook (`checkout.session.completed` con `metadata.kind = 'workshop'`; `checkout.session.expired` libera al momento la plaza guardada — `stripe-setup.js` suscribe el endpoint a ese evento). Un solo cliente para todo: `utils/stripeClient.js`.
 - Un super admin puede hacer a alguien **socio/a de cortesía** en Admin › Usuarios: cuenta como socio/a (misma insignia, talleres) sin pasar por Stripe. Es la columna `complimentary` de `reader_subscriptions`, que la sincronización con Stripe nunca escribe.
+- **Borrar usuarios** (2026-12-29; `controllers/user/user_deletion_controller.js`, `account_removal.js`; en pantalla, `DeleteUser.jsx`): los super admins tienen «Borrar usuario» en la ficha de cada persona (Admin › Usuarios), que antes de nada dice qué supone en su caso.
+  - Quien no paga cuota —también las socias/os de cortesía— se borra en el acto. Una socia/o **de pago** solo cuando lo aprueban **todos los super admins** (quien lo pide ya cuenta; aquí la presidencia no se salta a nadie): la petición espera en Admin › Pendientes (`user_deletion_requests`, migración `056`; quién la ha aprobado, en `content_approvals` con `kind = 'user'`), avisa por la campana, y la última aprobación borra la cuenta. Cualquier super admin puede decir que no, y quien la pidió retirarla.
+  - No se puede borrar la cuenta propia ni la de un super admin (hay que quitarle antes ese permiso).
+  - La cuota se cancela en Stripe en el acto; lo ya pagado no se devuelve automáticamente. Las plazas que pagó en talleres que aún no se han hecho sí se devuelven, y quedan libres. Si Stripe falla, no se borra nada y se puede volver a intentar.
+  - Sus publicaciones y borradores se quedan: con las demás personas que los firman o, si no hay nadie más, firmados por La Rabia (`utils/credits.js`, lo mismo que al rechazar una invitación de autoría). Se van su perfil, comentarios, charlas, me gusta, propuestas y su exposición de la Galería, con sus archivos. El registro de pagos se conserva. Borrar no es vetar: con la misma cuenta de Google puede volver a empezar.
 
 ## Tecnología
 
@@ -271,8 +276,8 @@ Un tipo de publicación propio desde el 2026-12-29 («Podcast», en el paso 3 de
 
 **Secciones** (`back-end/utils/sections.js`, `front-end/src/utils/sections.js`):
 
-- La lista de secciones sale del menú: los botones de tipo «categoría de artículos», más Espacio abierto y Micro-perfiles.
-- Se eligen con un desplegable (`components/common/SectionPicker.jsx` — paso 3 del creador, proyecto nuevo, editor de proyecto, Admin › Pendientes): «+ Añadir una sección…» muestra todas las secciones que faltan, con su sitio en el menú («Más › Distrito 02 › Micro-perfiles»); las elegidas quedan debajo como etiquetas con ✕ (2026-12-27; antes eran botones que se marcaban).
+- La lista de secciones sale del menú: los botones de tipo «categoría de artículos» (Ficción, No-ficción, Internacional…), Podcasts, Galería, Espacio abierto y Micro-perfiles, y además «Distrito 02», la fila de la portada (`barrio`). En Podcasts («También en Podcasts») y en la Galería («En la revista») lo colocado va en su propio apartado, debajo de lo suyo (`components/magazine/PlacedPublications.jsx`).
+- Se eligen con un desplegable (`components/common/SectionPicker.jsx` — paso 3 del creador, proyecto nuevo, editor de proyecto, Admin › Pendientes): «+ Añadir una sección…» muestra todas las secciones que faltan, cada una por su nombre y las de Distrito 02 agrupadas (2026-12-29; antes ponía «Más ›» delante, y parecía que solo estaba ese menú); las elegidas quedan debajo como etiquetas con ✕. Donde la publicación sale siempre —Artículos, Proyectos, y Podcasts o Micro-perfiles según su tipo— aparece como etiqueta fija, «siempre».
 - Cada publicación guarda sus secciones *aprobadas* y las *pedidas* (columnas JSON). Un super admin resuelve las peticiones.
 
 **Autoras invitadas** (`back-end/controllers/user/author_invitation_controller.js`):

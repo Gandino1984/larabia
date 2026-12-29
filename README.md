@@ -127,6 +127,11 @@ See [Languages (i18n)](#languages-i18n).
 - **Public since 2026-12-22** (`MEMBERSHIP_PUBLIC=true` in the server `.env`): anyone can become a member and pay workshop places. Without it, only admins and super admins see «Hazte socio/a» and can pay — the membership or a workshop place — to test it. Anyone else sees no button, members-only workshops just say they're for socios/as (no price), and the server refuses to start a payment (`not_open`). Set it to `true` and restart the back-end to open it.
 - **Workshop places** paid by non-members go through the same Stripe account and webhook (`checkout.session.completed` with `metadata.kind = 'workshop'`; `checkout.session.expired` frees the held place at once — `stripe-setup.js` subscribes the endpoint to it). One client for both: `utils/stripeClient.js`.
 - A super admin can make someone a **complimentary member** (*socio/a de cortesía*) in Admin › Usuarios: they count as a member (same badge, workshops) without Stripe. It's the `complimentary` column of `reader_subscriptions`, which the Stripe sync never writes.
+- **Deleting users** (2026-12-29; `controllers/user/user_deletion_controller.js`, `account_removal.js`; on screen, `DeleteUser.jsx`): super admins have «Borrar usuario» on each person's row (Admin › Usuarios), which first says what it means in their case.
+  - Someone who pays no fee — complimentary members too — is deleted at once. A **paying** member only once **every super admin** approves (whoever asks already counts; the presidency doesn't skip anyone here): the request waits in Admin › Pendientes (`user_deletion_requests`, migration `056`; who has approved it, in `content_approvals` with `kind = 'user'`), it's announced in the bell, and the last approval deletes the account. Any super admin can turn it down, and whoever asked can withdraw it.
+  - Nobody can delete their own account or a super admin's (that role has to be taken away first).
+  - The fee is cancelled in Stripe at once; what's already paid isn't refunded automatically. Places they paid in workshops that haven't taken place yet are refunded, and freed. If Stripe fails nothing is deleted, and it can be tried again.
+  - Their publications and drafts stay: with the other people who sign them or, if there's nobody else, signed by La Rabia (`utils/credits.js`, the same as declining an author invitation). Their profile, comments, chats, likes, proposals and Galería exhibition go, with their files. The payment records are kept. Deleting isn't banning: they can start again with the same Google account.
 
 ## Stack
 
@@ -271,8 +276,8 @@ A type of publication of its own since 2026-12-29 («Podcast», on the creator's
 
 **Sections** (`back-end/utils/sections.js`, `front-end/src/utils/sections.js`):
 
-- The section list comes from the menu: the buttons of type "article category", plus Espacio abierto and Micro-perfiles.
-- They're chosen with a dropdown (`components/common/SectionPicker.jsx` — the creator's step 3, a new project, a project's editor, Admin › Pendientes): «+ Añadir una sección…» lists every section not chosen yet with where it sits in the menu («Más › Distrito 02 › Micro-perfiles»); the chosen ones show underneath as chips with ✕ (2026-12-27; they were toggle chips).
+- The section list comes from the menu: the buttons of type "article category" (Ficción, No-ficción, Internacional…), Podcasts, Galería, Espacio abierto and Micro-perfiles, and also «Distrito 02», the row on the home page (`barrio`). In Podcasts («También en Podcasts») and the Galería («En la revista») what's placed there has its own part, below their own content (`components/magazine/PlacedPublications.jsx`).
+- They're chosen with a dropdown (`components/common/SectionPicker.jsx` — the creator's step 3, a new project, a project's editor, Admin › Pendientes): «+ Añadir una sección…» lists every section not chosen yet, each by its own name and Distrito 02's grouped (2026-12-29; they used to start with «Más ›», which looked as if only that menu was there); the chosen ones show underneath as chips with ✕. Where the publication always appears — Artículos, Proyectos, and Podcasts or Micro-perfiles by its type — is a fixed chip, «siempre».
 - Each publication stores its *approved* sections and the sections it *requested* (JSON columns). A super admin settles the requests.
 
 **Invited authors** (`back-end/controllers/user/author_invitation_controller.js`):

@@ -23,8 +23,8 @@ import usePodcastUpload from './usePodcastUpload';
 // Paisaje sonoro editor (engine + 4 converters + d3-geo): loaded on demand.
 const PaisajeEditor = lazy(() => import('../../paisaje/integration/PaisajeEditor'));
 import LoadFailBoundary from '../common/LoadFailBoundary';
-import { useSectionCatalog } from '../../app_context/useSectionCatalog';
-import { sectionsOf, requestedSectionsOf, sameSections, sectionList, startingSections } from '../../utils/sections';
+import { useAlwaysIn, useSectionCatalog } from '../../app_context/useSectionCatalog';
+import { sectionsOf, requestedSectionsOf, sameSections, placesList, startingSections } from '../../utils/sections';
 import { TAGS_MIN, TAGS_MAX, EMPTY_ARTICLE_FILTERS, applyArticleFilters, articleLabelNames, startingTags, startingCategory } from '../../utils/articleFilters';
 import TagPicker from '../common/TagPicker';
 // The shared client: it sends the signed session (utils/axiosConfig.js). A
@@ -156,6 +156,7 @@ function ArticleEditorBlocks() {
   const [projects, setProjects] = useState([]);
   const [selectedProjectFormat, setSelectedProjectFormat] = useState(null);
   const [articleContentType, setArticleContentType] = useState('regular');
+  const alwaysPlaces = useAlwaysIn({ type: articleContentType });
   // The project being edited, in the creator's place (ProjectEditor.jsx).
   // Opened from its own page («Editar proyecto»), closing it goes back there.
   const [projectOpen, setProjectOpen] = useState(editorProjectToEdit);
@@ -1793,11 +1794,12 @@ function ArticleEditorBlocks() {
       {!isEditorialType && (
       <Fold
         title={t('sections.editor.legend', 'Secciones de la revista')}
-        summary={sectionList(formData.sections, sectionCatalog, t('sections.review.none', 'Solo «Artículos»'))}
+        summary={placesList(alwaysPlaces, formData.sections, sectionCatalog)}
         startOpen={!!editingArticle && requestedSectionsOf(editingArticle) !== null}
       >
         <SectionsField
           of={editingArticle}
+          type={articleContentType}
           value={formData.sections}
           onChange={(sections) => setFormData(prev => ({ ...prev, sections }))}
           idPrefix="pub-section"
@@ -2161,7 +2163,7 @@ function ArticleEditorBlocks() {
             ? reviewRow(t('sections.review.label', 'Secciones'), t('editorial.editor.reviewSection', 'Editorial (Más › Editorial)'))
             : reviewRow(t('sections.review.label', 'Secciones'), (
               <>
-                {sectionList(formData.sections, sectionCatalog, t('sections.review.none', 'Solo «Artículos»'))}
+                {placesList(alwaysPlaces, formData.sections, sectionCatalog)}
                 {!isSuperAdmin && formData.sections.length > 0 && !sameSections(formData.sections, editingArticle ? sectionsOf(editingArticle) : []) && (
                   <> · {t('sections.review.pending', 'pendiente de aprobación')}</>
                 )}

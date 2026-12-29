@@ -1,0 +1,35 @@
+/* front-end/src/components/magazine/PlacedPublications.css — mobile first */
+.placed {
+  margin-top: 4rem;
+}
+.placed .placed__title {
+  margin: 0 0 1.5rem;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  text-align: left;
+}
+.placed .placed__sub,
+.placed .section-projects__title {
+  margin: 0 0 1rem;
+  font-size: 1.15rem;
+  text-align: left;
+}
+.placed__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+@media (min-width: 700px) {
+  .placed__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .placed {
+    margin-top: 6rem;
+  }
+}
+@media (min-width: 1100px) {
+  .placed__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

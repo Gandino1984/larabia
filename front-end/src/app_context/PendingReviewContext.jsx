@@ -21,6 +21,9 @@ export const PendingReviewProvider = ({ children }) => {
   const [pendingProjects, setPendingProjects] = useState([]);
   // Contests (Talleres) by admins, waiting for a super admin.
   const [pendingContests, setPendingContests] = useState([]);
+  // Paying members' accounts someone asked to delete: every super admin
+  // approves it (back-end user_deletion_controller.js).
+  const [pendingDeletions, setPendingDeletions] = useState([]);
   // Published publications with a section change waiting (utils/sections.js).
   const [sectionRequestArticles, setSectionRequestArticles] = useState([]);
   const [sectionRequestProjects, setSectionRequestProjects] = useState([]);
@@ -45,6 +48,7 @@ export const PendingReviewProvider = ({ children }) => {
       setPendingEditorials([]);
       setPendingProjects([]);
       setPendingContests([]);
+      setPendingDeletions([]);
       setSectionRequestArticles([]);
       setSectionRequestProjects([]);
       setNewProposals(0);
@@ -56,12 +60,13 @@ export const PendingReviewProvider = ({ children }) => {
     setLoading(true);
     const authHeader = { headers: { 'x-user-id': currentUser.id_user } };
     try {
-      const [articlesRes, projectsRes, proposalsRes, galleryRes, contestsRes] = await Promise.allSettled([
+      const [articlesRes, projectsRes, proposalsRes, galleryRes, contestsRes, deletionsRes] = await Promise.allSettled([
         axiosInstance.get('/magazine-article/pending', authHeader),
         axiosInstance.get('/magazine-project/pending', authHeader),
         axiosInstance.get('/open-space/proposals/count', authHeader),
         axiosInstance.get('/gallery/review/count', authHeader),
-        axiosInstance.get('/magazine-workshop/review/pending', authHeader)
+        axiosInstance.get('/magazine-workshop/review/pending', authHeader),
+        axiosInstance.get('/user/deletions', authHeader)
       ]);
       if (articlesRes.status === 'fulfilled' && !articlesRes.value.data.error) {
         setPendingArticles(articlesRes.value.data.data || []);
@@ -80,6 +85,9 @@ export const PendingReviewProvider = ({ children }) => {
       }
       if (contestsRes.status === 'fulfilled' && !contestsRes.value.data.error) {
         setPendingContests(contestsRes.value.data.data || []);
+      }
+      if (deletionsRes.status === 'fulfilled' && !deletionsRes.value.data.error) {
+        setPendingDeletions(deletionsRes.value.data.data || []);
       }
     } catch (err) {
       console.error('Error fetching pending review queue:', err);
@@ -135,10 +143,11 @@ export const PendingReviewProvider = ({ children }) => {
   }, [reviewsActivities, refreshActivityProposals]);
 
   // Everything waiting for review needs EVERY super admin: an item counts for
-  // those who haven't approved it yet.
-  const forMe = (list) => list.filter((x) => !x.review_state?.approved_by_me).length;
+  // those who haven't approved it yet (an account everyone has approved to
+  // delete and is still there, for all: `ready`).
+  const forMe = (list) => list.filter((x) => x.ready || !x.review_state?.approved_by_me).length;
   const editorialsForMe = forMe(pendingEditorials);
-  const totalPending = forMe(pendingArticles) + forMe(pendingProjects) + forMe(pendingContests)
+  const totalPending = forMe(pendingArticles) + forMe(pendingProjects) + forMe(pendingContests) + forMe(pendingDeletions)
     + sectionRequestArticles.length + sectionRequestProjects.length + editorialsForMe;
   // Everything waiting for the super admin (the Admin badge in the header).
   const totalAttention = totalPending + newProposals + galleryPending + newReports + (isSuperAdmin ? newActivityProposals : 0);
@@ -149,6 +158,7 @@ export const PendingReviewProvider = ({ children }) => {
     editorialsForMe,
     pendingProjects,
     pendingContests,
+    pendingDeletions,
     sectionRequestArticles,
     sectionRequestProjects,
     totalPending,

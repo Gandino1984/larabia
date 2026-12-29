@@ -7,6 +7,7 @@ import user_model from '../models/user_model.js';
 import magazine_article_model from '../models/magazine_article_model.js';
 import { sendNewsletterEmail } from '../services/emailService.js';
 import authorInvitation from '../controllers/user/author_invitation_controller.js';
+import userDeletion from '../controllers/user/user_deletion_controller.js';
 import { Op } from 'sequelize';
 import { PHOTO_CHOICES, photoOptions, syncUserPhoto } from '../utils/userPhoto.js';
 import { saveOwnPhoto } from '../utils/userPhotoFiles.js';
@@ -200,7 +201,14 @@ router.post("/by-email", userApiController.getByEmail);           // super admin
 router.post("/search-by-name", userApiController.searchByName);   // super admins
 router.post("/details", userApiController.getByUserName);         // super admins
 router.patch("/update", userApiController.update);                // super admins
-router.delete("/remove/:id_user", userApiController.removeById);  // super admins
+
+// Deleting an account (Admin › Usuarios): at once if they pay no fee; a
+// paying member's, once every super admin approves it. Super admins only.
+router.get("/deletions", userDeletion.pending);
+router.get("/deletions/:id_user", userDeletion.preview);
+router.post("/deletions/:id_user", userDeletion.remove);
+router.patch("/deletions/:id_user/approve", userDeletion.approve);
+router.delete("/deletions/:id_user", userDeletion.turnDown);
 
 // Google sign-in: the only way in (answers with the signed session).
 router.post('/google-auth', userApiController.googleAuth);

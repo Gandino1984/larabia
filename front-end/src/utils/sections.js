@@ -1,20 +1,24 @@
 // magazine-front/src/utils/sections.js
 //
-// Magazine sections: the header buttons that list publications — the nav
-// builder's «Categoría de artículos» items (Internacional, Ficción, Galería…)
-// plus Espacio abierto and Micro-perfiles. An article or a project ALSO
-// appears in the sections it belongs to, besides «Artículos» / «Proyectos».
-// The catalogue comes from the nav config, so a button added in Admin → Menú
-// becomes a section at once.
+// Magazine sections: every place of the magazine that shows publications — the
+// nav builder's «Categoría de artículos» items (Internacional, Ficción…), the
+// pages that list them (LISTING_SECTIONS) and «Distrito 02», a row of the home
+// page. An article or a project ALSO appears in the sections it belongs to,
+// besides «Artículos» / «Proyectos» — and the ones that go with its type
+// (alwaysIn). The catalogue comes from the nav config, so a button added in
+// Admin → Menú becomes a section at once. Editorial isn't one: it's a type of
+// publication, for the magazine's own voice.
 //
 // Each publication carries the APPROVED sections (sections_article /
 // sections_project: what readers see) and, while a super admin hasn't
 // decided, the ones its author REQUESTED (sections_requested_*; null =
 // nothing pending). See back-end utils/sections.js.
-import { navLabel } from '../app_context/navConfig';
+import { DEFAULT_NAV, navLabel } from '../app_context/navConfig';
 
-// Nav 'section' items whose page lists publications.
-const LISTING_SECTIONS = ['openmic', 'microperfiles'];
+// Nav 'section' items whose page lists publications → the section's key.
+const LISTING_SECTIONS = { openmic: 'openmic', microperfiles: 'microperfiles', podcasts: 'podcasts', gallery: 'galeria' };
+// The group of the menu that is also a row of the home page (SectionPreviews).
+const HOME_ROW = 'barrio';
 // Before sections existed, these pages showed one category: keep showing it.
 const LEGACY_CATEGORIES = {
   openmic: ['terrenito en pluton', 'micro abierto'],
@@ -24,22 +28,52 @@ const LEGACY_CATEGORIES = {
 const norm = (s) => String(s ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 export const sameKey = (a, b) => norm(a) === norm(b);
 
-/** [{ key, label, path }] in menu order; `path` = the groups it sits in. */
+/** [{ key, label, path, homeRow }] in menu order; `path` = the groups it sits
+ *  in; `homeRow`: not a page, a row of the home page. */
 export function sectionCatalog(navConfig, lang) {
   const out = [];
   const walk = (items, path) => (items || []).forEach((item) => {
     if (!item || item.visible === false) return;
     const label = navLabel(item, lang);
-    if (item.kind === 'group') { walk(item.children, [...path, label]); return; }
+    if (item.kind === 'group') {
+      if (item.id === HOME_ROW) out.push({ key: HOME_ROW, label, path, homeRow: true });
+      walk(item.children, [...path, label]);
+      return;
+    }
     const a = item.action;
     const key = a?.type === 'category' ? a.value
-      : a?.type === 'section' && LISTING_SECTIONS.includes(a.value) ? a.value
+      : a?.type === 'section' ? LISTING_SECTIONS[a.value] || null
         : null;
     if (key && !out.some((s) => sameKey(s.key, key))) out.push({ key, label, path });
   });
   walk(navConfig, []);
   return out;
 }
+
+// The menu's own words for a page (the menu's default ones if it's not in it).
+function pageLabel(navConfig, isIt, lang) {
+  const find = (items) => (items || []).reduce((found, it) => found || (isIt(it) ? it : find(it.children)), null);
+  const item = find(navConfig) || find(DEFAULT_NAV);
+  return item ? navLabel(item, lang) : '';
+}
+
+/** Where a publication appears whatever its author chooses: [{ key, label }].
+ *  `type`: the creator's kind of content ('podcast', 'microperfil'…). */
+export function alwaysIn({ project = false, type = null }, navConfig, lang) {
+  const page = (value) => (it) => it.action?.type === 'section' && it.action.value === value;
+  if (project) return [{ key: 'projects', label: pageLabel(navConfig, (it) => it.kind === 'projects', lang) }];
+  return [
+    { key: 'articles', label: pageLabel(navConfig, page('articles'), lang) },
+    ...(type === 'podcast' ? [{ key: 'podcasts', label: pageLabel(navConfig, page('podcasts'), lang) }] : []),
+    ...(type === 'microperfil' ? [{ key: 'microperfiles', label: pageLabel(navConfig, page('microperfiles'), lang) }] : [])
+  ];
+}
+
+/** Every place it's seen in, in a line: «Artículos, Podcasts, Ficción». */
+export const placesList = (always, keys, catalog) => [
+  ...always.map((s) => s.label),
+  ...(keys || []).filter((k) => !always.some((s) => sameKey(s.key, k))).map((k) => sectionLabel(k, catalog))
+].join(', ');
 
 export function parseSections(value) {
   if (Array.isArray(value)) return value;

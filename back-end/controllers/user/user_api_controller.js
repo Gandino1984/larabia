@@ -5,9 +5,8 @@ import fs from 'fs/promises';
 import { fileURLToPath } from 'url';
 import googleOAuthController from "./google_oauth_controller.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin } from "../../utils/authHelper.js";
-import { issueCurrentSession, endAllSessions, forgetSessionVersion } from "../../utils/sessionVersion.js";
+import { issueCurrentSession, endAllSessions } from "../../utils/sessionVersion.js";
 import { rememberLang } from "../../utils/userLang.js";
-import { cancelMembershipOf } from "../subscription/subscription_api_controller.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -89,28 +88,6 @@ async function update(req, res) {
         is_editor, is_admin, is_super_admin, is_premium_reader
     });
     res.json(result);
-}
-
-async function removeById(req, res) {
-    try {
-        if (!(await requireSuperAdmin(req, res))) return;
-        const id_user = req.params.id_user;
-        if (!id_user) return res.status(400).json({ error: 'El ID del usuario es obligatorio' });
-        // Their membership first: a deleted account must not keep being
-        // charged. If Stripe can't confirm it, the account stays.
-        try {
-            await cancelMembershipOf(Number(id_user));
-        } catch (err) {
-            console.error('-> user api removeById() - Stripe:', err.message);
-            return res.status(502).json({ error: 'No se pudo cancelar su cuota de socio/a en Stripe: la cuenta no se ha borrado. Inténtalo de nuevo', code: 'stripe_cancel_failed' });
-        }
-        const result = await userController.removeById(id_user);
-        // Its sessions end with it (no account, no session).
-        forgetSessionVersion(id_user);
-        res.json(result);
-    } catch (err) {
-        res.status(500).json({ error: 'Error al eliminar el usuario', details: err.message });
-    }
 }
 
 async function getUserImage(req, res) {
@@ -205,7 +182,6 @@ export {
     getAll,
     getById,
     update,
-    removeById,
     getByUserName,
     getByEmail,
     searchByName,
@@ -220,7 +196,6 @@ export default {
     getAll,
     getById,
     update,
-    removeById,
     getByUserName,
     getByEmail,
     searchByName,

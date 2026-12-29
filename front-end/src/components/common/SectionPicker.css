@@ -56,6 +56,18 @@
 .section-chip > span {
   overflow-wrap: anywhere;
 }
+/* Where it's always seen: said, not chosen. */
+.section-chip--always {
+  gap: 0.5rem;
+  padding-right: 0.85rem;
+  border-color: #bdbdbd;
+  background: transparent;
+  color: inherit;
+}
+.section-chip__always {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
 .section-chip__remove {
   display: inline-flex;
   align-items: center;

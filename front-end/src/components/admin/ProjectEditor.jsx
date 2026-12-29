@@ -15,14 +15,14 @@ import { Check, Save, Send, UserCheck, X } from 'lucide-react';
 import { useAuth } from '../../app_context/AuthContext';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
-import { useSectionCatalog } from '../../app_context/useSectionCatalog';
+import { useAlwaysIn, useSectionCatalog } from '../../app_context/useSectionCatalog';
 import axiosInstance from '../../utils/axiosConfig';
 import { CONTENT_LANGS, LANG_NAMES, articleTitle, baseLang, changeOriginal, hasLang, hasText, parseTranslations, withTranslation } from '../../utils/contentLang';
 import { articleAuthors, articleDate } from '../../utils/articleFilters';
 import { localDate } from '../../utils/locale';
 import { textJob, translateJobs } from '../../utils/machineTranslate';
 import { PROJECT_FORMATS, PROJECT_TYPES, projectFormatLabel, projectTypeLabel } from '../../utils/projectKinds';
-import { sectionList, startingSections } from '../../utils/sections';
+import { placesList, startingSections } from '../../utils/sections';
 import TranslateBar from '../common/TranslateBar';
 import AuthorsField from './AuthorsField';
 import { CoverFrame, Fold, GrowingText } from './CineKit';
@@ -66,6 +66,7 @@ export default function ProjectEditor({ project, onSaved, onClose, onEditPublica
   const { editors } = useMagazine();
   const { showSuccess, showError, showInfo } = useUI();
   const catalog = useSectionCatalog();
+  const alwaysPlaces = useAlwaysIn({ project: true });
   const id = project.id_project;
 
   const [saved, setSaved] = useState(project); // as the server has it
@@ -409,7 +410,7 @@ export default function ProjectEditor({ project, onSaved, onClose, onEditPublica
                     ))}
                   </div>
                 </Fold>
-                <Fold title={t('sections.editor.legend', 'Secciones de la revista')} summary={sectionList(form.sections, catalog, t('project.editor.onlyProjects', 'Solo «Proyectos»'))}>
+                <Fold title={t('sections.editor.legend', 'Secciones de la revista')} summary={placesList(alwaysPlaces, form.sections, catalog)}>
                   <SectionsField project of={saved} value={form.sections} onChange={(sections) => change({ sections })} idPrefix="project-section" />
                 </Fold>
                 <Fold title={t('editor.authors.label')} summary={form.authors.map(nameOf).filter(Boolean).join(', ') || saved.author_name || '—'}>

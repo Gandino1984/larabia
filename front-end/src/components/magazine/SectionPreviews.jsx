@@ -39,9 +39,9 @@ const resolveImage = (path) => {
 // Article categories that make up the "Barrio" section (neighbourhood content:
 // micro-perfiles, espacio abierto, talleres).
 const BARRIO_CATEGORIES = ['micro-perfiles', 'terrenito en pluton', 'micro abierto', 'talleres'];
-// …and the publications placed in the sections under «Barrio» in the menu
-// (utils/sections.js), projects included.
-const BARRIO_SECTIONS = ['microperfiles', 'openmic', 'galeria'];
+// …and the publications placed in this row itself ('barrio') or in the
+// sections under «Barrio» in the menu (utils/sections.js), projects included.
+const BARRIO_SECTIONS = ['barrio', 'microperfiles', 'openmic', 'galeria'];
 const inAnySection = (pub, keys) => keys.some((key) => inSection(pub, key));
 
 // Which part of Barrio a card comes from (its grey badge): the menu section

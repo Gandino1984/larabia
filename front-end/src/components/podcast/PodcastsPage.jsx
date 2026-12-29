@@ -17,6 +17,7 @@ import {
 import { localDate } from '../../utils/locale';
 import { adminImageUrl } from '../admin/permissions/AdminKit';
 import GalleryHero from '../gallery/GalleryHero';
+import PlacedPublications from '../magazine/PlacedPublications';
 import useRise from '../gallery/useRise';
 import EpisodeList from './EpisodeList';
 import { listen, useSounding } from './playback';
@@ -25,6 +26,7 @@ import '../gallery/Gallery.css';
 import './PodcastsPage.css';
 
 const SHOWN = 4; // of each series
+const isPodcast = (article) => !!article.podcast;
 
 export default function PodcastsPage() {
   const { t, i18n } = useTranslation();
@@ -134,6 +136,9 @@ export default function PodcastsPage() {
           <EpisodeList articles={loose} loose />
         </section>
       )}
+
+      {/* Without audio, but placed here by its author (utils/sections.js). */}
+      <PlacedPublications sectionKey="podcasts" title={t('podcasts.placed', 'También en Podcasts')} except={isPodcast} />
     </div>
   );
 }

@@ -930,7 +930,7 @@ async function galleryOf(userId) {
 }
 
 /** Deletes an exhibition, its works and their images. */
-async function removeExhibition(ex) {
+export async function removeExhibition(ex) {
     const works = await gallery_work_model.findAll({ where: { exhibition_id: ex.id_exhibition }, attributes: ['image_work'] });
     await gallery_work_model.destroy({ where: { exhibition_id: ex.id_exhibition } });
     await ex.destroy();

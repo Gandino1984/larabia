@@ -1,6 +1,7 @@
 // Administración › Usuarios (super admins): everyone with an account — a line
 // each, with what they are; open, what they can do (each role with what it
-// means), their membership, the presidency and ending their sessions.
+// means), their membership, the presidency, ending their sessions and deleting
+// their account (DeleteUser.jsx).
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
@@ -8,6 +9,8 @@ import axiosInstance from '../../../utils/axiosConfig';
 import { useAuth } from '../../../app_context/AuthContext';
 import { useUI } from '../../../app_context/UIContext';
 import { userPhotoUrl } from '../../../utils/userPhoto';
+import { usePendingReview } from '../../../app_context/PendingReviewContext';
+import { DeleteUser, LEVEL_EUROS } from './DeleteUser';
 import { Head, Filters, Fold, Switch, Thumb, Empty, foldText } from './AdminKit';
 
 const ROLES = [
@@ -16,9 +19,6 @@ const ROLES = [
   { key: 'is_artist', i18n: 'artist', label: 'Artista', help: 'Monta su exposición en la Galería (también por invitación, desde la Galería).' },
   { key: 'is_super_admin', i18n: 'superAdmin', label: 'Super admin', help: 'Control total. Concede con cuidado.' }
 ];
-
-// The membership levels' monthly fee (back-end utils/membershipTiers.js).
-const LEVEL_EUROS = { m3: '3 €', m5: '5 €', m10: '10 €', monthly: '5 €' };
 
 // The server sends this many at most: with more, it does the searching.
 const SERVER_LIMIT = 500;
@@ -30,6 +30,7 @@ function AdminUsersTab() {
   const { t } = useTranslation();
   const { currentUser, setUser, isPresident } = useAuth();
   const { showSuccess, showError } = useUI();
+  const { pendingDeletions } = usePendingReview();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -224,6 +225,19 @@ function AdminUsersTab() {
     const saving = (what) => !!savingByKey[`${user.id_user}:${what}`];
     const self = parseInt(user.id_user) === parseInt(currentUser?.id_user);
     const complimentary = !!subs[user.id_user]?.complimentary;
+    const superAdmin = flagOn(user.is_super_admin);
+    const buttons = (
+      <>
+        <button type="button" className="adm-btn adm-btn--line" onClick={() => handleEndSessions(user)} disabled={saving('sessions')} title={t('admin.users.endSessionsHelp', 'Cierra su sesión en todos sus dispositivos; sus roles no cambian.')}>
+          {t('admin.users.endSessions', 'Cerrar sus sesiones')}{saving('sessions') ? '…' : ''}
+        </button>
+        {isPresident && superAdmin && !flagOn(user.is_president) && (
+          <button type="button" className="adm-btn adm-btn--line" onClick={() => handlePassPresidency(user)} disabled={saving('is_president')} title={t('admin.users.passPresidencyHelp', 'Solo puede tenerla una persona: al pasarla, dejas de tenerla.')}>
+            {t('admin.users.passPresidency', 'Pasarle la presidencia')}{saving('is_president') ? '…' : ''}
+          </button>
+        )}
+      </>
+    );
     return (
       <Fold
         key={user.id_user}
@@ -272,16 +286,20 @@ function AdminUsersTab() {
         <p className="adm-meta">
           id #{user.id_user} · {user.auth_provider} · {flagOn(user.email_verified) ? t('admin.users.emailVerified', 'email verificado') : t('admin.users.emailPending', 'email pendiente')}
         </p>
-        <div className="adm-actions">
-          <button type="button" className="adm-btn adm-btn--line" onClick={() => handleEndSessions(user)} disabled={saving('sessions')} title={t('admin.users.endSessionsHelp', 'Cierra su sesión en todos sus dispositivos; sus roles no cambian.')}>
-            {t('admin.users.endSessions', 'Cerrar sus sesiones')}{saving('sessions') ? '…' : ''}
-          </button>
-          {isPresident && flagOn(user.is_super_admin) && !flagOn(user.is_president) && (
-            <button type="button" className="adm-btn adm-btn--line" onClick={() => handlePassPresidency(user)} disabled={saving('is_president')} title={t('admin.users.passPresidencyHelp', 'Solo puede tenerla una persona: al pasarla, dejas de tenerla.')}>
-              {t('admin.users.passPresidency', 'Pasarle la presidencia')}{saving('is_president') ? '…' : ''}
-            </button>
-          )}
-        </div>
+        {/* A super admin's account isn't deleted: they stop being one first. */}
+        {superAdmin ? (
+          <>
+            {!self && <p className="adm-meta">{t('admin.userDelete.superAdmin', 'Para borrar su cuenta, quítale antes «Super admin».')}</p>}
+            <div className="adm-actions">{buttons}</div>
+          </>
+        ) : (
+          <DeleteUser
+            user={user}
+            request={pendingDeletions.find((d) => d.id_user === user.id_user)}
+            others={buttons}
+            onDeleted={() => { setOpenId(null); setUsers((prev) => prev.filter((u) => u.id_user !== user.id_user)); }}
+          />
+        )}
       </Fold>
     );
   };

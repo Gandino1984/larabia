@@ -2,7 +2,8 @@
 //
 // Administración › Pendientes: everything waiting for the super admins, in
 // one list — editorials, articles, projects, workshops and open calls, and
-// the section changes asked for by what's already published. What waits for
+// the section changes asked for by what's already published — and the paying
+// members' accounts someone asked to delete (DeleteUser.jsx). What waits for
 // THIS super admin goes first (the first one open); what they've approved
 // and waits for the rest, underneath. A decision opens the next one.
 // Back-end: utils/review.js.
@@ -20,6 +21,8 @@ import { articleLabelNames } from '../../../utils/articleFilters';
 import { projectTypeLabel, projectFormatLabel } from '../../../utils/projectKinds';
 import { useWorkshop } from '../../../app_context/WorkshopContext';
 import { formatDay, signupRange } from '../../../utils/contests';
+import { userPhotoUrl } from '../../../utils/userPhoto';
+import { DeletionReview } from './DeleteUser';
 import { Head, Filters, Fold, Thumb, Empty, Approvals, Approvers, ReviewActions, Backdrop, adminImageUrl } from './AdminKit';
 
 // The one being looked at: still open on coming back from its preview.
@@ -33,7 +36,7 @@ function AdminPendingTab() {
   const { showSuccess, showError, navigateToProjectDetail, navigateToArticle, navigateToWorkshopDetail } = useUI();
   const { fetchArticleById, setSelectedProject } = useMagazine?.() || {};
   const { setSelectedWorkshop } = useWorkshop();
-  const { pendingArticles, pendingEditorials, pendingProjects, pendingContests, sectionRequestArticles, sectionRequestProjects, loading, refresh } = usePendingReview();
+  const { pendingArticles, pendingEditorials, pendingProjects, pendingContests, pendingDeletions, sectionRequestArticles, sectionRequestProjects, loading, refresh } = usePendingReview();
   const [actingKey, setActingKey] = useState(null);
   const [filter, setFilter] = useState('all');
   // undefined = nobody has chosen: the first one waiting for me; null = none.
@@ -177,22 +180,29 @@ function AdminPendingTab() {
         what: item.kind_workshop === 'contest' ? t('contests.kind', 'Convocatoria') : t('sectionPreviews.workshop', 'Taller'),
         title: item.title_workshop, cover: adminImageUrl(item.cover_image_workshop), text: item.description_workshop
       })),
+      ...pendingDeletions.map((item) => ({
+        key: `accounts-u${item.id_user}`, group: 'accounts', kind: 'user', item,
+        what: t('admin.userDelete.kind', 'Borrar cuenta'), who: item.requested_by?.name_user,
+        title: item.name_user, photo: userPhotoUrl(item.image_user)
+      })),
       ...sectionRequestArticles.map(article('sections', kindArticle)),
       ...sectionRequestProjects.map(project('sections'))
     ];
-  }, [pendingEditorials, pendingArticles, pendingProjects, pendingContests, sectionRequestArticles, sectionRequestProjects, t]);
+  }, [pendingEditorials, pendingArticles, pendingProjects, pendingContests, pendingDeletions, sectionRequestArticles, sectionRequestProjects, t]);
 
   const groups = [
     { key: 'editorials', label: t('editorial.review.title', 'Editoriales') },
     { key: 'articles', label: t('admin.pending.articles', 'Artículos') },
     { key: 'projects', label: t('admin.pending.projects', 'Proyectos') },
     { key: 'workshops', label: t('admin.pending.workshopsAndCalls', 'Talleres y convocatorias') },
+    { key: 'accounts', label: t('admin.pending.accounts', 'Cuentas') },
     { key: 'sections', label: t('admin.pending.sectionChanges', 'Cambios de sección') }
   ].map((g) => ({ ...g, count: entries.filter((e) => e.group === g.key).length })).filter((g) => g.count > 0);
   const active = groups.some((g) => g.key === filter) ? filter : 'all';
   const shown = active === 'all' ? entries : entries.filter((e) => e.group === active);
-  const mine = shown.filter((e) => !e.item.review_state?.approved_by_me);
-  const others = shown.filter((e) => e.item.review_state?.approved_by_me);
+  const waitsForMe = (e) => e.item.ready || !e.item.review_state?.approved_by_me;
+  const mine = shown.filter(waitsForMe);
+  const others = shown.filter((e) => !waitsForMe(e));
   const current = openKey === null || shown.some((e) => e.key === openKey) ? openKey : mine[0]?.key;
   const openEntry = shown.find((e) => e.key === current);
 
@@ -235,6 +245,7 @@ function AdminPendingTab() {
 
   const body = (entry) => {
     const { group, kind, item, text } = entry;
+    if (group === 'accounts') return <DeletionReview item={item} onDecided={settled} />;
     const busy = actingKey === entry.key;
     if (group === 'sections') {
       return (
@@ -294,9 +305,9 @@ function AdminPendingTab() {
       onToggle={() => toggle(entry.key)}
       summary={(
         <>
-          <Thumb src={entry.cover} of={entry.title} />
+          <Thumb round={entry.kind === 'user'} src={entry.cover || entry.photo} of={entry.title} />
           <span className="adm-item__text">
-            <span className="adm-item__over">{entry.what} · {authorsOf(entry.item)}</span>
+            <span className="adm-item__over">{entry.what} · {entry.who || authorsOf(entry.item)}</span>
             <span className="adm-item__title">{entry.title}</span>
           </span>
           <span className="adm-item__side">

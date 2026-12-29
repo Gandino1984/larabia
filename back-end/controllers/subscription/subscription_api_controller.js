@@ -132,6 +132,15 @@ async function syncCustomer(customerId, userIdHint, preferredId) {
         console.warn('[subscription] event for an unknown customer:', customerId);
         return null;
     }
+    // An account that was deleted: no row for it — and nobody pays for it (a
+    // payment page of theirs that was still open).
+    if (!row && !(await user_model.count({ where: { id_user: userId } }))) {
+        if (ACTIVE_STATUSES.includes(sub.status)) {
+            await stripe.subscriptions.cancel(sub.id);
+            console.warn(`[subscription] cancelled ${sub.id}: user ${userId} was deleted. Check in Stripe whether something was charged`);
+        }
+        return null;
+    }
     const item = sub.items?.data?.[0];
     const periodEnd = sub.current_period_end ?? item?.current_period_end ?? null;
     const values = {
@@ -314,25 +323,54 @@ async function createPortal(req, res) {
     }
 }
 
-// ── An account deleted: its membership ends in Stripe too ──
+// ── Deleting an account (controllers/user/account_removal.js) ──
+
+/**
+ * This person's membership: { paid, plan, current_period_end,
+ * cancel_at_period_end, complimentary }. One who has been to Stripe but
+ * doesn't count as paying is asked about there (an event may be on its way):
+ * throws if Stripe can't be reached. `ask: false`: only what's stored.
+ */
+export async function membershipNow(userId, { ask = true } = {}) {
+    let row = await reader_subscription_model.findOne({ where: { user_id: userId } });
+    if (ask && stripe && row?.stripe_customer_id && !isPaid(row)) {
+        const customerId = row.stripe_customer_id;
+        try {
+            row = (await inCustomerQueue(customerId, () => syncCustomer(customerId, userId, row.stripe_subscription_id))) || row;
+        } catch (err) {
+            if (!isGone(err)) throw err;
+        }
+    }
+    const { paid, plan, current_period_end, cancel_at_period_end, complimentary } = serialize(row);
+    return { paid, plan, current_period_end, cancel_at_period_end, complimentary };
+}
+
+// A customer from another Stripe account / mode (test → live) has nothing here.
+const isGone = (err) => err?.code === 'resource_missing' || err?.statusCode === 404;
 
 /**
  * Cancels, at once, every live Stripe subscription of this user's customer
  * (otherwise Stripe would keep charging a deleted account — security review,
- * 2026-12-19) and forgets the row. Throws if Stripe can't be reached, so the
- * caller doesn't delete the account. Returns how many were cancelled.
+ * 2026-12-19), closes the payment pages they left open and forgets the row.
+ * Throws if Stripe can't be reached, so the caller doesn't delete the
+ * account. What's already paid isn't given back. Returns how many were
+ * cancelled.
  */
 export async function cancelMembershipOf(userId) {
     const row = await reader_subscription_model.findOne({ where: { user_id: userId } });
     if (!row) return 0;
     let cancelled = 0;
+    if (isPaid(row) && !stripe) throw new Error('Stripe is not configured');
     if (row.stripe_customer_id && stripe) {
+        const customer = row.stripe_customer_id;
         let subs = [];
         try {
-            subs = (await stripe.subscriptions.list({ customer: row.stripe_customer_id, status: 'all', limit: 100 })).data;
+            for (const session of (await stripe.checkout.sessions.list({ customer, status: 'open', limit: 100 })).data) {
+                await stripe.checkout.sessions.expire(session.id);
+            }
+            subs = (await stripe.subscriptions.list({ customer, status: 'all', limit: 100 })).data;
         } catch (err) {
-            // A customer from another Stripe account / mode (test → live) has nothing here.
-            if (err?.code !== 'resource_missing' && err?.statusCode !== 404) throw err;
+            if (!isGone(err)) throw err;
         }
         for (const sub of subs) {
             if (['canceled', 'incomplete_expired'].includes(sub.status)) continue;

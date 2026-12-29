@@ -39,6 +39,7 @@ import bugReportModel from './models/bug_report_model.js';
 import contestEntryModel from './models/contest_entry_model.js';
 import callVoteModel from './models/call_vote_model.js';
 import contentApprovalModel from './models/content_approval_model.js';
+import userDeletionRequestModel from './models/user_deletion_request_model.js';
 import podcastAudioModel from './models/podcast_audio_model.js';
 import { forgetGoneAudios } from './controllers/podcast/podcast_store.js';
 import { resumeTranscripts } from './controllers/podcast/podcast_transcriber.js';
@@ -437,6 +438,8 @@ Promise.all([
         // utils/review.js). It replaces editorial_approvals (049): its rows
         // move here and the table goes.
         await contentApprovalModel.sync();
+        // Paying members' accounts waiting to be deleted (migration 056).
+        await userDeletionRequestModel.sync();
         const [oldApprovals] = await sequelize.query("SHOW TABLES LIKE 'editorial_approvals'");
         if (oldApprovals.length) {
             await sequelize.query(`INSERT IGNORE INTO content_approvals (kind, item_id, user_id, created_at)

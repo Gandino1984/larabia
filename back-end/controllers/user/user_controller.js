@@ -3,9 +3,6 @@ import bcrypt from "bcrypt";
 import { generateVerificationToken, sendVerificationEmail, sendWelcomeEmail, sendPasswordResetEmail } from "../../services/emailService.js";
 import { isSuperAdminEmail } from "../../config/environment.js";
 import { Op } from "sequelize";
-import { removeFilesOfUser as removeProposalFilesOf } from "../open_space/proposal_store.js";
-import { removeEntryFilesOfUser } from "../magazine_workshop/contest_entry_store.js";
-import { removeOwnPhotos } from "../../utils/userPhotoFiles.js";
 
 /**
  * Idempotent super-admin auto-promotion. If the user's email is in the
@@ -536,30 +533,6 @@ async function update(id, userData) {
     }
 }
 
-async function removeById(id_user) {
-    try {
-        if (!id_user) return { error: "El ID de usuario es requerido" };
-        const user = await user_model.findByPk(id_user);
-        if (!user) return { error: "Usuario no encontrado" };
-
-        // The photos they uploaded on their profile card (utils/userPhotoFiles.js).
-        await removeOwnPhotos(user);
-
-        // Files of their «Espacio abierto» proposals (the rows go with the FK cascade).
-        await removeProposalFilesOf(id_user).catch((err) => console.error('Error deleting proposal files:', err));
-        // …and of their contest entries.
-        await removeEntryFilesOfUser(id_user).catch((err) => console.error('Error deleting contest entry files:', err));
-
-        // FK cascades handle article_authors, article_author_invitations, project_authors, author_profiles, open_space_proposals
-        await user.destroy();
-
-        return { data: id_user, message: 'El usuario se ha eliminado exitosamente.' };
-    } catch (err) {
-        console.error("-> user_controller.js - removeById() = ", err);
-        return { error: "Error al borrar el usuario", details: err.message };
-    }
-}
-
 async function getByEmail(email_user) {
     try {
         if (!email_user) return { error: "El email es obligatorio" };
@@ -598,7 +571,6 @@ export {
     getById,
     create,
     update,
-    removeById,
     login,
     register,
     getByUserName,
@@ -616,7 +588,6 @@ export default {
     getById,
     create,
     update,
-    removeById,
     login,
     register,
     getByUserName,

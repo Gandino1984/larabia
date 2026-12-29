@@ -20,6 +20,7 @@ import {
   X, Check, ChevronLeft, ChevronRight, Save, ExternalLink, CalendarDays, User, UserCheck, Send, AlertCircle
 } from 'lucide-react';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
+import { SectionOptions } from '../common/SectionPicker';
 import { sameKey, sectionLabel } from '../../utils/sections';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
@@ -502,9 +503,7 @@ function WorkshopEditor() {
                   aria-describedby="ws-section-hint"
                 >
                   <option value="">{t('calls.editor.sectionPick', 'Elige una sección…')}</option>
-                  {sectionCatalog.map((sec) => (
-                    <option key={sec.key} value={sec.key}>{[...sec.path, sec.label].join(' › ')}</option>
-                  ))}
+                  <SectionOptions sections={sectionCatalog} />
                   {form.section_workshop && !sectionCatalog.some((sec) => sameKey(sec.key, form.section_workshop)) && (
                     <option value={form.section_workshop}>{form.section_workshop}</option>
                   )}

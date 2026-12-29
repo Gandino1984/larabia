@@ -13,9 +13,11 @@ import { ArrowRight, Images, UserPlus, ClipboardCheck, ImagePlus, Search, X } fr
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
+import { useMagazine } from '../../app_context/MagazineContext';
 import { useGallery } from '../../app_context/GalleryContext';
 import { shortStatement } from '../../utils/heroItems';
 import GalleryHero from './GalleryHero';
+import PlacedPublications from '../magazine/PlacedPublications';
 import InviteArtistModal from './InviteArtistModal';
 import ArtistPhoto from './ArtistPhoto';
 import ExhibitionLink from './ExhibitionLink';
@@ -31,6 +33,7 @@ function GalleryPage() {
   const { navigateToMyGallery, navigateToAdmin, showSuccess, showInfo } = useUI();
   const { isSuperAdmin } = useAuth();
   const { isArtist, feed } = useGallery();
+  const { fetchAllArticles } = useMagazine();
   const [exhibitions, setExhibitions] = useState(null);
   const [inviting, setInviting] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -47,7 +50,8 @@ function GalleryPage() {
     axiosInstance.get('/gallery')
       .then((res) => setExhibitions(res.data?.data || []))
       .catch(() => setExhibitions([]));
-  }, []);
+    fetchAllArticles();
+  }, [fetchAllArticles]);
 
   const onInvited = (res) => {
     setInviting(false);
@@ -163,6 +167,8 @@ function GalleryPage() {
           </div>
         </>
       )}
+      {/* Articles and projects placed in this section (utils/sections.js). */}
+      {!query && <PlacedPublications sectionKey="galeria" title={t('gallery.placed', 'En la revista')} />}
       <p className="gallery-page__join">
         {t('gallery.join', 'Para convertirte en un artista visual en nuestra plataforma debes tener tu cuenta en la revista (Google Mail) y hacerte socia/o.')}
       </p>
