@@ -19,6 +19,7 @@ import { isEditorial, EDITORIAL, notEditorial } from '../../utils/editorialRevie
 import * as review from '../../utils/review.js';
 import { findRelated } from '../../utils/relatedArticles.js';
 import { isArticleAuthor } from '../../utils/ownership.js';
+import { withPanelSizes } from '../../utils/imageSize.js';
 import { podcastsOf, transcriptOf, parsePodcast, withPodcasts } from '../podcast/podcast_store.js';
 import podcast_audio_model from '../../models/podcast_audio_model.js';
 
@@ -337,7 +338,7 @@ async function getById(id_article, roleCtx = EMPTY_ROLE_CTX) {
 
         const articleWithDetails = {
             ...article.toJSON(),
-            blocks: await withPodcasts(article.blocks || []),
+            blocks: await withPanelSizes(await withPodcasts(article.blocks || [])),
             podcast: (await podcastsOf([article.id_article])).get(article.id_article) || null,
             project_title: projectTitle,
             project_translations: projectTranslations,

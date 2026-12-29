@@ -4,6 +4,7 @@ import magazine_article_model from "../../models/magazine_article_model.js";
 import { Op } from "sequelize";
 import { sanitizeSoundscape } from "../paisaje/paisaje_store.js";
 import { parsePodcast, sanitizePodcast, sanitizeTranscript, withPodcasts } from "../podcast/podcast_store.js";
+import { withPanelSizes } from "../../utils/imageSize.js";
 import { normalizeTranslations } from "../../utils/translations.js";
 import fs from 'fs';
 import path from 'path';
@@ -204,7 +205,7 @@ async function getBlocksByArticleId(article_id) {
 
         console.log(`-> article_blocks_controller.js - getBlocksByArticleId() - Blocks found for article ${article_id}:`, blocks.length);
 
-        return { data: await withPodcasts(blocks) };
+        return { data: await withPanelSizes(await withPodcasts(blocks)) };
     } catch (err) {
         console.error("-> article_blocks_controller.js - getBlocksByArticleId() - Error =", err);
         return { error: "Error al obtener bloques del artículo" };

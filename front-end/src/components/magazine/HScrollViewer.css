@@ -370,6 +370,49 @@
   border-radius: 0 !important;
 }
 
+/* A panel that knows its image's size (ComicPanelImage): it keeps its place —
+   aspect-ratio, inline — and the image fades in when it arrives. */
+.hscroll-viewer-panel--sized {
+  /* clip, not hidden: the waiting logo sticks to the middle of the viewer. */
+  overflow: clip;
+}
+.hscroll-viewer .hscroll-viewer-panel--sized .viewer-panel-image {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+}
+.hscroll-viewer-panel--sized .viewer-panel-image[data-state] {
+  transition: opacity 0.45s ease;
+}
+.hscroll-viewer-panel--sized .viewer-panel-image[data-state='waiting'] {
+  opacity: 0;
+}
+.viewer-panel-wait {
+  display: block;
+  height: 100%;
+  background: #ececec;
+}
+.viewer-panel-wait__logo {
+  position: sticky;
+  left: calc(50% - 32px);
+  display: block;
+  width: 64px;
+  height: 100%;
+  background: url('/logoLaRabiaBlack-450.webp') center / 64px no-repeat;
+  opacity: 0;
+  animation: viewer-panel-wait 2.4s ease-in-out 0.4s infinite;
+}
+@keyframes viewer-panel-wait {
+  0%, 100% { opacity: 0.08; }
+  50%      { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hscroll-viewer-panel--sized .viewer-panel-image[data-state] { transition: none; }
+  .viewer-panel-wait__logo { animation: none; opacity: 0.2; }
+}
+
 .viewer-panel-caption {
   position: absolute;
   bottom: 0;

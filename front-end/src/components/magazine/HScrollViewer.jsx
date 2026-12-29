@@ -1,5 +1,5 @@
 // magazine-front/src/components/magazine/HScrollViewer.jsx
-import { useRef, useState, useEffect, useCallback, Suspense, lazy } from 'react';
+import { useRef, useState, useEffect, useLayoutEffect, useCallback, Suspense, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Play, Pause, X, Link as LinkIcon, Bookmark, RotateCcw, Smartphone, Maximize, ChevronFirst, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,9 @@ import './HScrollViewer.css';
 // Paisaje sonoro panels (engine by Cristian Vergara): loaded on demand.
 const PaisajePiece = lazy(() => import('../../paisaje/integration/PaisajePiece'));
 import ComicAudioPlay from './ComicAudioPlay';
+import ComicPanelImage from './ComicPanelImage';
+import usePanelsNearby from './usePanelsNearby';
+import { hasImage, panelRatio, panelsToWaitFor } from './comicPanels';
 const COMIC_AUDIO_SOURCE = 'comic-panel-audio';
 // Interactive panels with a sound (simple panels have only their image).
 const hasPanelAudio = (panel) => !!(panel.is_interactive && panel.interaction_type === 'audio' && panel.interaction_data);
@@ -139,7 +142,13 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
   // Loading state for preloader
   const [isLoading, setIsLoading] = useState(true);
   const [loadProgress, setLoadProgress] = useState(0);
-  const loadedImagesRef = useRef(new Set());
+  // The panels fetched before showing the comic (their numbers); the others
+  // load as the reader gets near them.
+  const [firstPanels, setFirstPanels] = useState({ key: null, numbers: new Set() });
+  // The same comic arriving again (the page asks for its blocks twice) isn't
+  // another comic: it doesn't start over.
+  const panelsKey = (panels || []).map((p) => `${p.id_block}:${p.image_url}:${panelRatio(p) || ''}`).join('|');
+  const nearPanels = usePanelsNearby(scrollContainerRef, !isLoading && !authLoading, panelsKey);
 
   // Track if we've restored progress for this mount
   const hasRestoredRef = useRef(false);
@@ -473,8 +482,9 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
     console.log('🔄 Reset restore flag for article:', articleId);
   }, [articleId]);
 
-  // Restore reading progress after content is loaded
-  useEffect(() => {
+  // Restore reading progress after content is loaded. Every panel already has
+  // its place when the sizes are known: at once, before it's painted.
+  useLayoutEffect(() => {
     // Only restore once per mount, after loading is complete AND auth is ready
     if (hasRestoredRef.current) {
       console.log('⏭️ Already restored, skipping');
@@ -499,8 +509,7 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
 
     if (savedProgress) {
       const panelNumber = parseInt(savedProgress);
-      // Wait a bit longer to ensure panels are fully rendered and positioned
-      setTimeout(() => {
+      const restore = () => {
         if (!scrollContainerRef.current) {
           console.warn('⚠️ Container lost during timeout');
           return;
@@ -526,88 +535,67 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
           const allPanels = scrollContainerRef.current.querySelectorAll('[data-panel-number]');
           console.warn(`Found ${allPanels.length} panels total`);
         }
-      }, 500);
+      };
+      if (panels.every((p) => panelRatio(p) || !hasImage(p))) restore();
+      // Wait a bit longer to ensure panels are fully rendered and positioned
+      else setTimeout(restore, 500);
     } else {
       console.log('ℹ️ No saved progress found');
       hasRestoredRef.current = true; // Mark as restored even if no progress to prevent retries
     }
   }, [articleId, currentUser, isLoading, authLoading]);
 
-  // Preload all comic panel images and track progress
+  // Before showing the comic: the panels where the reading starts (the first
+  // ones, or where it was left). The rest load as they're read.
   useEffect(() => {
     if (!panels || panels.length === 0) {
       setIsLoading(false);
-      return;
+      return undefined;
     }
+    if (authLoading) return undefined; // whose reading progress?
 
     // Reset loading state
     setIsLoading(true);
     setLoadProgress(0);
-    loadedImagesRef.current = new Set();
 
     // Track start time to ensure minimum display time
     const startTime = Date.now();
     const MIN_DISPLAY_TIME = 1500; // Minimum 1.5 seconds
 
-    // Get all image URLs from panels (skip iframe panels — no image to preload)
-    const imageUrls = panels
-      .filter(panel => panel.interaction_type !== 'iframe')
-      .map(panel => getImageUrl(panel.image_url))
-      .filter(url => url);
+    const ordered = [...panels].sort((a, b) => (a.block_order || 0) - (b.block_order || 0));
+    const saved = parseInt(localStorage.getItem(`comic_progress_${currentUser?.id_user || 'guest'}_${articleId}`), 10);
+    // The strip is at most ~80% of the window's height (HScrollViewer.css).
+    const first = panelsToWaitFor(ordered, (saved || 1) - 1, window.innerWidth / (window.innerHeight * 0.8));
+    setFirstPanels({ key: panelsKey, numbers: new Set(first.map((panel) => ordered.indexOf(panel) + 1)) });
 
-    const totalImages = imageUrls.length;
-
-    if (totalImages === 0) {
+    if (first.length === 0) {
       setIsLoading(false);
-      return;
+      return undefined;
     }
 
-    let loadedCount = 0;
-    let allImagesLoaded = false;
-
-    const checkAndHidePreloader = () => {
-      const elapsed = Date.now() - startTime;
-      const remainingTime = Math.max(0, MIN_DISPLAY_TIME - elapsed);
-
-      setTimeout(() => {
-        setIsLoading(false);
-      }, remainingTime);
+    let timer = null;
+    let settled = 0;
+    let gone = false;
+    // One that fails counts too: it can't hold the comic back (the panel
+    // tries again by itself — ComicPanelImage).
+    const settle = () => {
+      if (gone) return;
+      settled++;
+      setLoadProgress(Math.round((settled / first.length) * 100));
+      if (settled === first.length) {
+        timer = setTimeout(() => setIsLoading(false), Math.max(0, MIN_DISPLAY_TIME - (Date.now() - startTime)));
+      }
     };
-
-    // Preload each image
-    imageUrls.forEach((url) => {
+    first.forEach((panel) => {
       const img = new Image();
-
-      img.onload = () => {
-        loadedCount++;
-        loadedImagesRef.current.add(url);
-        const progress = Math.round((loadedCount / totalImages) * 100);
-        setLoadProgress(progress);
-
-        // If all images loaded, hide preloader after minimum time
-        if (loadedCount === totalImages && !allImagesLoaded) {
-          allImagesLoaded = true;
-          checkAndHidePreloader();
-        }
-      };
-
-      img.onerror = () => {
-        // Even if image fails, count it as "loaded" to not block the UI indefinitely
-        console.error(`Failed to load image: ${url}`);
-        loadedCount++;
-        const progress = Math.round((loadedCount / totalImages) * 100);
-        setLoadProgress(progress);
-
-        if (loadedCount === totalImages && !allImagesLoaded) {
-          allImagesLoaded = true;
-          checkAndHidePreloader();
-        }
-      };
-
-      img.src = url;
+      img.onload = settle;
+      img.onerror = settle;
+      img.src = getImageUrl(panel.image_url);
     });
 
-  }, [panels]);
+    return () => { gone = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- panelsKey: the panels' content, not the array
+  }, [panelsKey, authLoading]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -1018,7 +1006,7 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
         <div className="hscroll-preloader">
           <div className="preloader-content">
             <img
-              src="/logoLaRabiaBlack.png"
+              src="/logoLaRabiaBlack-450.webp"
               alt={t('hscroll.logo')}
               className="preloader-logo"
             />
@@ -1082,7 +1070,7 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
               {sortedPanels.map((panel, index) => (
                 <div
                   key={panel.id_block}
-                  className={`hscroll-viewer-panel ${panel.is_interactive ? 'interactive-panel' : ''} ${panel.interaction_type === 'iframe' ? 'iframe-panel' : ''} ${isPaisajePanel(panel) ? 'hscroll-viewer-panel--paisaje' : ''} ${hasPanelAudio(panel) ? 'audio-panel' : ''}`}
+                  className={`hscroll-viewer-panel ${panel.is_interactive ? 'interactive-panel' : ''} ${panel.interaction_type === 'iframe' ? 'iframe-panel' : ''} ${isPaisajePanel(panel) ? 'hscroll-viewer-panel--paisaje' : ''} ${hasPanelAudio(panel) ? 'audio-panel' : ''} ${hasImage(panel) && panelRatio(panel) ? 'hscroll-viewer-panel--sized' : ''}`}
                   data-interaction-type={panel.interaction_type}
                   data-panel-number={index + 1}
                   data-panel-id={panel.id_block}
@@ -1097,6 +1085,10 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
                     ...(panel.soundscape_data && parseSoundscape(panel.soundscape_data)
                       ? { aspectRatio: '1 / 1', width: 'auto' }
                       : {}),
+                    // Its image's shape: the panel has its place before it arrives.
+                    ...(hasImage(panel) && panelRatio(panel) && {
+                      aspectRatio: `${panel.image_size.width} / ${panel.image_size.height}`,
+                    }),
                   }}
                   role={panel.is_interactive ? 'button' : undefined}
                   aria-label={panel.is_interactive ? t('hscroll.interactivePanel', { number: index + 1 }) : undefined}
@@ -1130,15 +1122,14 @@ function HScrollViewer({ panels, articleId, title, onFullscreen, optionsActions 
                     />
                   ) : (
                     <>
-                      {/* Not lazy: the preloader already fetched every panel, and
-                          lazy images in a horizontal strip only load + decode
-                          when they scroll in — a hitch while dragging. */}
-                      <img
+                      {/* Not loading="lazy": in a horizontal strip the browser
+                          waits until the image is on screen — a hitch while
+                          dragging. Screens ahead instead (usePanelsNearby). */}
+                      <ComicPanelImage
                         src={getImageUrl(panel.image_url)}
                         alt={panel.image_alt || t('hscroll.panel', { number: index + 1 })}
-                        className="viewer-panel-image"
-                        decoding="async"
-                        draggable={false}
+                        sized={!!panelRatio(panel)}
+                        load={nearPanels.has(index + 1) || (firstPanels.key === panelsKey && firstPanels.numbers.has(index + 1))}
                       />
 
                       {panel.image_caption && (
