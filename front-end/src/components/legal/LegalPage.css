@@ -3,7 +3,7 @@
   min-height: 100vh;
   background: var(--surface-light, #ffffff);
   color: var(--on-light, #1a1a1a);
-  padding: 8rem 1rem 3rem;
+  padding: max(8rem, var(--join-clear)) 1rem 3rem;
 }
 .legal-container {
   max-width: 760px;
@@ -81,7 +81,7 @@
 }
 
 @media (min-width: 768px) {
-  .legal-page { padding: 9rem 1.5rem 4rem; }
+  .legal-page { padding: max(9rem, var(--join-clear)) 1.5rem 4rem; }
   .legal-header h1 { font-size: 2rem; }
 }
 

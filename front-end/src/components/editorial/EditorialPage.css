@@ -4,7 +4,7 @@
 .editorial-page {
   min-height: 100vh;
   background: var(--surface-light, #ffffff);
-  padding: 9rem 1rem 2.5rem;
+  padding: max(9rem, var(--join-clear)) 1rem 2.5rem;
 }
 .editorial-container {
   max-width: 1200px;
@@ -174,7 +174,7 @@
 
 @media (min-width: 769px) {
   .editorial-page {
-    padding: 9rem 0.5rem 3rem;
+    padding: max(9rem, var(--join-clear)) 0.5rem 3rem;
   }
   .editorial-header__text h1 {
     font-size: 2rem;

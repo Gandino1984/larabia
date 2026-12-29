@@ -9,7 +9,9 @@
 
 .articles-list-header {
   margin-bottom: 3rem;
-  padding-top: 5.5rem;
+  /* Clear of the round «Hazte socio/a» button (SubscribeButton.css), less the
+     page's own padding above. */
+  padding-top: max(5.5rem, calc(var(--join-clear) - 1rem));
   text-align: center;
 }
 
@@ -348,6 +350,10 @@
 @media (min-width: 769px) {
   .articles-list-page {
     padding: 6rem 1rem 2rem 1rem;
+  }
+
+  .articles-list-header {
+    padding-top: max(5.5rem, calc(var(--join-clear) - 6rem));
   }
 
   .articles-list-header h1 {

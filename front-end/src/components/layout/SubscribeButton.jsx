@@ -23,7 +23,7 @@ let slideInPlayed = false;
 function SubscribeButton({ ready = true }) {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
-  const { navigateToLogin, showInfo, showSuccess, showEditor, showWorkshopEditor, showMyGallery, showArticleDetail, showAdmin } = useUI();
+  const { navigateToLogin, showInfo, showSuccess, showEditor, showWorkshopEditor, showAuthorEditor, showMyGallery, showArticleDetail, showAdmin } = useUI();
   const subscription = useSubscription();
   const [isIn, setIsIn] = useState(slideInPlayed);
   const timerRef = useRef(null);
@@ -51,13 +51,20 @@ function SubscribeButton({ ready = true }) {
     return () => clearTimeout(timer);
   }, [ready, notice, markNoticeShown, showSuccess, showInfo, t]);
 
+  // While it's there, the pages leave it its place (--join-clear, in the CSS).
+  const isHidden = showEditor || showWorkshopEditor || showAuthorEditor || showMyGallery || showArticleDetail || showAdmin;
+  const isShown = !!subscription && !subscription.isSubscriber && !!subscription.canJoin && !isHidden;
+  useEffect(() => {
+    document.documentElement.classList.toggle('has-join-btn', isShown);
+    return () => document.documentElement.classList.remove('has-join-btn');
+  }, [isShown]);
+
   // The plan picker can also be opened from elsewhere (e.g. the Talleres
   // check), so it renders even while the button itself is hidden.
   const modal = subscription?.showModal ? <SubscribeModal onClose={subscription.closeModal} /> : null;
   if (!subscription || subscription.isSubscriber) return modal;
   if (!subscription.canJoin) return modal;
 
-  const isHidden = showEditor || showWorkshopEditor || showMyGallery || showArticleDetail || showAdmin;
   const label = t('subscription.button', 'Hazte socio/a');
 
   const handleClick = () => {

@@ -4,7 +4,7 @@
 .author-profile-reader {
   min-height: 100vh;
   background: var(--surface-light, #ffffff);
-  padding: 9rem 0.5rem 1rem;
+  padding: max(9rem, var(--join-clear)) 0.5rem 1rem;
 }
 
 .profile-container {
@@ -238,7 +238,7 @@
 /* Large phones / small tablets */
 @media (min-width: 481px) {
   .author-profile-reader {
-    padding: 9rem 1rem 2rem;
+    padding: max(9rem, var(--join-clear)) 1rem 2rem;
   }
 
   .profile-header h1 {

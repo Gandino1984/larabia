@@ -8,6 +8,26 @@
   --member-accent-wash: #fff7ed;
 }
 
+/* Where a page whose title is on the left can start, clear of the button under
+   the bar: «padding-top: max(9rem, var(--join-clear))». Nothing while the
+   button isn't there (SubscribeButton.jsx) or is beside the bar. */
+:root {
+  --join-clear: 0px;
+}
+:root.has-join-btn {
+  --join-clear: calc(1.25rem + var(--header-bar-h, var(--header-h)) + 0.5rem + 58px + 1rem);
+}
+@media (min-width: 769px) {
+  :root.has-join-btn {
+    --join-clear: calc(1.25rem + var(--header-bar-h, var(--header-h)) + 0.5rem + 70px + 1rem);
+  }
+}
+@media (min-width: 1410px) {
+  :root.has-join-btn {
+    --join-clear: 0px;
+  }
+}
+
 /* "Suscríbete" — red button flanking the header bar on the LEFT, right under
    the small language picker (FloatingLanguage.css — --floating-lang-space,
    only from 768px): below the bar (left edges flush) up to 1409px, beside it from

@@ -4,7 +4,7 @@
   min-height: 100vh;
   background: var(--surface-light, #ffffff);
   color: var(--on-light, #1a1a1a);
-  padding: 9rem 0.75rem 2rem;
+  padding: max(9rem, var(--join-clear)) 0.75rem 2rem;
 }
 .activity-container {
   max-width: 820px;
@@ -257,7 +257,7 @@
 .activity-review__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 
 @media (min-width: 768px) {
-  .activity-page { padding: 9rem 1.5rem 3rem; }
+  .activity-page { padding: max(9rem, var(--join-clear)) 1.5rem 3rem; }
   .activity-header h1 { font-size: 2.1rem; }
   .activity-form__kinds { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }

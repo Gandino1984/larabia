@@ -4,7 +4,7 @@
 .author-publications-page {
   min-height: 100vh;
   background: var(--surface-light, #ffffff);
-  padding: 9rem 0.5rem 1rem;
+  padding: max(9rem, var(--join-clear)) 0.5rem 1rem;
 }
 
 .publications-container {
@@ -176,7 +176,7 @@
 /* Large phones / small tablets */
 @media (min-width: 481px) {
   .author-publications-page {
-    padding: 9rem 1rem 2rem;
+    padding: max(9rem, var(--join-clear)) 1rem 2rem;
   }
 
   .header-content h1 {

@@ -2,7 +2,7 @@
 .category-section-page {
   min-height: 100vh;
   background: var(--surface-light, #ffffff);
-  padding: 9rem 0.5rem 1rem;
+  padding: max(9rem, var(--join-clear)) 0.5rem 1rem;
 }
 .category-section-container {
   max-width: 1200px;
@@ -49,7 +49,7 @@
 @keyframes category-section-spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 768px) {
-  .category-section-page { padding: 9rem 1rem 2rem; }
+  .category-section-page { padding: max(9rem, var(--join-clear)) 1rem 2rem; }
   .category-section-header-content h1 { font-size: 1.5rem; }
   .category-section-grid { grid-template-columns: 1fr; }
 }

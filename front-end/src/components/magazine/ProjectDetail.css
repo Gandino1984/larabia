@@ -6,7 +6,7 @@
      share consistent left/right margins instead of spreading full-width. */
   max-width: 1400px;
   margin: 0 auto;
-  padding: 10rem 1rem 4rem;
+  padding: max(10rem, var(--join-clear)) 1rem 4rem;
   min-height: calc(100vh - 150px);
 }
 
@@ -192,7 +192,7 @@
 /* Responsive */
 @media (max-width: 768px) {
   .project-detail-page {
-    padding: 8rem 1rem 3rem;
+    padding: max(8rem, var(--join-clear)) 1rem 3rem;
   }
 
   .project-detail-header {
