@@ -2,8 +2,10 @@
 import articleBlocksController from "./article_blocks_controller.js";
 import article_block_model from "../../models/article_block_model.js";
 import multer from 'multer';
-import { requireOwnerOrSuperAdmin, requireCreator } from "../../utils/authHelper.js";
+import { requireOwnerOrSuperAdmin, requireCreator, roleSnapshot, positiveId } from "../../utils/authHelper.js";
 import magazine_article_model from "../../models/magazine_article_model.js";
+import user_model from "../../models/user_model.js";
+import { canReadArticle } from "../magazine_article/magazine_article_controller.js";
 import { isEditorial, EDITORIAL_BLOCKS } from "../../utils/editorialReview.js";
 import { reopenAfterEdit } from "../../utils/review.js";
 import { stillDraft } from "../../utils/onlyDraft.js";
@@ -23,6 +25,18 @@ const ownArticleOnly = (req, res, articleId) =>
     requireOwnerOrSuperAdmin(req, res, (user) => isArticleAuthor(articleId, user.id_user));
 const articleOfBlock = async (id_block) => (await article_block_model.findByPk(id_block, { attributes: ['article_id'] }))?.article_id;
 
+// The blocks ARE the article: only whoever may open it reads them (a draft or
+// one in review: its authors and super admins). The front-end sends no
+// `x-user-id` on these reads, so who it is comes from the signed session
+// (middleware/sessionAuth.js).
+async function mayReadArticle(req, articleId) {
+    const id = positiveId(articleId);
+    const article = id && await magazine_article_model.findByPk(id);
+    if (!article) return false;
+    const user = req.sessionUserId ? await user_model.findByPk(req.sessionUserId) : null;
+    return canReadArticle(article, roleSnapshot(user));
+}
+
 // Configure multer for memory storage with 50MB limit for large comic panels
 const storage = multer.memoryStorage();
 const upload = multer({
@@ -40,6 +54,11 @@ async function getBlocksByArticleId(req, res) {
             return res.status(400).json({
                 error: 'El ID del artículo es obligatorio'
             });
+        }
+
+        // The same answer whether it's a draft or it doesn't exist.
+        if (!(await mayReadArticle(req, article_id))) {
+            return res.status(404).json({ error: 'Artículo no disponible' });
         }
 
         const { error, data } = await articleBlocksController.getBlocksByArticleId(article_id);
@@ -66,6 +85,10 @@ async function getById(req, res) {
             return res.status(400).json({
                 error: 'El ID del bloque es obligatorio'
             });
+        }
+
+        if (!(await mayReadArticle(req, await articleOfBlock(id_block)))) {
+            return res.status(404).json({ error: 'Bloque no encontrado' });
         }
 
         const { error, data } = await articleBlocksController.getById(id_block);

@@ -18,6 +18,7 @@ import { exhibitionCards } from '../gallery/gallery_api_controller.js';
 import { isEditorial, EDITORIAL, notEditorial } from '../../utils/editorialReview.js';
 import * as review from '../../utils/review.js';
 import { findRelated } from '../../utils/relatedArticles.js';
+import { isArticleAuthor } from '../../utils/ownership.js';
 import { podcastsOf, transcriptOf, parsePodcast, withPodcasts } from '../podcast/podcast_store.js';
 import podcast_audio_model from '../../models/podcast_audio_model.js';
 
@@ -80,20 +81,16 @@ async function buildVisibilityWhere(roleCtx, requestedStatus) {
 
 /**
  * Whether `roleCtx` can see this specific article. Used by getById / single-record
- * endpoints where we fetch first and gate after. Mirrors buildVisibilityWhere's rules.
+ * endpoints where we fetch first and gate after (the blocks' too:
+ * article_blocks_api_controller.js). Mirrors buildVisibilityWhere's rules.
  */
-async function canReadArticle(article, roleCtx) {
+export async function canReadArticle(article, roleCtx) {
     const ctx = roleCtx || EMPTY_ROLE_CTX;
     if (!article || !article.active_article) return false;
     if (ctx.isSuperAdmin) return true;
 
-    // Is the caller a listed author of this article?
-    const isAuthor = ctx.userId
-        ? !!(await article_author_model.findOne({
-            where: { article_id: article.id_article, user_id: ctx.userId }
-        }))
-        : false;
-    if (isAuthor) return true;
+    // One of its authors: the same rule as for changing it.
+    if (await isArticleAuthor(article.id_article, ctx.userId)) return true;
 
     // Non-author, non-super-admin: must be published.
     if (article.status_article !== 'published') return false;
