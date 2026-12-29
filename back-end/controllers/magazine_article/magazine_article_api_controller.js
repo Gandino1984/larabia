@@ -1,12 +1,11 @@
 // back-end/controllers/magazine_article/magazine_article_api_controller.js
 import magazineArticleController from "./magazine_article_controller.js";
-import article_author_model from "../../models/article_author_model.js";
 import magazine_article_model from "../../models/magazine_article_model.js";
 import article_author_invitation_model from "../../models/article_author_invitation_model.js";
 import user_model from "../../models/user_model.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator, positiveId } from "../../utils/authHelper.js";
 import { articleAuthorIds, isArticleAuthor, signsArticleFirst, signsIt } from "../../utils/ownership.js";
-import { setArticleAuthors, forgetAuthorNotices } from "../../utils/articleAuthors.js";
+import { setArticleAuthors, forgetAuthorNotices, inviteToSign, isInvitedToSign, cancelInvitation, answerInvitation } from "../../utils/articleAuthors.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
 import { normalizeTranslations, cleanLang } from "../../utils/translations.js";
 import { cleanTags } from '../../utils/tags.js';
@@ -273,6 +272,10 @@ async function create(req, res) {
         if (!roleSnapshot(callerUser).isSuperAdmin && !signsIt(articleData, callerUser.id_user)) {
             return res.status(403).json({ error: 'Solo puedes crear publicaciones que firmes tú', code: 'not_owner' });
         }
+        // Always by the list (utils/articleAuthors.js): the rest are asked.
+        if (!Array.isArray(articleData.authors) || !articleData.authors.length) {
+            articleData.authors = [articleData.author_id || callerUser.id_user];
+        }
         const { error, data, success } = await magazineArticleController.create(articleData, roleSnapshot(callerUser));
 
         if (error) {
@@ -316,6 +319,7 @@ async function update(req, res) {
             author_id,
             author_name,
             authors,
+            authors_were,
             project_id,
             cover_image_article,
             category_article,
@@ -359,13 +363,11 @@ async function update(req, res) {
         if (lang_article !== undefined) updateData.lang_article = cleanLang(lang_article);
         if (translations_article !== undefined) updateData.translations_article = normalizeTranslations('article', translations_article, updateData.lang_article ?? null);
 
-        // The older author_id / author_name follow the list of authors
-        // (utils/articleAuthors.js). A co-author doesn't set them, nor takes
-        // the article out of the magazine.
-        if (!manages || Array.isArray(authors)) {
-            delete updateData.author_id;
-            delete updateData.author_name;
-        }
+        // The older author_id / author_name only follow the list of authors
+        // (utils/articleAuthors.js): nobody is credited without being asked.
+        // A co-author doesn't take the article out of the magazine.
+        delete updateData.author_id;
+        delete updateData.author_name;
         if (!manages) delete updateData.active_article;
 
         // Editorials (utils/editorialReview.js): once in review or published,
@@ -382,7 +384,7 @@ async function update(req, res) {
         if (willBeEditorial) editorialFields(updateData);
 
         const callerUser = await getRequestUser(req);
-        const { error, data, success } = await magazineArticleController.update(id_article, updateData, roleSnapshot(callerUser), { manages });
+        const { error, data, success } = await magazineArticleController.update(id_article, updateData, roleSnapshot(callerUser), { manages, were: Array.isArray(authors_were) ? authors_were : null });
 
         if (error) {
             return res.status(400).json({ error });
@@ -640,144 +642,105 @@ async function getEditors(req, res) {
     }
 }
 
+// ─── Invitations to sign an article (utils/articleAuthors.js) ───
+// Adding someone in the creator (`authors`, on create / update) already sends
+// them one; this asks a single person, and is an edit like that one.
 async function inviteCoAuthor(req, res) {
     try {
-        const inviterUserId = req.headers['x-user-id'];
-        const { article_id, invitee_user_id } = req.body;
-
-        if (!inviterUserId) {
-            return res.status(401).json({ error: 'Autenticación requerida' });
-        }
-        if (!article_id || !invitee_user_id) {
-            return res.status(400).json({ error: 'Se requieren article_id e invitee_user_id' });
-        }
-        if (parseInt(inviterUserId) === parseInt(invitee_user_id)) {
-            return res.status(400).json({ error: 'No puedes invitarte a ti mismo' });
-        }
-
-        // Check inviter is an author of the article (or a super-admin)
-        const inviterIsSuperAdmin = await isUserSuperAdmin(inviterUserId);
-        if (!inviterIsSuperAdmin && !await isArticleAuthor(article_id, inviterUserId)) {
-            return res.status(403).json({ error: 'Solo los autores del artículo pueden invitar co-autores' });
-        }
-
-        // Check invitee is an editor
-        const invitee = await user_model.findByPk(invitee_user_id, {
-            attributes: ['id_user', 'is_editor', 'is_admin', 'is_super_admin', 'name_user']
-        });
-        const truthy = (v) => v === true || v === 1;
-        const inviteeCanCreate = invitee && (truthy(invitee.is_editor) || truthy(invitee.is_admin) || truthy(invitee.is_super_admin));
-        if (!inviteeCanCreate) {
+        const article_id = positiveId(req.body?.article_id);
+        const invitee_user_id = positiveId(req.body?.invitee_user_id);
+        if (!article_id || !invitee_user_id) return res.status(400).json({ error: 'Se requieren article_id e invitee_user_id' });
+        const user = await ownArticleOnly(req, res, article_id);
+        if (!user) return;
+        if (invitee_user_id === user.id_user) return res.status(400).json({ error: 'No puedes invitarte a ti mismo' });
+        const invitee = await user_model.findByPk(invitee_user_id);
+        if (!roleSnapshot(invitee).canCreateContent) {
             return res.status(400).json({ error: 'Solo se puede invitar a usuarios con rol de editor o admin' });
         }
-
-        // Check invitee is not already an author
-        if (await isArticleAuthor(article_id, invitee_user_id)) {
-            return res.status(400).json({ error: 'Este editor ya es autor del artículo' });
-        }
-
-        // Check for existing invitation (pending or accepted)
-        const existing = await article_author_invitation_model.findOne({
-            where: { article_id, invitee_user_id }
-        });
-        if (existing) {
-            if (existing.status === 'pending') {
-                return res.status(400).json({ error: 'Ya existe una invitación pendiente para este editor' });
-            }
-            if (existing.status === 'accepted') {
-                return res.status(400).json({ error: 'Este editor ya aceptó una invitación previa' });
-            }
-            // If rejected, allow re-inviting by updating the record
-            await existing.update({ status: 'pending', inviter_user_id: inviterUserId });
-            return res.json({ error: null, success: `Invitación reenviada a ${invitee.name_user}` });
-        }
-
-        await article_author_invitation_model.create({
-            article_id,
-            inviter_user_id: inviterUserId,
-            invitee_user_id
-        });
-
+        if (await isArticleAuthor(article_id, invitee_user_id)) return res.status(400).json({ error: 'Este editor ya es autor del artículo' });
+        if (await isInvitedToSign(article_id, invitee_user_id)) return res.status(400).json({ error: 'Ya existe una invitación pendiente para este editor' });
+        await inviteToSign(article_id, [invitee_user_id], user.id_user);
+        await reopenAfterEdit('article', article_id, user);
         res.json({ error: null, success: `Invitación enviada a ${invitee.name_user}` });
     } catch (err) {
         console.error("-> magazine_article_api_controller.js - inviteCoAuthor() - Error =", err);
-        res.status(500).json({ error: "Error al enviar la invitación", details: err.message });
+        res.status(500).json({ error: "Error al enviar la invitación" });
     }
 }
 
+// Taken back before it's answered: by whoever sent it, whoever signs the
+// article first or a super admin.
+async function cancelCoAuthorInvitation(req, res) {
+    try {
+        const article_id = positiveId(req.body?.article_id);
+        const invitee_user_id = positiveId(req.body?.invitee_user_id);
+        if (!article_id || !invitee_user_id) return res.status(400).json({ error: 'Se requieren article_id e invitee_user_id' });
+        const invitation = await article_author_invitation_model.findOne({ where: { article_id, invitee_user_id, status: 'pending' } });
+        const user = await requireOwnerOrSuperAdmin(req, res, async (u) => (
+            await signsArticleFirst(article_id, u.id_user)
+            || (invitation?.inviter_user_id === u.id_user && await isArticleAuthor(article_id, u.id_user))
+        ), 'Solo quien la envió, quien firma en primer lugar o un super admin puede retirar esta invitación');
+        if (!user) return;
+        if (!invitation || !await cancelInvitation(article_id, invitee_user_id)) {
+            return res.status(404).json({ error: 'Esta persona no tiene ninguna invitación pendiente', code: 'not_pending' });
+        }
+        res.json({ error: null, success: 'Invitación retirada' });
+    } catch (err) {
+        console.error("-> magazine_article_api_controller.js - cancelCoAuthorInvitation() - Error =", err);
+        res.status(500).json({ error: "Error al retirar la invitación" });
+    }
+}
+
+// The bell's: what they've been asked to sign and haven't answered.
 async function getPendingInvitations(req, res) {
     try {
-        const userId = req.headers['x-user-id'];
-
-        if (!userId) {
-            return res.status(401).json({ error: 'Autenticación requerida' });
-        }
-
+        const user = await getRequestUser(req);
+        if (!user) return res.status(401).json({ error: 'Autenticación requerida' });
+        res.set('Cache-Control', 'no-store');
         const invitations = await article_author_invitation_model.findAll({
-            where: { invitee_user_id: userId, status: 'pending' },
+            where: { invitee_user_id: user.id_user, status: 'pending' },
+            attributes: ['id', 'article_id', 'updated_at'],
             include: [
                 {
-                    model: magazine_article_model,
-                    as: 'article',
-                    attributes: ['id_article', 'title_article']
+                    model: magazine_article_model, as: 'article', required: true,
+                    where: { active_article: true }, attributes: ['id_article', 'title_article', 'status_article']
                 },
-                {
-                    model: user_model,
-                    as: 'inviter',
-                    attributes: ['id_user', 'name_user']
-                }
+                { model: user_model, as: 'inviter', attributes: ['id_user', 'name_user'] }
             ],
-            order: [['created_at', 'DESC']]
+            order: [['updated_at', 'DESC']]
         });
-
         res.json({ error: null, data: invitations });
     } catch (err) {
         console.error("-> magazine_article_api_controller.js - getPendingInvitations() - Error =", err);
-        res.status(500).json({ error: "Error al obtener invitaciones", details: err.message });
+        res.status(500).json({ error: "Error al obtener invitaciones" });
     }
 }
 
 async function respondToInvitation(req, res) {
     try {
-        const userId = req.headers['x-user-id'];
-        const { id } = req.params;
-        const { response } = req.body;
-
-        if (!userId) {
-            return res.status(401).json({ error: 'Autenticación requerida' });
-        }
-        if (!response || !['accepted', 'rejected'].includes(response)) {
+        const user = await getRequestUser(req);
+        if (!user) return res.status(401).json({ error: 'Autenticación requerida' });
+        const { response } = req.body || {};
+        if (!['accepted', 'rejected'].includes(response)) {
             return res.status(400).json({ error: 'La respuesta debe ser "accepted" o "rejected"' });
         }
-
-        const invitation = await article_author_invitation_model.findByPk(id);
-        if (!invitation) {
-            return res.status(404).json({ error: 'Invitación no encontrada' });
+        const id = positiveId(req.params.id);
+        const invitation = id && await article_author_invitation_model.findByPk(id);
+        const article = invitation && await magazine_article_model.findByPk(invitation.article_id, { attributes: ['id_article', 'active_article'] });
+        if (!article?.active_article) return res.status(404).json({ error: 'Invitación no encontrada', code: 'gone' });
+        if (invitation.invitee_user_id !== user.id_user) return res.status(403).json({ error: 'No tienes permiso para responder esta invitación' });
+        const accept = response === 'accepted';
+        if (invitation.status !== 'pending' || !await answerInvitation(invitation, accept)) {
+            return res.status(400).json({ error: 'Esta invitación ya fue respondida', code: 'gone' });
         }
-        if (parseInt(invitation.invitee_user_id) !== parseInt(userId)) {
-            return res.status(403).json({ error: 'No tienes permiso para responder esta invitación' });
-        }
-        if (invitation.status !== 'pending') {
-            return res.status(400).json({ error: 'Esta invitación ya fue respondida' });
-        }
-
-        await invitation.update({ status: response });
-
-        if (response === 'accepted') {
-            // Count existing authors to determine order
-            const count = await article_author_model.count({ where: { article_id: invitation.article_id } });
-            await article_author_model.create({
-                article_id: invitation.article_id,
-                user_id: invitation.invitee_user_id,
-                author_order: count
-            });
-            return res.json({ error: null, success: 'Invitación aceptada. Ahora eres co-autor de este artículo.' });
-        }
-
-        res.json({ error: null, success: 'Invitación rechazada.' });
+        res.json({
+            error: null,
+            success: accept ? 'Ya firmas esta publicación: puedes editarla' : 'No firmarás esta publicación',
+            data: { id_article: article.id_article }
+        });
     } catch (err) {
         console.error("-> magazine_article_api_controller.js - respondToInvitation() - Error =", err);
-        res.status(500).json({ error: "Error al responder la invitación", details: err.message });
+        res.status(500).json({ error: "Error al responder la invitación" });
     }
 }
 
@@ -900,6 +863,7 @@ export default {
     getEditors,
     trackView,
     inviteCoAuthor,
+    cancelCoAuthorInvitation,
     getPendingInvitations,
     respondToInvitation,
     submitForApproval,

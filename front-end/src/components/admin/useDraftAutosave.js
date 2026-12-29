@@ -103,8 +103,9 @@ function planOf(ses, now, force = false) {
  *   step        the creator's step
  *   newProject  its project has still to be created
  *   createProject()  creates it and leaves it chosen
- *   onSaved(data, { created })  the article as the server has it; may return
- *             fields it has taken from there (saved already, then)
+ *   onSaved(data, { created, sent })  the article as the server has it, and
+ *             the fields it was sent; may return fields it has taken from
+ *             there (saved already, then)
  *   onCover(file)  that file is up
  *   onProblem(message)  tell the person (null: the connection failed)
  *   findDrafts()  the person's publications, as the server has them now
@@ -150,6 +151,11 @@ export default function useDraftAutosave(state) {
     const headers = { 'x-user-id': now().userId };
     const ask = (method, url, data) => axiosInstance.request({ method, url, data, headers, ...ONLY_DRAFT });
     let refusal = null; // why the server didn't accept something
+    const learn = (data, sent, created) => {
+      if (!mine()) return;
+      const taken = flushSync(() => now().onSaved(data, { created, sent }));
+      if (taken) current.article = { ...sent, ...taken };
+    };
 
     // Its new project first.
     if (now().newProject) {
@@ -173,7 +179,7 @@ export default function useDraftAutosave(state) {
       if (found) {
         current.id = found.id_article;
         current.article = sent;
-        if (mine()) flushSync(() => now().onSaved(found, { created: true }));
+        learn(found, sent, true);
       }
     }
     if (current.unsureBlocks.size) {
@@ -209,18 +215,20 @@ export default function useDraftAutosave(state) {
       }
       current.id = answer.data.data.id_article;
       current.article = fields;
-      if (mine()) flushSync(() => now().onSaved(answer.data.data, { created: true }));
+      learn(answer.data.data, fields, true);
     } else if (plan.article) {
       // The versions are cleaned knowing which language is the original.
-      const patch = plan.article.translations_article !== undefined ? { ...plan.article, lang_article: fields.lang_article } : plan.article;
+      // And who signs it, over which list (somebody may have signed since).
+      const patch = {
+        ...plan.article,
+        ...(plan.article.translations_article !== undefined && { lang_article: fields.lang_article }),
+        ...(plan.article.authors !== undefined && { authors_were: current.article.authors })
+      };
       const answer = await ask('patch', `/magazine-article/update/${current.id}`, patch);
       current.article = fields;
       current.also = null;
       if (snapshot.noCover) current.hasCover = false;
-      if (mine()) {
-        const taken = flushSync(() => now().onSaved(answer.data.data, { created: false }));
-        if (taken) current.article = { ...fields, ...taken };
-      }
+      learn(answer.data.data, fields, false);
     }
 
     // 2 · The cover.

@@ -22,6 +22,7 @@ router.post("/track-view/:id_article", magazineArticleApiController.trackView);
 router.post("/create", magazineArticleApiController.create);
 router.post("/stop-signing/:id_article", magazineArticleApiController.stopSigning);  // one of several authors: their own name off
 router.post("/invite-coauthor", magazineArticleApiController.inviteCoAuthor);
+router.post("/cancel-invitation", magazineArticleApiController.cancelCoAuthorInvitation);  // to sign it, before it's answered
 router.post("/submit-for-approval/:id_article", magazineArticleApiController.submitForApproval);  // author/editor flow
 router.post(
     "/upload-cover-image",

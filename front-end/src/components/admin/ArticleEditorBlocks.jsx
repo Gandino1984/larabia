@@ -858,6 +858,10 @@ function ArticleEditorBlocks() {
     status_article: undefined
   }), [formData, articleContentType, projectMode, currentUser?.id_user]);
 
+  // The names it's signed with, as the server has them (a new one: whoever
+  // writes it).
+  const signedBy = editingArticle ? articleSignedBy(editingArticle) : [currentUser?.id_user].filter(Boolean);
+
   // Unsaved work that closing / starting over would lose (a never-saved
   // publication with something in it).
   const hasUnsavedNewWork = () => !editingArticle && (
@@ -885,14 +889,14 @@ function ArticleEditorBlocks() {
       && (isSuperAdmin || formData.authors.includes(currentUser?.id_user)),
     newProject: projectMode === 'new',
     createProject: () => settleNewProject('draft'),
-    onSaved: (data, { created }) => {
+    onSaved: (data, { created, sent }) => {
       setEditingArticle(prev => ({ ...(prev || {}), ...data }));
-      if (created) { fetchEditorArticles(); return null; }
-      // Someone else who signs it added or took off a name meanwhile (and
-      // whoever is here didn't touch the list): it's theirs that counts.
-      const before = articleSignedBy(editingArticle);
+      if (created) fetchEditorArticles();
+      // Who signs it, as the server has it: whoever was just added has been
+      // asked (invited_authors), and someone may have signed it or stopped
+      // meanwhile. Not if the list has been touched here since it was sent.
       const now = articleSignedBy(data);
-      if (!now.length || now.join() === before.join() || formData.authors.join() !== before.join()) return null;
+      if (!now.length || now.join() === sent.authors.join() || formData.authors.join() !== sent.authors.join()) return null;
       setFormData(prev => ({ ...prev, authors: now }));
       return { authors: now, author_id: now[0] };
     },
@@ -1019,6 +1023,8 @@ function ArticleEditorBlocks() {
       if (editingArticle && articleSignedBy(editingArticle).join() === formData.authors.join()) {
         delete articleData.authors;
         delete articleData.author_id;
+      } else if (editingArticle) {
+        articleData.authors_were = articleSignedBy(editingArticle);
       }
 
       const articleResult = editingArticle
@@ -1030,14 +1036,18 @@ function ArticleEditorBlocks() {
       }
       const article_id = articleResult.data.id_article;
       if (!editingArticle) created = articleResult.data;
-      draft.learnArticle(article_id, { ...articleFields, project_id: projectId }, articleData.cover_image_article === null ? { hasCover: false } : {});
+      // Whoever was added has been asked to sign it: not one of its names yet.
+      const signers = articleSignedBy(articleResult.data);
+      const savedFields = { ...articleFields, project_id: projectId, ...(signers.length && { authors: signers, author_id: signers[0] }) };
+      if (signers.length) setFormData(prev => ({ ...prev, authors: signers }));
+      draft.learnArticle(article_id, savedFields, articleData.cover_image_article === null ? { hasCover: false } : {});
 
       if (coverImageFile) {
         const uploadResult = await uploadCoverImage(article_id, coverImageFile);
         if (uploadResult.error) showError(uploadResult.error);
         else {
           setCoverImageFile(null);
-          draft.learnArticle(article_id, { ...articleFields, project_id: projectId }, { hasCover: true });
+          draft.learnArticle(article_id, savedFields, { hasCover: true });
         }
       }
 
@@ -1223,6 +1233,34 @@ function ArticleEditorBlocks() {
     setView('mine');
   };
 
+  // Who signs it and who's been asked, as they are now.
+  const refreshSigners = async (id_article) => {
+    const fresh = await axiosInstance.get(`/magazine-article/by-id/${id_article}`, { headers: { 'x-user-id': currentUser?.id_user } })
+      .then((response) => response.data?.data, () => null);
+    if (!fresh) return;
+    const now = articleSignedBy(fresh);
+    setEditingArticle(prev => (prev?.id_article === id_article
+      ? { ...prev, authors: fresh.authors, invited_authors: fresh.invited_authors } : prev));
+    setFormData(prev => (now.length && prev.authors.join() === signedBy.join() ? { ...prev, authors: now } : prev));
+  };
+  // On step 3, if somebody has been asked: they may have answered.
+  useEffect(() => {
+    if (step === 3 && view === 'wizard' && editingArticle?.invited_authors?.length) refreshSigners(editingArticle.id_article);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, view]);
+  // An invitation to sign it, taken back.
+  const handleCancelInvite = async (person) => {
+    const id_article = editingArticle.id_article;
+    if (!confirm(t('editor.author.confirmCancel', { name: person.name_user, defaultValue: '¿Retirar la invitación a {{name}}? Ya no podrá firmar esta publicación.' }))) return;
+    try {
+      const { data } = await axiosInstance.post('/magazine-article/cancel-invitation', { article_id: id_article, invitee_user_id: person.id_user }, { headers: { 'x-user-id': currentUser?.id_user } });
+      showSuccess(data.success);
+    } catch (err) {
+      showError(err.response?.data?.error || t('messages.error.updateArticle', 'Error al actualizar el artículo'));
+    }
+    await refreshSigners(id_article); // answered meanwhile, maybe
+  };
+
   const handleEdit = (article) => {
     podcastUpload.cancel();
     setEditingArticle(article);
@@ -1313,6 +1351,19 @@ function ArticleEditorBlocks() {
 
   const getAuthorDetails = (authorId) => editors.find(e => e.id_user === authorId)
     || editingArticle?.authors?.find(a => a.id_user === authorId);
+  // Who signs it already; the rest of the list (and `invited`) hasn't said
+  // yes: an invitation in their bell (back-end utils/articleAuthors.js).
+  const invited = (editingArticle?.invited_authors || []).filter((p) => !formData.authors.includes(p.id_user));
+  const signsNow = (id) => signedBy.includes(id) || id === currentUser?.id_user || getAuthorDetails(id)?.author_invite_status === 'pending';
+  const namesOf = (ids) => ids.map((id) => getAuthorDetails(id)?.name_user).filter(Boolean).join(', ');
+  const signerNames = namesOf(formData.authors.filter(signsNow));
+  const waitingNames = [namesOf(formData.authors.filter((id) => !signsNow(id))), invited.map((p) => p.name_user).join(', ')].filter(Boolean).join(', ');
+  const signersLine = (
+    <>
+      {signerNames || '—'}
+      {waitingNames && <> · {t('editor.author.waiting', { names: waitingNames, defaultValue: 'sin firmar todavía: {{names}}' })}</>}
+    </>
+  );
   // Signs it, but not first: edits it, and only adds names (AuthorsField.jsx).
   const coAuthor = !!editingArticle?.id_article && !canDeleteArticle(editingArticle);
 
@@ -1850,7 +1901,7 @@ function ArticleEditorBlocks() {
 
       <Fold
         title={t('editor.authors.label')}
-        summary={formData.authors.map((id) => getAuthorDetails(id)?.name_user).filter(Boolean).join(', ') || '—'}
+        summary={signersLine}
         startOpen={!!fieldErrors.authors}
         invalid={!!fieldErrors.authors}
       >
@@ -1858,17 +1909,17 @@ function ArticleEditorBlocks() {
           {coAuthor
             ? t('editor.author.coAuthorHint', {
               name: editingArticle?.authors?.[0]?.name_user || t('editor.author.unknownAuthor'),
-              defaultValue: 'Firmas esta publicación con otras personas: puedes editarla, añadir a alguien o dejar de firmarla. Quitar a otras personas o eliminarla es cosa de {{name}}, que firma en primer lugar, y de los super admins.'
+              defaultValue: 'Firmas esta publicación con otras personas: puedes editarla, invitar a alguien o dejar de firmarla. Quitar a otras personas o eliminarla es cosa de {{name}}, que firma en primer lugar, y de los super admins.'
             })
             : t('editor.wizard.authorsHint', '¿Quieres añadir colaboradoras/es? La primera persona de la lista figura como autora principal.')}
         </p>
         {/* What signing it means: this publication, not its project. */}
         {!coAuthor && (
           <p className="pub-step-hint">
-            {t('editor.author.accessHint', 'A quien añadas le llega un aviso y puede ver y editar esta publicación, pero no el resto del proyecto. Quitar firmas o eliminarla solo puede hacerlo quien firma en primer lugar y los super admins.')}
+            {t('editor.author.accessHint', 'A quien añadas le llega una invitación a la campana: puede leer esta publicación y decidir si la firma. Cuando acepte, saldrá su nombre y podrá editarla, pero no el resto del proyecto. Quitar firmas o eliminarla solo puede hacerlo quien firma en primer lugar y los super admins.')}
           </p>
         )}
-        {projectMode === 'new' && formData.authors.length > 1 && (
+        {projectMode === 'new' && (formData.authors.length > 1 || invited.length > 0) && (
           <p className="pub-step-hint">
             {t('editor.author.newProjectHint', {
               name: getAuthorDetails(newProjectSigner)?.name_user || currentUser?.name_user,
@@ -1887,6 +1938,9 @@ function ArticleEditorBlocks() {
           onChange={(authors) => { setFormData(prev => ({ ...prev, authors })); clearFieldError('authors'); }}
           people={editors}
           known={editingArticle?.authors}
+          signed={signedBy}
+          invited={invited}
+          onCancelInvite={handleCancelInvite}
           mustSign={!isSuperAdmin}
           first={!isSuperAdmin && !coAuthor}
           coAuthor={coAuthor}
@@ -2157,7 +2211,6 @@ function ArticleEditorBlocks() {
     : canPublishDirectly
     ? t('editor.wizard.saveChanges', 'Guardar cambios')
     : t('editorial.editor.saveAndReview', 'Guardar y volver a revisión');
-  const authorNames = formData.authors.map((id) => getAuthorDetails(id)?.name_user).filter(Boolean).join(', ');
   const reviewRow = (label, value, n) => (
     <div className="pub-review__row">
       <dt>{label}</dt>
@@ -2188,7 +2241,7 @@ function ArticleEditorBlocks() {
             <p className="cine-poster__subtitle cine-in" style={{ '--i': 2.6 }} lang={mainLang}>{formData.subtitle_article}</p>
           )}
           <p className="cine-poster__by cine-in" style={{ '--i': 3.3 }}>
-            {authorNames && <span>{authorNames}</span>}
+            {signerNames && <span>{signerNames}</span>}
             <button type="button" className="pub-link" onClick={() => setStep(2)}>
               {coverImagePreview
                 ? t('cine.changeCover', 'Cambiar portada y título')
@@ -2237,7 +2290,14 @@ function ArticleEditorBlocks() {
                 )}
               </>
             ), 3)}
-          {reviewRow(t('editor.authors.label'), authorNames || '—', 3)}
+          {reviewRow(t('editor.authors.label'), (
+            <>
+              {signersLine}
+              {waitingNames && (
+                <span className="pub-review__approvals">{t('editor.author.waitingNote', 'Si se publica antes de que firmen, su nombre se añadirá cuando acepten.')}</span>
+              )}
+            </>
+          ), 3)}
           {reviewRow(t('contentLang.reviewLabel', 'Idiomas'), (
             <>
               {articleLangsFilled.map((l) => LANG_NAMES[l]).join(', ') || LANG_NAMES[mainLang]}

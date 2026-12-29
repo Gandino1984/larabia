@@ -307,7 +307,13 @@ function AdminPendingTab() {
         <>
           <Thumb round={entry.kind === 'user'} src={entry.cover || entry.photo} of={entry.title} />
           <span className="adm-item__text">
-            <span className="adm-item__over">{entry.what} · {entry.who || authorsOf(entry.item)}</span>
+            <span className="adm-item__over">
+              {entry.what} · {entry.who || authorsOf(entry.item)}
+              {/* Asked to sign it: their name goes on it when they accept. */}
+              {entry.item?.invited_authors?.length > 0 && (
+                <> · {t('editor.author.waiting', { names: entry.item.invited_authors.map((p) => p.name_user).join(', '), defaultValue: 'sin firmar todavía: {{names}}' })}</>
+              )}
+            </span>
             <span className="adm-item__title">{entry.title}</span>
           </span>
           <span className="adm-item__side">

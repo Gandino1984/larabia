@@ -518,16 +518,16 @@ export const MagazineProvider = ({ children }) => {
     }
   }, [currentUser, showSuccess, showError]);
 
-  // Fetch pending invitations for the current user
+  // What they've been asked to sign and haven't answered (the bell; also every
+  // minute from there).
   const fetchPendingInvitations = useCallback(async () => {
-    if (!currentUser) return;
+    if (!currentUser) { setPendingInvitations([]); return; }
     try {
       const response = await axiosInstance.get('/magazine-article/pending-invitations', {
         headers: { 'x-user-id': currentUser.id_user }
       });
-      if (!response.data.error) {
-        setPendingInvitations(response.data.data || []);
-      }
+      const now = response.data.data || [];
+      setPendingInvitations(prev => (JSON.stringify(prev) === JSON.stringify(now) ? prev : now));
     } catch (err) {
       console.error('Error fetching pending invitations:', err);
     }
@@ -584,32 +584,37 @@ export const MagazineProvider = ({ children }) => {
     }
   }, [currentUser, fetchArticles, fetchEditorArticles, fetchAllArticles, showSuccess, showError]);
 
-  // Respond to a co-author invitation
-  const respondToInvitation = useCallback(async (invitationId, response) => {
+  // Sign it or not (SignInvitationBar, the bell). No: it's asked first.
+  const answerSignInvitation = useCallback(async (invitation, accept) => {
+    const id = invitation.article_id;
+    if (!accept && !window.confirm([
+      i18n.t('signBar.confirmDecline', { title: invitation.article?.title_article || '', defaultValue: '¿No firmar «{{title}}»? Se avisará a quien te invitó.' }),
+      invitation.article?.status_article !== 'published' && i18n.t('signBar.confirmDeclineDraft', 'No podrás leerla mientras no se publique.')
+    ].filter(Boolean).join('\n\n'))) return { cancelled: true };
+    const headers = { 'x-user-id': currentUser?.id_user };
+    let result;
     try {
-      const res = await axiosInstance.patch(
-        `/magazine-article/invitation/${invitationId}/respond`,
-        { response },
-        { headers: { 'x-user-id': currentUser?.id_user } }
-      );
-      if (!res.data.error) {
-        showSuccess(res.data.success);
-        await fetchPendingInvitations();
-        if (response === 'accepted') {
-          await fetchEditorArticles();
-        }
-        return { success: true };
-      } else {
-        showError(res.data.error);
-        return { error: res.data.error };
-      }
+      const res = await axiosInstance.patch(`/magazine-article/invitation/${invitation.id}/respond`, { response: accept ? 'accepted' : 'rejected' }, { headers });
+      showSuccess(res.data.success);
+      result = { success: true };
     } catch (err) {
-      console.error('Error responding to invitation:', err);
+      console.error('Error answering an invitation:', err);
       const msg = err.response?.data?.error || i18n.t('messages.error.respondInvitation', 'Error al responder la invitación');
       showError(msg);
-      return { error: msg };
+      result = { error: msg };
     }
-  }, [currentUser, fetchPendingInvitations, fetchEditorArticles, showSuccess, showError]);
+    if (result.success && accept) {
+      // On the page they're reading: with their name, and theirs to edit.
+      try {
+        const { data } = await axiosInstance.get(`/magazine-article/by-id/${id}`, { headers });
+        setSelectedArticle(prev => (prev?.id_article === id ? { ...prev, ...data.data } : prev));
+      } catch { /* the next time it's opened */ }
+      fetchEditorArticles();
+      if (invitation.article?.status_article === 'published') { fetchArticles(); fetchAllArticles(); }
+    }
+    await fetchPendingInvitations();
+    return result;
+  }, [currentUser, fetchPendingInvitations, fetchEditorArticles, fetchArticles, fetchAllArticles, showSuccess, showError]);
 
   // Load all articles on mount (no category filter — used for global search)
   useEffect(() => {
@@ -629,11 +634,7 @@ export const MagazineProvider = ({ children }) => {
   }, [canCreateContent, fetchEditors]);
 
   // Load pending invitations when user changes
-  useEffect(() => {
-    if (currentUser) {
-      fetchPendingInvitations();
-    }
-  }, [currentUser, fetchPendingInvitations]);
+  useEffect(() => { fetchPendingInvitations(); }, [fetchPendingInvitations]);
 
   const value = {
     articles,
@@ -666,7 +667,7 @@ export const MagazineProvider = ({ children }) => {
     setSelectedArticle,
     inviteCoAuthor,
     fetchPendingInvitations,
-    respondToInvitation,
+    answerSignInvitation,
     submitForApproval,
     revertToDraft,
     // Block functions

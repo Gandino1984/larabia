@@ -19,7 +19,7 @@ import { isEditorial, EDITORIAL, notEditorial } from '../../utils/editorialRevie
 import * as review from '../../utils/review.js';
 import { findRelated } from '../../utils/relatedArticles.js';
 import { isArticleAuthor } from '../../utils/ownership.js';
-import { setArticleAuthors, tellNewAuthors, forgetAuthorNotices } from '../../utils/articleAuthors.js';
+import { setArticleAuthors, tellNewAuthors, forgetAuthorNotices, inviteToSign, invitedSigners, isInvitedToSign } from '../../utils/articleAuthors.js';
 import { withPanelSizes } from '../../utils/imageSize.js';
 import { podcastsOf, transcriptOf, parsePodcast, isTranscriptPublished, withPodcasts } from '../podcast/podcast_store.js';
 import podcast_audio_model from '../../models/podcast_audio_model.js';
@@ -94,14 +94,13 @@ export async function canReadArticle(article, roleCtx) {
     // One of its authors: the same rule as for changing it.
     if (await isArticleAuthor(article.id_article, ctx.userId)) return true;
 
-    // Non-author, non-super-admin: must be published.
-    if (article.status_article !== 'published') return false;
+    // Published: a free article, anyone; a premium one, premium_reader /
+    // editor / admin.
+    if (article.status_article === 'published'
+        && (!article.is_premium || ctx.isPremiumReader || ctx.isEditor || ctx.isAdmin)) return true;
 
-    // Free article: anyone published-tier+ can read.
-    if (!article.is_premium) return true;
-
-    // Premium article: requires premium_reader / editor / admin.
-    return ctx.isPremiumReader || ctx.isEditor || ctx.isAdmin;
+    // Asked to sign it: they read it first (utils/articleAuthors.js).
+    return isInvitedToSign(article.id_article, ctx.userId);
 }
 
 const __filename = fileURLToPath(import.meta.url);
@@ -344,6 +343,10 @@ async function getById(id_article, roleCtx = EMPTY_ROLE_CTX) {
             project_title: projectTitle,
             project_translations: projectTranslations,
             authors: authors.length > 0 ? authors : [],
+            // Asked to sign it, no answer yet: for whoever can change it.
+            ...((roleCtx?.isSuperAdmin || await isArticleAuthor(article.id_article, roleCtx?.userId)) && {
+                invited_authors: (await invitedSigners([article.id_article])).get(article.id_article) || []
+            }),
             author: authors.length > 0 ? authors[0] : (author ? {
                 id_user: author.id_user,
                 name_user: author.name_user,
@@ -729,11 +732,12 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
 
         const article = await magazine_article_model.create(fields);
 
-        // Who signs it (utils/articleAuthors.js); the others hear of it.
+        // Who signs it, and who's asked to (utils/articleAuthors.js).
         if (Array.isArray(articleData.authors) && articleData.authors.length > 0) {
-            const { after } = await setArticleAuthors(article.id_article, articleData.authors);
+            const { after, invite } = await setArticleAuthors(article.id_article, articleData.authors, { actor: roleCtx, fresh: true });
             await article.reload();
             await tellNewAuthors(article.id_article, after, roleCtx.userId);
+            await inviteToSign(article.id_article, invite, roleCtx.userId);
         }
 
         console.log("✅ Artículo creado:", {
@@ -747,6 +751,7 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
         const articleWithAuthors = {
             ...article.toJSON(),
             authors: authors.length > 0 ? authors : [],
+            invited_authors: (await invitedSigners([article.id_article])).get(article.id_article) || [],
             author: authors.length > 0 ? authors[0] : null,
             author_name: authors.length > 0 ? authors[0].name_user : articleData.author_name
         };
@@ -764,8 +769,8 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
 }
 
 /** `manages`: they sign it first or are a super admin; a co-author's `authors`
- *  only adds people (utils/articleAuthors.js). */
-async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manages = true } = {}) {
+ *  only adds people. `were`: the list they had in front (utils/articleAuthors.js). */
+async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manages = true, were = null } = {}) {
     try {
         const article = await magazine_article_model.findByPk(id_article);
 
@@ -803,12 +808,13 @@ async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manag
 
         await article.update(articleData);
 
-        // Who signs it: the new ones hear of it, and the notice of those who
+        // Who signs it: the new ones are asked, and the notice of those who
         // don't any more goes.
         if (Array.isArray(articleData.authors)) {
-            const { added, removed } = await setArticleAuthors(id_article, articleData.authors, { manages });
+            const { added, removed, invite } = await setArticleAuthors(id_article, articleData.authors, { actor: roleCtx, manages, were });
             await forgetAuthorNotices(id_article, removed);
             await tellNewAuthors(id_article, added, roleCtx.userId);
+            await inviteToSign(id_article, invite, roleCtx.userId);
         }
 
         // Reload article with authors and project title to return complete data
@@ -830,6 +836,7 @@ async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manag
             project_title: updatedProjectTitle,
             project_translations: updatedProjectTranslations,
             authors: authors.length > 0 ? authors : [],
+            invited_authors: (await invitedSigners([updatedArticle.id_article])).get(updatedArticle.id_article) || [],
             author: authors.length > 0 ? authors[0] : null,
             author_name: authors.length > 0 ? authors[0].name_user : updatedArticle.author_name
         };
@@ -1219,7 +1226,10 @@ async function getPending(viewerId = null) {
         });
         // Each with who has approved it (utils/review.js); editorials apart.
         const states = await review.reviewStates('article', pendingAll.map((a) => a.id_article), viewerId);
-        const withState = (list) => list.map((a) => ({ ...a, review_state: states.get(a.id_article) }));
+        // And who has been asked to sign it: their name goes on it without
+        // another review (utils/articleAuthors.js).
+        const invited = await invitedSigners(pendingAll.map((a) => a.id_article));
+        const withState = (list) => list.map((a) => ({ ...a, review_state: states.get(a.id_article), invited_authors: invited.get(a.id_article) || [] }));
         const articles = withState(await withAuthors(pendingAll.filter((a) => !isEditorial(a))));
         const editorials = withState(await withAuthors(pendingAll.filter((a) => isEditorial(a))));
         // Published articles whose author asked to change their sections.

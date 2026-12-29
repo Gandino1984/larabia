@@ -36,9 +36,15 @@
 //  - bug-report:  super admins — someone reported an error on the web
 //    («Reportar un error»; PendingReviewContext, refreshed every minute);
 //    until it's marked seen or fixed in Admin › Errores, which it opens.
-//  - co-author:  someone added the user to the names an article is signed with
-//    (left by the server: back-end utils/articleAuthors.js); it opens that
-//    article in the creator — once published, its page.
+//  - sign-invite:  someone asks the user to sign an article with them
+//    (MagazineContext.pendingInvitations); it opens the article, where it's
+//    signed or not (SignInvitationBar). Stays until answered.
+//  - sign-answer:  whoever was asked signs it, or won't (left by the server:
+//    back-end utils/articleAuthors.js); it opens it in the creator.
+//  - co-author:  credited in an article without being asked (an author who
+//    hadn't accepted their own invitation yet; before 2026-12-29, anyone
+//    added); left by the server too. It opens that article in the creator —
+//    once published, its page.
 //  - gallery-comment / gallery-like:  readers' new comments on the artist's
 //    illustrations and likes on their illustrations and obras, one per
 //    illustration / obra (GalleryContext feed.activity; until the bell is
@@ -86,7 +92,7 @@ const tx = (k, o) => (o ? { k, o } : { k });
 
 export const NotificationProvider = ({ children }) => {
   const { t } = useTranslation();
-  const { currentUser, canHaveAuthorProfile } = useAuth();
+  const { currentUser, canHaveAuthorProfile, canCreateContent } = useAuth();
   const { authorProfiles, fetchAllProfiles } = useAuthor();
   const { navigateToAuthorEditor, navigateToArticle, navigateToProjectDetail, navigateToWorkshopDetail, navigateToMyGallery, navigateToExhibition, navigateToAdmin, navigateToWorkshopEditor, navigateToActivityProposals, navigateToEditorForEdit, showInfo } = useUI();
   const {
@@ -94,7 +100,7 @@ export const NotificationProvider = ({ children }) => {
     respondExtraSpot, markSpotAnswersSeen, markContestReviewsSeen, fetchWorkshopById
   } = useWorkshop();
   const { newReports, latestReports, latestActivityProposals } = usePendingReview();
-  const { setSelectedArticle, setSelectedProject, fetchArticleById } = useMagazine();
+  const { setSelectedArticle, setSelectedProject, fetchArticleById, pendingInvitations, fetchPendingInvitations, answerSignInvitation } = useMagazine();
   const { subscribedProjectIds } = useEngagement();
   const subscription = useSubscription();
   const membership = subscription?.mine;
@@ -202,6 +208,13 @@ export const NotificationProvider = ({ children }) => {
     const timer = userHeaders ? setInterval(loadInbox, 60 * 1000) : null;
     return () => { window.removeEventListener('focus', loadInbox); if (timer) clearInterval(timer); };
   }, [loadInbox, userHeaders]);
+  // What they're asked to sign (the magazine's team), as often.
+  useEffect(() => {
+    if (!userHeaders || !canCreateContent) return undefined;
+    window.addEventListener('focus', fetchPendingInvitations);
+    const timer = setInterval(fetchPendingInvitations, 60 * 1000);
+    return () => { window.removeEventListener('focus', fetchPendingInvitations); clearInterval(timer); };
+  }, [userHeaders, canCreateContent, fetchPendingInvitations]);
   // Saves the ones not kept yet (once each per session); the answer is the whole list.
   const saveToInbox = useCallback(async (items) => {
     if (!userHeaders) return;
@@ -249,6 +262,13 @@ export const NotificationProvider = ({ children }) => {
         if (r?.success) navigateToArticle();
         break;
       }
+      // Asked to sign it: its page, with SignInvitationBar at the foot.
+      case 'article-sign': {
+        const r = await fetchArticleById(target.id);
+        if (r?.success) navigateToArticle();
+        else fetchPendingInvitations(); // taken back, or it was deleted
+        break;
+      }
       // Someone added them to its authors: a draft (or in review), in the creator.
       case 'article-edit': {
         let article = null;
@@ -285,7 +305,7 @@ export const NotificationProvider = ({ children }) => {
       case 'proposals': navigateToActivityProposals(); break;
       default: break;
     }
-  }, [fetchArticleById, setSelectedArticle, navigateToEditorForEdit, showInfo, t, navigateToArticle, userHeaders, setSelectedProject, navigateToProjectDetail, fetchWorkshopById, navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyGallery, navigateToExhibition, navigateToAdmin, chat, subscription, navigateToAuthorEditor, navigateToActivityProposals]);
+  }, [fetchArticleById, fetchPendingInvitations, setSelectedArticle, navigateToEditorForEdit, showInfo, t, navigateToArticle, userHeaders, setSelectedProject, navigateToProjectDetail, fetchWorkshopById, navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyGallery, navigateToExhibition, navigateToAdmin, chat, subscription, navigateToAuthorEditor, navigateToActivityProposals]);
 
   // Mark every current notification as seen (called when the user opens/closes
   // the bell). Only affects the time-based content notifications and the
@@ -355,6 +375,27 @@ export const NotificationProvider = ({ children }) => {
           }
         ]
       });
+    }
+
+    // Asked to sign an article with somebody, waiting for an answer.
+    if (currentUser) {
+      for (const inv of pendingInvitations) {
+        const o = { name: inv.inviter?.name_user, title: inv.article?.title_article || '—' };
+        const read = () => openTarget({ kind: 'article-sign', id: inv.article_id });
+        list.push({
+          id: `sign-invite-${inv.id}-${tsOf(inv.updated_at)}`,
+          type: 'sign-invite',
+          title: t('notifications.signInvite.title', 'Te invitan a firmar una publicación'),
+          message: o.name
+            ? t('notifications.signInvite.message', { ...o, defaultValue: '{{name}} te invita a firmar «{{title}}».' })
+            : t('notifications.signInvite.messageNoName', { ...o, defaultValue: 'Te invitan a firmar «{{title}}».' }),
+          onClick: read,
+          actions: [
+            { key: 'read', variant: 'primary', closes: true, label: t('notifications.signInvite.open', 'Leer y firmar'), onClick: read },
+            { key: 'decline', variant: 'secondary', label: t('signBar.decline', 'No firmar'), onClick: () => answerSignInvitation(inv, false) }
+          ]
+        });
+      }
     }
 
     // Invited to the Galería as a visual artist, waiting for an answer.
@@ -770,6 +811,7 @@ export const NotificationProvider = ({ children }) => {
     profilesReady, currentUser, canHaveAuthorProfile, authorProfiles, lastSeen,
     publishedArticles, publishedProjects, subscribedProjectIds, membership, subscription, membershipSeen,
     invitationFeed, openWorkshop, answerInvitation, respondExtraSpot, authorInvite, brand,
+    pendingInvitations, answerSignInvitation, openTarget,
     gallery, chat, navigateToMyGallery, navigateToExhibition, navigateToAdmin, navigateToWorkshopEditor,
     newReports, latestReports, latestActivityProposals, navigateToActivityProposals,
     navigateToAuthorEditor, navigateToArticle, navigateToProjectDetail,

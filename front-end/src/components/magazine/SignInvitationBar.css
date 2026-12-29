@@ -1,0 +1,119 @@
+/* front-end/src/components/magazine/SignInvitationBar.css — mobile first
+ * At the foot of the screen while the article is read (sticky: at the end of
+ * the page it stays over the footer, covering nothing), above what's being
+ * listened to (MiniPlayer.css). */
+.sign-bar {
+  position: sticky;
+  bottom: var(--listening-h, 0px);
+  z-index: 980;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem calc(0.95rem + env(safe-area-inset-bottom, 0px));
+  border-top: var(--border-w, 1px) solid #4a4a4a;
+  background: #1a1a1a;
+  color: #ffffff;
+  font-family: 'Source Code Pro', monospace;
+  animation: sign-bar-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+:root.is-listening .sign-bar {
+  padding-bottom: 0.95rem;
+}
+@keyframes sign-bar-in {
+  from { transform: translateY(100%); }
+}
+.sign-bar__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+  color: #c7c7c7;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: left;
+}
+.sign-bar__text strong {
+  color: #ffffff;
+  font-size: 0.98rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.sign-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.sign-bar .sign-bar__btn {
+  flex: 1;
+  min-height: 46px;
+  margin: 0;
+  padding: 0.6rem 1.25rem;
+  border: var(--border-w, 1px) solid #8a8a8a;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+.sign-bar .sign-bar__btn--main {
+  border-color: var(--member-accent, #c2410c);
+  background: var(--member-accent, #c2410c);
+}
+.sign-bar .sign-bar__btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sign-bar .sign-bar__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: #c7c7c7;
+  cursor: pointer;
+}
+.sign-bar button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .sign-bar .sign-bar__btn:not(:disabled):hover {
+    border-color: #ffffff;
+    background: #ffffff;
+    color: #1a1a1a;
+  }
+  .sign-bar .sign-bar__btn--main:not(:disabled):hover {
+    border-color: var(--member-accent-strong, #9a3412);
+    background: var(--member-accent-strong, #9a3412);
+    color: #ffffff;
+  }
+  .sign-bar .sign-bar__close:hover { color: #ffffff; }
+}
+@media (min-width: 760px) {
+  .sign-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 0.95rem max(2rem, calc((100% - 1136px) / 2));
+  }
+  .sign-bar .sign-bar__btn {
+    flex: none;
+    min-width: 150px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sign-bar { animation: none; }
+}

@@ -910,6 +910,12 @@
   color: var(--cine-error);
   font-size: 0.8rem;
 }
+.is-cine .author-asked-compact {
+  color: var(--cine-soft);
+}
+.is-cine .author-item-compact.is-asked .btn-remove-author-compact {
+  margin-left: 0;
+}
 .is-cine .btn-first-author-compact {
   min-height: 32px;
   margin-left: 0;

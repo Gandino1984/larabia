@@ -215,6 +215,17 @@
   text-transform: none;
 }
 
+/* Asked to sign it, not signing it yet. */
+.author-asked-compact {
+  color: #595959;
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-transform: none;
+}
+.author-item-compact.is-asked .btn-remove-author-compact {
+  margin-left: auto;
+}
+
 .btn-first-author-compact {
   margin-left: auto;
   padding: 2px 8px;

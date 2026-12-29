@@ -491,7 +491,7 @@ function Header({ ready = true }) {
                         key={a.key}
                         type="button"
                         className={`notif-action notif-action--${a.variant || 'secondary'}`}
-                        onClick={a.onClick}
+                        onClick={() => { if (a.closes) { markAllSeen(); setShowNotifications(false); } a.onClick(); }}
                       >
                         {a.label}
                       </button>

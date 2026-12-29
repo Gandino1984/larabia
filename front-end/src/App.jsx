@@ -14,6 +14,7 @@ import SubscribeButton from './components/layout/SubscribeButton';
 import AnimatedView from './components/layout/AnimatedView';
 import HomePage from './components/magazine/HomePage';
 import ArticleDetail from './components/magazine/ArticleDetail';
+import SignInvitationBar from './components/magazine/SignInvitationBar';
 import ArticlesList from './components/magazine/ArticlesList';
 import ProjectsList from './components/magazine/ProjectsList';
 import ArticleEditorBlocks from './components/admin/ArticleEditorBlocks';
@@ -349,6 +350,7 @@ function App() {
             {renderMainContent()}
           </AnimatedView>
         </main>
+        {!isPreview && !isFullscreen && <SignInvitationBar />}
         {!isPreview && !isEditing && !isFullscreen && <Footer />}
       </div>
 
