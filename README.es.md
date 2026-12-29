@@ -19,6 +19,7 @@ Nació dentro de [uribarri.online](https://github.com/Gandino1984/uribarri.onlin
 - [Seguridad: subidas de archivos](#seguridad-subidas-de-archivos-revisión-de-seguridad-2026-12-20)
 - [Imágenes](#imágenes)
 - [Traductor](#traductor)
+- [Podcasts](#podcasts)
 - [Cómo funcionan las piezas principales](#cómo-funcionan-las-piezas-principales)
 - [Idiomas (i18n)](#idiomas-i18n)
 - [Desarrollo en local](#desarrollo-en-local)
@@ -130,8 +131,8 @@ Ver [Idiomas (i18n)](#idiomas-i18n).
 ## Tecnología
 
 - **Back-end:** Node.js 22+ · Express 4 · Sequelize 6 · MySQL 8 · Sharp (imágenes → WebP optimizado, `utils/imageOptimize.js`) · ffmpeg (audio → AAC con volumen normalizado) · Nodemailer · google-auth-library · Stripe
-- **Front-end:** React 18 · Vite 6 · i18next (es / en / eu) · react-quill · Leaflet · @react-spring/web · Vitest
-- **Infraestructura:** Docker Compose (db, back-end, front-end) · nginx-proxy externo + compañero de Let's Encrypt
+- **Front-end:** React 18 · Vite 6 · i18next (es / en / eu) · react-quill · Leaflet · wavesurfer.js (podcasts) · @react-spring/web · Vitest
+- **Infraestructura:** Docker Compose (db, back-end, front-end, translator, transcriber) · nginx-proxy externo + compañero de Let's Encrypt
 
 ## Estructura del repositorio
 
@@ -139,10 +140,10 @@ Ver [Idiomas (i18n)](#idiomas-i18n).
 back-end/
   index.js        App de Express: estáticos, CORS, middleware de idioma, rutas, columnas que se añaden al arrancar
   config/         Sequelize + entorno (los orígenes CORS salen de FRONTEND_URL)
-  models/         Modelos de Sequelize (21 tablas)
+  models/         Modelos de Sequelize
   controllers/    Una carpeta por área: user (incluye author_invitation_controller y google_oauth_controller),
                   magazine_article, magazine_project, article_blocks, author_profile, magazine_workshop,
-                  engagement, subscription, paisaje, magazine_metadata, magazine_theme, magazine_nav, contact
+                  engagement, subscription, paisaje, podcast, magazine_metadata, magazine_theme, magazine_nav, contact
   routers/        Rutas de Express (api_router las monta todas)
   middleware/     Subidas (portadas, bloques, perfiles, logos, fondos)
   services/       emailService.js (verificación, restablecer, bienvenida, contacto, newsletter, invitación de autoría)
@@ -155,7 +156,7 @@ front-end/
   src/app_context/  Contextos de React: Auth, UI, Magazine, Author, AuthorInvitation, Workshop, Engagement,
                     Subscription, Notification, PendingReview, Metadata, Theme, Nav (+ navConfig, themePresets)
   src/components/   layout, magazine (portada, listas, lector, visor de cómic), admin (creador, bloques, editor de cómic,
-                    pestañas de Admin), authors, workshops, maps, google-auth, notifications, user, common
+                    pestañas de Admin), authors, workshops, podcast, maps, google-auth, notifications, user, common
   src/paisaje/      El motor de paisajes sonoros (traído tal cual, no se toca) + integration/ (código de la revista); ver su README
   src/utils/        contentLang (versiones del contenido), locale (fechas), sections, articleFilters, projectKinds…
   src/i18n/         Configuración de i18next + locales/{es,en,eu}.json (claves planas con puntos)
@@ -163,7 +164,9 @@ front-end/
 
 Dockerfile            Imagen del back-end (incluye ffmpeg)
 front-end/Dockerfile  Dos etapas: vite build → nginx
-docker-compose.yml    db, back-end, front-end
+translator/           El traductor propio de La Rabia (ver su README)
+transcriber/          El transcriptor de los podcasts (ver su README)
+docker-compose.yml    db, back-end, front-end, translator, transcriber
 .env.example          Cópialo a .env y rellénalo
 ```
 
@@ -240,6 +243,19 @@ El traductor propio de La Rabia (2026-12-27): **castellano ↔ inglés y castell
 - **En el creador** — todo tipo de publicación: artículos, editoriales, micro-perfiles (sus pies de imagen y de audio; la imagen, el audio, la web e Instagram valen para todos los idiomas), cómics y paisajes sonoros (título, subtítulo y extracto), proyectos. Y fuera del creador (2026-12-28, migración 052), con la misma barra (`components/common/TranslateBar.jsx`): **talleres y convocatorias** —título y descripción, en el paso 1 de su editor— y **la Galería** —«Mi galería» tiene ES · EN · EU: en EN / EU se escriben en su sitio los mismos textos de la exposición (título, texto de presentación, título de cada obra, título y descripción de cada ilustración) con el original debajo, y «Traducir del castellano» (como cualquier cambio, vuelve a revisión); en ES, «Traducir al castellano desde …» rellena los originales vacíos. Quien lee ve cada texto en el idioma de la cabecera (`workshopTitle`, `workshopDescription` en `utils/contentLang.js`; `exhibitionTitle`, `exhibitionStatement`, `pieceTitle`, `workTitle`, `workDescription` en `components/gallery/galleryUtils.js`). La barra de idioma (pasos 1, 3 y 5, y el editor de proyecto) tiene **«Traducir del castellano»** en las pestañas EN / EU, y **«Traducir al castellano desde …»** en la pestaña ES cuando hay una versión. Traduce la publicación entera de una vez —título, subtítulo, extracto, bloques de texto (mantiene títulos, listas y alineación; negritas o cursivas solo si envuelven el párrafo entero), pies de foto y textos alternativos— o el título, subtítulo y descripción del proyecto. **Solo rellena los campos vacíos**: no sustituye nada de lo que haya escrito el editor. Después avisa: «Traducción automática: léela y corrígela antes de publicar». Front: `front-end/src/utils/machineTranslate.js`.
 - **«La Rabia» nunca se traduce** (salía «Rabies»): el nombre con mayúsculas se cambia por un marcador que los modelos copian y se restaura después (`TRANSLATOR_PROTECT`, por defecto `La Rabia|LA RABIA`); «la rabia», la palabra, sí se traduce. Cada petición puede tardar hasta 58 s (el cliente compartido las cortaba a los 10 s); el creador envía ~1.000 caracteres cada vez.
 - **Calidad** (prueba en local con textos de la revista): buen borrador para reportaje y ensayo; los textos literarios y las frases hechas salen muy literales; el euskera es más pobre que el inglés pero se lee con naturalidad. Siempre se revisa.
+
+## Podcasts
+
+Un tipo de publicación propio desde el 2026-12-29 («Podcast», en el paso 3 del creador; migración 055): portada, título y subtítulo, el audio con su onda, un texto que lo acompaña (los bloques de siempre: texto, imagen y vídeo) y una transcripción automática para leerlo.
+
+- **Una serie es un proyecto** con el formato «Podcast»: cada episodio es un podcast dentro de él, con su número. El creador propone el siguiente (los borradores cuentan) y avisa si ya está cogido. La página del proyecto los enseña en orden, uno por línea, y ofrece «Añadir un episodio» a sus autoras/es y a los super admins: el creador se abre con el proyecto y el tipo ya elegidos. Al pie de cada episodio están los demás. Un podcast también puede ir suelto, sin proyecto.
+- **El audio** entra por la puerta de audios de la revista (`POST /paisaje/audio?for=podcast&lang=es`, sin límite de tamaño en el proxy), con el volumen igualado a −16 LUFS y guardado en AAC (128 kbps, 96 si es mono). El servidor calcula además su duración y su onda (800 valores, `podcast_audios`), así que la página la dibuja **sin descargar el audio**, que llega a trozos según se escucha. Una hora tarda unos minutos; mientras, su autora puede seguir con los otros pasos.
+- **El reproductor** (`components/podcast/PodcastPlayer.jsx`, wavesurfer.js sobre su propio `<audio>`): pulsar o arrastrar en la onda, atrás 15 s, adelante 30 s, velocidad de 0,75× a 2×, volumen (en el móvil, sus propios botones), teclado (flechas, Inicio, Fin, espacio) y la pantalla de bloqueo del teléfono. Recuerda en el dispositivo dónde se quedó cada uno, la velocidad y el volumen. Un solo sonido a la vez en la página.
+- **La transcripción** la hace en nuestro propio servidor `transcriber/` (modelos Whisper; detalles en `transcriber/README.es.md`): no se envía nada fuera y no cuesta nada por uso. Un audio cada vez, en más o menos lo que dura, en el idioma en que su autora dice que se habla; la cola es una tabla (`podcast_audios`), así que un reinicio no pierde nada (`controllers/podcast/podcast_transcriber.js`). Se puede publicar antes de que esté: aparece sola, y eso no es una edición (no vuelve a revisión).
+- **Para leerla**: plegada bajo el reproductor; cada párrafo lleva su minuto, al pulsarlo suena desde ahí, y se marca el que se está escuchando. Dice «Transcripción automática: puede tener errores» hasta que su autora marca que la ha leído y está bien.
+- **Para corregirla**: en el paso 4, párrafo a párrafo, escuchando cada uno. Lo corregido se guarda en el bloque (`article_blocks.podcast_transcript`); si no se toca, los lectores reciben la automática. Se puede volver a pedir en otro idioma (quien la subió, las autoras/es del artículo y los super admins).
+- **Calidad** (medida el 2026-12-29): castellano e inglés, alrededor del 1,5 % de palabras mal con voces claras; euskera, entre el 13 % (claro) y el 28 % (con ruido): un borrador que hay que leer entero, y el creador lo dice.
+- Un audio que ya no usa ningún bloque se borra en la siguiente limpieza (24 h de margen), con su transcripción.
 
 ## Cómo funcionan las piezas principales
 
@@ -372,6 +388,7 @@ cd ~/larabia && git pull origin main \
 ```
 
 - **Reconstruye solo lo que cambió.** `VITE_API_URL` y `VITE_GOOGLE_CLIENT_ID` se fijan en el front-end al compilar.
+- **`transcriber`**, solo cuando cambie `transcriber/`: su imagen pesa ~3 GB y descarga los modelos al compilarse.
 - **Limpia tras cada compilación:** cada `--no-cache` deja la imagen vieja (~1,4 GB la del back-end).
 - **Haz backup de la base de datos antes de un despliegue que cambie el esquema:**
   ```bash
@@ -446,6 +463,7 @@ El esquema está en `back-end/migrations/` ([README](back-end/migrations/README.
 
 - **Paisaje sonoro** (el motor de paisajes sonoros): **Cristian Vergara**, 2026. Integrado con su permiso ([origen](https://github.com/zuriai-org/paisaje-sonoro-public)).
 - Mapas © colaboradores de OpenStreetMap.
+- **Podcasts**: reproductor con [wavesurfer.js](https://wavesurfer.xyz) (BSD-3-Clause); transcripciones con [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT, SYSTRAN) y Whisper medium de OpenAI (MIT), en euskera con la versión entrenada por Xabier de Zuazo con Common Voice y convertida por [Itzune](https://huggingface.co/itzune).
 - **Modelos del traductor** (Apache-2.0): Opus-MT, del Language Technology Research Group de la Universidad de Helsinki (castellano ↔ inglés), y el centro HiTZ y el grupo IXA de la Universidad del País Vasco UPV/EHU (castellano ↔ euskera).
 
 ## Licencia

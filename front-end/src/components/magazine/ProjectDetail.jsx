@@ -1,13 +1,14 @@
 // magazine-front/src/components/magazine/ProjectDetail.jsx
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Bell, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Download, Pencil } from 'lucide-react';
+import { ArrowLeft, Bell, LayoutGrid, GalleryHorizontal, ChevronLeft, ChevronRight, Download, Pencil, Mic } from 'lucide-react';
 import { useUI } from '../../app_context/UIContext';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useEngagement } from '../../app_context/EngagementContext';
 import axiosInstance from '../../utils/axiosConfig';
 import ArticleCard from './ArticleCard';
+import EpisodeList from '../podcast/EpisodeList';
 import ProjectFilesPanel from './ProjectFilesPanel';
 import OptionsReveal from './OptionsReveal';
 import AuthorChip from '../common/AuthorChip';
@@ -22,7 +23,7 @@ function ProjectDetail() {
   const { t, i18n } = useTranslation();
   // Title and description in the header's language (or the original).
   const lang = i18n.language;
-  const { navigateBackFromProject, navigateToProjectEdit } = useUI();
+  const { navigateBackFromProject, navigateToProjectEdit, navigateToNewEpisode } = useUI();
   const { selectedProject } = useMagazine();
   const { currentUser, canCreateContent, isSuperAdmin } = useAuth();
   const { isSubscribed, toggleSubscribe } = useEngagement();
@@ -153,6 +154,16 @@ function ProjectDetail() {
     });
   }
 
+  // A series: its podcasts go one per line, in order; whatever else is in the
+  // project (a text, a comic), in cards after them.
+  const episodes = projectArticles.filter((a) => a.podcast);
+  const addEpisode = canEdit && (selectedProject.format_project === 'podcast' || episodes.length > 0) && (
+    <button type="button" className="project-add-episode" onClick={() => navigateToNewEpisode(selectedProject)}>
+      <Mic size={18} aria-hidden="true" />
+      <span>{t('podcast.addEpisode', 'Añadir un episodio')}</span>
+    </button>
+  );
+
   return (
     <div className="project-detail-page">
       <div className="project-detail-header">
@@ -243,9 +254,20 @@ function ProjectDetail() {
           <p className="project-detail-loading">{t('common.states.loading', 'Cargando')}…</p>
         ) : projectArticles.length > 0 ? (
           (() => {
-            const ordered = [...projectArticles].sort((a, b) => (a.id_article || 0) - (b.id_article || 0));
+            const ordered = projectArticles.filter((a) => !a.podcast).sort((a, b) => (a.id_article || 0) - (b.id_article || 0));
+            const series = episodes.length > 0 && (
+              <section className="project-episodes" aria-label={t('podcast.episodes', 'Episodios')}>
+                <div className="project-episodes__head">
+                  <p className="project-articles-count">{t('podcast.episodesCount', { count: episodes.length, defaultValue: 'Episodios: {{count}}' })}</p>
+                  {addEpisode}
+                </div>
+                <EpisodeList articles={episodes} />
+              </section>
+            );
+            if (!ordered.length) return series;
             return (
               <>
+                {series}
                 {/* Article count with the grid / carousel toggle beside it. */}
                 <div className="project-articles-toolbar">
                   <p className="project-articles-count">
@@ -298,7 +320,10 @@ function ProjectDetail() {
             );
           })()
         ) : (
-          <p className="project-detail-empty">{t('project.noArticles')}</p>
+          <>
+            <p className="project-detail-empty">{t('project.noArticles')}</p>
+            {addEpisode}
+          </>
         )}
       </div>
     </div>

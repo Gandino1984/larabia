@@ -19,6 +19,7 @@ import {
     saveImage,
     imageUrls
 } from "./paisaje_store.js";
+import { probeAudio, podcastBitrate, registerPodcastAudio } from "../podcast/podcast_store.js";
 
 ensureDirs();
 
@@ -108,7 +109,11 @@ async function uploadAudio(req, res) {
             return res.status(503).json({ error: "El servidor no puede procesar audio ahora mismo" });
         }
         const id = newId();
-        enqueueAudio(id, file.path, ext);
+        // A podcast's (?for=podcast&lang=es): its wave and its transcript too.
+        enqueueAudio(id, file.path, ext, req.query.for !== "podcast" ? {} : {
+            bitrateOf: async (f) => podcastBitrate((await probeAudio(f)).channels),
+            after: (f) => registerPodcastAudio(id, f, { userId: req.paisajeUser.id_user, lang: req.query.lang })
+        });
         res.status(202).json({ error: null, data: { audioId: id, status: "processing" } });
     } catch (err) {
         removeFiles([file]);

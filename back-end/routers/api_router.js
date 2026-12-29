@@ -20,6 +20,7 @@ import chatApiRouter from "./chat_api_router.js";
 import notificationApiRouter from "./notification_api_router.js";
 import activityProposalApiRouter from "./activity_proposal_api_router.js";
 import translateApiRouter from "./translate_api_router.js";
+import podcastApiRouter from "./podcast_api_router.js";
 
 const router = Router();
 
@@ -42,6 +43,7 @@ router.use("/chat", chatApiRouter);
 router.use("/notifications", notificationApiRouter);
 router.use("/activity-proposals", activityProposalApiRouter);
 router.use("/translate", translateApiRouter);
+router.use("/podcast", podcastApiRouter);
 
 // Author profile routes are defined with their full prefix (/author-profile/*) inside the router
 router.use("/", authorProfileApiRouter);

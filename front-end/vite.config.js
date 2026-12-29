@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
     '/notifications',
     '/activity-proposals',
     '/translate',
+    '/podcast',
     '/health'
   ];
   const proxy = Object.fromEntries(

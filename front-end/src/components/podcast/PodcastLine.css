@@ -1,0 +1,14 @@
+/* front-end/src/components/podcast/PodcastLine.css — on the dark cards */
+.podcast-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+  color: #d0d0d0;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.podcast-line svg {
+  flex-shrink: 0;
+}

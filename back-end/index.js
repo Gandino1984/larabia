@@ -39,6 +39,9 @@ import bugReportModel from './models/bug_report_model.js';
 import contestEntryModel from './models/contest_entry_model.js';
 import callVoteModel from './models/call_vote_model.js';
 import contentApprovalModel from './models/content_approval_model.js';
+import podcastAudioModel from './models/podcast_audio_model.js';
+import { forgetGoneAudios } from './controllers/podcast/podcast_store.js';
+import { resumeTranscripts } from './controllers/podcast/podcast_transcriber.js';
 import userModelForPhotos from './models/user_model.js';
 import { syncUserPhoto } from './utils/userPhoto.js';
 import userNotificationModel from './models/user_notification_model.js';
@@ -235,13 +238,24 @@ Promise.all([
         }
         // Paisajes sonoros (migration 016): block type 'paisaje' + the piece JSON.
         const blocks = await qi.describeTable('article_blocks');
-        if (!String(blocks.block_type?.type || '').includes("'paisaje'")) {
+        // Podcasts (migration 055): block type 'podcast', its data and its
+        // corrected transcript; what's worked out of each audio, in its table.
+        if (!String(blocks.block_type?.type || '').includes("'podcast'")) {
             await qi.changeColumn('article_blocks', 'block_type', {
-                type: DataTypes.ENUM('text', 'image', 'iframe', 'comic_panel', 'paisaje'),
+                type: DataTypes.ENUM('text', 'image', 'iframe', 'comic_panel', 'paisaje', 'podcast'),
                 allowNull: false
             });
-            console.log(">>> Added 'paisaje' to article_blocks.block_type");
+            console.log(">>> Added 'podcast' to article_blocks.block_type");
         }
+        for (const [col, type] of [['podcast_data', DataTypes.TEXT], ['podcast_transcript', DataTypes.TEXT('medium')]]) {
+            if (!blocks[col]) {
+                await qi.addColumn('article_blocks', col, { type, allowNull: true });
+                console.log(`>>> Added article_blocks.${col}`);
+            }
+        }
+        await podcastAudioModel.sync();
+        // The transcripts that were on their way when it stopped.
+        resumeTranscripts().catch((err) => console.error('[podcast] transcripts:', err.message));
         if (!blocks.soundscape_data) {
             await qi.addColumn('article_blocks', 'soundscape_data', { type: DataTypes.TEXT, allowNull: true });
             console.log('>>> Added article_blocks.soundscape_data');
@@ -439,7 +453,7 @@ Promise.all([
 // (first run a minute after boot, once the columns above exist).
 ensurePaisajeDirs();
 const runPaisajeCleanup = () =>
-    cleanupPaisajeOrphans().catch((err) => console.error('[paisaje] cleanup failed:', err.message));
+    cleanupPaisajeOrphans().then(forgetGoneAudios).catch((err) => console.error('[paisaje] cleanup failed:', err.message));
 setTimeout(runPaisajeCleanup, 60 * 1000).unref();
 setInterval(runPaisajeCleanup, 24 * 60 * 60 * 1000).unref();
 // Notifications deleted long ago are forgotten (daily).

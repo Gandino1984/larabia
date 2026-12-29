@@ -3,6 +3,7 @@ import article_block_model from "../../models/article_block_model.js";
 import magazine_article_model from "../../models/magazine_article_model.js";
 import { Op } from "sequelize";
 import { sanitizeSoundscape } from "../paisaje/paisaje_store.js";
+import { parsePodcast, sanitizePodcast, sanitizeTranscript, withPodcasts } from "../podcast/podcast_store.js";
 import { normalizeTranslations } from "../../utils/translations.js";
 import fs from 'fs';
 import path from 'path';
@@ -57,8 +58,12 @@ function validateBlockData(blockData) {
 
     if (!blockData.block_type) {
         errors.push("El tipo de bloque es obligatorio");
-    } else if (!['text', 'image', 'iframe', 'comic_panel', 'paisaje'].includes(blockData.block_type)) {
-        errors.push("Tipo de bloque inválido. Debe ser 'text', 'image', 'iframe', 'comic_panel' o 'paisaje'");
+    } else if (!['text', 'image', 'iframe', 'comic_panel', 'paisaje', 'podcast'].includes(blockData.block_type)) {
+        errors.push("Tipo de bloque inválido. Debe ser 'text', 'image', 'iframe', 'comic_panel', 'paisaje' o 'podcast'");
+    }
+
+    if (blockData.block_type === 'podcast' && !blockData.podcast_data) {
+        errors.push("Falta el audio del podcast");
     }
 
     if (blockData.block_type === 'paisaje' && !blockData.soundscape_data) {
@@ -161,6 +166,34 @@ function applySoundscape(blockData) {
     return null;
 }
 
+/**
+ * A podcast's block: its audio, number and transcript (podcast_store.js).
+ * Another audio leaves the corrected transcript of the one before behind.
+ * Mutates blockData; returns an error message or null.
+ */
+async function applyPodcast(blockData, before = null) {
+    if ((blockData.block_type ?? before?.block_type) !== 'podcast') {
+        delete blockData.podcast_data;
+        delete blockData.podcast_transcript;
+        return null;
+    }
+    if (blockData.podcast_data) {
+        const { value, error } = await sanitizePodcast(blockData.podcast_data);
+        if (error) return error;
+        blockData.podcast_data = value;
+        const audioBefore = parsePodcast(before?.podcast_data)?.audioId;
+        if (audioBefore && audioBefore !== parsePodcast(value).audioId && blockData.podcast_transcript === undefined) {
+            blockData.podcast_transcript = null;
+        }
+    }
+    if (blockData.podcast_transcript !== undefined) {
+        const { value, error } = sanitizeTranscript(blockData.podcast_transcript);
+        if (error) return error;
+        blockData.podcast_transcript = value;
+    }
+    return null;
+}
+
 // Get all blocks for a specific article, ordered by block_order
 async function getBlocksByArticleId(article_id) {
     try {
@@ -171,7 +204,7 @@ async function getBlocksByArticleId(article_id) {
 
         console.log(`-> article_blocks_controller.js - getBlocksByArticleId() - Blocks found for article ${article_id}:`, blocks.length);
 
-        return { data: blocks };
+        return { data: await withPodcasts(blocks) };
     } catch (err) {
         console.error("-> article_blocks_controller.js - getBlocksByArticleId() - Error =", err);
         return { error: "Error al obtener bloques del artículo" };
@@ -189,7 +222,7 @@ async function getById(id_block) {
 
         console.log("-> article_blocks_controller.js - getById() - Block found:", id_block);
 
-        return { data: block };
+        return { data: (await withPodcasts([block]))[0] };
     } catch (err) {
         console.error("-> article_blocks_controller.js - getById() - Error =", err);
         return { error: "Error al obtener bloque" };
@@ -209,6 +242,8 @@ async function create(blockData) {
         if (soundscapeError) return { error: soundscapeError };
         const profileError = applyProfileFields(blockData);
         if (profileError) return { error: profileError };
+        const podcastError = await applyPodcast(blockData);
+        if (podcastError) return { error: podcastError };
         // Text / caption / alt in other languages.
         if (blockData.translations_block !== undefined) {
             blockData.translations_block = normalizeTranslations('block', blockData.translations_block, null);
@@ -232,7 +267,7 @@ async function create(blockData) {
 
         console.log("-> article_blocks_controller.js - create() - Block created:", newBlock.id_block);
 
-        return { data: newBlock };
+        return { data: (await withPodcasts([newBlock]))[0] };
     } catch (err) {
         console.error("-> article_blocks_controller.js - create() - Error =", err);
         return { error: "Error al crear bloque" };
@@ -252,12 +287,15 @@ async function update(id_block, blockData) {
         if (soundscapeError) return { error: soundscapeError };
         const profileError = applyProfileFields(blockData);
         if (profileError) return { error: profileError };
+        const podcastError = await applyPodcast(blockData, block);
+        if (podcastError) return { error: podcastError };
         if (blockData.translations_block !== undefined) {
             blockData.translations_block = normalizeTranslations('block', blockData.translations_block, null);
         }
 
         // Validate if provided
         if (blockData.block_type || blockData.content || blockData.image_url || blockData.iframe_url || blockData.soundscape_data
+            || blockData.podcast_data !== undefined
             || blockData.interaction_data !== undefined || blockData.interaction_type !== undefined) {
             const dataToValidate = { ...block.toJSON(), ...blockData };
             const validation = validateBlockData(dataToValidate);
@@ -270,7 +308,7 @@ async function update(id_block, blockData) {
 
         console.log("-> article_blocks_controller.js - update() - Block updated:", id_block);
 
-        return { data: block };
+        return { data: (await withPodcasts([block]))[0] };
     } catch (err) {
         console.error("-> article_blocks_controller.js - update() - Error =", err);
         return { error: "Error al actualizar bloque" };

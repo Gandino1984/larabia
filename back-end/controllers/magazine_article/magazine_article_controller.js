@@ -18,6 +18,8 @@ import { exhibitionCards } from '../gallery/gallery_api_controller.js';
 import { isEditorial, EDITORIAL, notEditorial } from '../../utils/editorialReview.js';
 import * as review from '../../utils/review.js';
 import { findRelated } from '../../utils/relatedArticles.js';
+import { podcastsOf, transcriptOf, parsePodcast, withPodcasts } from '../podcast/podcast_store.js';
+import podcast_audio_model from '../../models/podcast_audio_model.js';
 
 const EMPTY_ROLE_CTX = Object.freeze({
     userId: null,
@@ -223,6 +225,8 @@ async function withDetails(articles) {
 
     const authorsMap = await loadBatchArticleAuthors(articleIds);
     const legacyUsersMap = await loadBatchLegacyAuthors(articles, authorsMap);
+    // The ones that are a podcast: their number in the series and length.
+    const podcasts = await podcastsOf(articleIds);
 
     return articles.map(article => {
         const authors = authorsMap.get(article.id_article) || [];
@@ -233,6 +237,7 @@ async function withDetails(articles) {
             ...article.toJSON(),
             project_title: projectMap[article.project_id]?.title_project || null,
             project_translations: projectMap[article.project_id]?.translations_project || null,
+            podcast: podcasts.get(article.id_article) || null,
             authors,
             author: authors.length > 0 ? authors[0] : (legacyUser ? {
                 id_user: legacyUser.id_user,
@@ -335,6 +340,8 @@ async function getById(id_article, roleCtx = EMPTY_ROLE_CTX) {
 
         const articleWithDetails = {
             ...article.toJSON(),
+            blocks: await withPodcasts(article.blocks || []),
+            podcast: (await podcastsOf([article.id_article])).get(article.id_article) || null,
             project_title: projectTitle,
             project_translations: projectTranslations,
             authors: authors.length > 0 ? authors : [],
@@ -351,6 +358,25 @@ async function getById(id_article, roleCtx = EMPTY_ROLE_CTX) {
         console.error("-> magazine_article_controller.js - getById() - Error =", err);
         return { error: "Error al obtener el artículo" };
     }
+}
+
+/** A podcast's transcript, for whoever may read its article. */
+async function getTranscript(id_block, roleCtx = EMPTY_ROLE_CTX) {
+    const block = id_block && await article_block_model.findOne({ where: { id_block, block_type: 'podcast' } });
+    const article = block && await magazine_article_model.findByPk(block.article_id);
+    if (!article || !(await canReadArticle(article, roleCtx))) return { error: "Artículo no disponible" };
+    const podcast = parsePodcast(block.podcast_data);
+    const audio = podcast?.audioId && await podcast_audio_model.findByPk(podcast.audioId, { attributes: { exclude: ['peaks'] } });
+    const { segments, edited } = transcriptOf(block, audio);
+    return {
+        data: {
+            status: edited ? 'ready' : audio?.transcript_status || 'error',
+            lang: audio?.transcript_lang || 'es',
+            edited,
+            reviewed: podcast?.reviewed === true,
+            segments
+        }
+    };
 }
 
 // The published articles related to one, both ways (utils/relatedArticles.js),
@@ -476,7 +502,7 @@ async function getFeatured(roleCtx = EMPTY_ROLE_CTX, { withGallery = false } = {
             const f = mediaFlags.get(b.article_id) || { has_text: false, has_images: false, has_audio: false, has_video: false };
             if (b.block_type === 'text' && b.content && b.content.trim()) f.has_text = true;
             if ((b.block_type === 'image' || b.block_type === 'comic_panel') && b.image_url) f.has_images = true;
-            if (b.interaction_type === 'audio' && b.interaction_data) f.has_audio = true;
+            if ((b.interaction_type === 'audio' && b.interaction_data) || b.block_type === 'podcast') f.has_audio = true;
             if ((b.block_type === 'iframe' && b.iframe_url) || (b.interaction_type === 'iframe' && b.interaction_data)) f.has_video = true;
             mediaFlags.set(b.article_id, f);
         }
@@ -1273,6 +1299,7 @@ export default {
     getById,
     getByCategory,
     getRelated,
+    getTranscript,
     getFeatured,
     create,
     update,

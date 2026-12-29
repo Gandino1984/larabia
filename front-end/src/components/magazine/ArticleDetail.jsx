@@ -13,6 +13,8 @@ import { useCallVoting, CallVoteButton, CallVoteEnd } from '../workshops/CallVot
 import CommentsModal from './CommentsModal';
 import RelatedArticles from './RelatedArticles';
 import OptionsReveal from './OptionsReveal';
+import PodcastSeries from '../podcast/PodcastSeries';
+import { podcastLine } from '../podcast/podcastData';
 import AuthorChip from '../common/AuthorChip';
 import LoadFailBoundary from '../common/LoadFailBoundary';
 import LangSwitch from '../common/LangSwitch';
@@ -23,6 +25,8 @@ import {
   blockText, blockCaption, blockAlt, blockAudioCaption, baseLang
 } from '../../utils/contentLang';
 import './ArticleDetail.css';
+// A podcast's player and transcript (wavesurfer.js): loaded on demand too.
+const PodcastPiece = lazy(() => import('../podcast/PodcastPiece'));
 // Paisaje sonoro article format (engine by Cristian Vergara): loaded on demand.
 const PaisajePiece = lazy(() => import('../../paisaje/integration/PaisajePiece'));
 
@@ -139,8 +143,8 @@ function ArticleDetail({ previewMode = false }) {
 
   const getCoverImageUrl = () => {
     if (selectedArticle.cover_image_article) {
-      // If the path starts with '/', it's a public folder image
-      if (selectedArticle.cover_image_article.startsWith('/')) {
+      // A public folder image ('/…'), or one from another site
+      if (/^(\/|https?:)/.test(selectedArticle.cover_image_article)) {
         return selectedArticle.cover_image_article;
       }
       // Otherwise, it's a backend-served image
@@ -309,6 +313,8 @@ function ArticleDetail({ previewMode = false }) {
             </div>
           )}
 
+          {podcastLine(selectedArticle, t) && <p className="article-detail-podcast">{podcastLine(selectedArticle, t)}</p>}
+
           <div className="article-detail-heading" lang={readLang}>
             {selectedArticle.project_title && (
               <span className="article-project-label">
@@ -452,6 +458,18 @@ function ArticleDetail({ previewMode = false }) {
                           )}
                         </div>
                       )}
+                      {block.block_type === 'podcast' && (
+                        <LoadFailBoundary>
+                          <Suspense fallback={<div className="article-detail-podcast-space" />}>
+                            <PodcastPiece
+                              block={block}
+                              title={articleTitle(selectedArticle, readLang)}
+                              artist={selectedArticle.authors?.map((a) => a.name_user).join(', ') || selectedArticle.author_name}
+                              artwork={getCoverImageUrl()}
+                            />
+                          </Suspense>
+                        </LoadFailBoundary>
+                      )}
                       {block.block_type === 'paisaje' && (
                         <LoadFailBoundary>
                           <Suspense fallback={null}>
@@ -485,6 +503,7 @@ function ArticleDetail({ previewMode = false }) {
           <CallVoteEnd voting={callVoting} articleId={selectedArticle.id_article} />
         </div>
       </article>
+      <PodcastSeries article={selectedArticle} preview={previewMode} />
       <RelatedArticles articleId={selectedArticle.id_article} preview={previewMode} />
     </div>
   );

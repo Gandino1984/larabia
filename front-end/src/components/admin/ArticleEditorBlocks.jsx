@@ -7,7 +7,7 @@ import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import {
   Plus, Save, ArrowLeft, FileText, Image as ImageIcon, Video,
-  X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, ExternalLink, Newspaper, UserCheck, Languages
+  X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, Mic, ExternalLink, Newspaper, UserCheck, Languages
 } from 'lucide-react';
 import TextBlock from './blocks/TextBlock';
 import ImageBlock from './blocks/ImageBlock';
@@ -18,6 +18,8 @@ import { CONTENT_LANGS, LANG_NAMES, baseLang, changeOriginal, parseTranslations,
 import { textJob, htmlJob, translateJobs } from '../../utils/machineTranslate';
 import HScrollEditor from './HScrollEditor';
 import MicroPerfilEditor, { AUDIO_CAPTION_MAX } from './MicroPerfilEditor';
+import PodcastEditor from './PodcastEditor';
+import usePodcastUpload from './usePodcastUpload';
 // Paisaje sonoro editor (engine + 4 converters + d3-geo): loaded on demand.
 const PaisajeEditor = lazy(() => import('../../paisaje/integration/PaisajeEditor'));
 import LoadFailBoundary from '../common/LoadFailBoundary';
@@ -31,6 +33,7 @@ import TagPicker from '../common/TagPicker';
 // failed with 401 (2026-12-28).
 import axiosInstance from '../../utils/axiosConfig';
 import { blockFields, blockKey, isBlockComplete } from '../../utils/articleBlocks';
+import { parsePodcast } from '../podcast/podcastData';
 import useDraftAutosave from './useDraftAutosave';
 import MyPublications, { SEE_ALL } from './MyPublications';
 import { adminImageUrl } from './permissions/AdminKit';
@@ -47,6 +50,7 @@ import './CreatorCine.css';
 const detectContentType = (blocks, category) => {
   if (blocks?.some(b => b.block_type === 'comic_panel')) return 'cómic';
   if (blocks?.some(b => b.block_type === 'paisaje')) return 'paisaje';
+  if (blocks?.some(b => b.block_type === 'podcast')) return 'podcast';
   // An editorial (back-end utils/editorialReview.js): text, image and
   // multimedia blocks, like a regular article.
   if ((category || '').trim().toLowerCase() === 'editorial') return 'editorial';
@@ -58,6 +62,9 @@ const detectContentType = (blocks, category) => {
 const SUBTITLE_MAX = 100;
 const EMPTY_WIZARD_PROJECT = { title_project: '', subtitle_project: '', description_project: '', type_project: '', format_project: '', sections: [], translations_project: {} };
 const TOTAL_STEPS = 5;
+// A podcast starts with its own block; the ones of its text come after.
+const newPodcastBlock = () => ({ tempId: `pc_${Date.now()}`, block_type: 'podcast', podcast_data: {} });
+const isPodcastBlock = (b) => b.block_type === 'podcast';
 
 function ArticleEditorBlocks() {
   const { currentUser, isArticleAuthor, isSuperAdmin, canPublishDirectly, canCreateContent } = useAuth();
@@ -194,6 +201,19 @@ function ArticleEditorBlocks() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showEditor, editorPreset, openEditorToEdit]);
 
+  // «Añadir un episodio» (a podcast's project): one that starts as a podcast,
+  // in that project.
+  useEffect(() => {
+    if (!showEditor || !editorPreset?.podcast || openEditorToEdit) return;
+    resetForm();
+    selectPodcast();
+    setProjectMode('existing');
+    setFormData(prev => ({ ...prev, project_id: editorPreset.podcast }));
+    setView('wizard');
+    setEditorPreset(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showEditor, editorPreset, openEditorToEdit]);
+
   // The content mark (step 4) clears as soon as there is some content.
   useEffect(() => {
     if (blocks.some(isBlockComplete)) clearFieldError('content');
@@ -214,6 +234,9 @@ function ArticleEditorBlocks() {
         setSelectedProjectFormat(selectedProject.format_project);
         if (!editingArticle && selectedProject.format_project === 'cómic' && !blocks.some(isBlockComplete)) {
           setArticleContentType('cómic');
+        }
+        if (!editingArticle && selectedProject.format_project === 'podcast' && articleContentType === 'regular' && !blocks.some(isBlockComplete)) {
+          selectPodcast();
         }
       }
     } else {
@@ -455,6 +478,25 @@ function ArticleEditorBlocks() {
     }
   };
 
+  // A podcast: its block goes first; the text already written stays after it.
+  // Its tag, if there's room for one more.
+  const selectPodcast = () => {
+    setArticleContentType('podcast');
+    setBlocks(prev => (prev.some(isPodcastBlock) ? prev : [newPodcastBlock(), ...prev]));
+    setFormData(prev => (prev.tags_article.length >= TAGS_MAX || prev.tags_article.includes('podcast')
+      ? prev : { ...prev, tags_article: [...prev.tags_article, 'podcast'] }));
+    setWizardProject(prev => (prev.format_project ? prev : { ...prev, format_project: 'podcast' }));
+  };
+  const updatePodcast = (patch) => setBlocks(prev => prev.map(b => (isPodcastBlock(b) ? { ...b, ...patch } : b)));
+  // Its audio goes up while its author does the rest (usePodcastUpload.js).
+  const podcastUpload = usePodcastUpload({
+    userId: currentUser?.id_user,
+    onReady: ({ audioId }) => setBlocks(prev => prev.map(b => (isPodcastBlock(b)
+      ? { ...b, podcast_data: { ...parsePodcast(b.podcast_data), audioId, reviewed: false }, podcast_transcript: null }
+      : b))),
+    onError: (message) => showError(message || t('paisaje.editor.audio.failed', 'No se pudo procesar el audio.'))
+  });
+
   const addBlock = (blockType) => {
     // Generate unique tempId using timestamp and random string to avoid collisions
     const tempId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -627,6 +669,10 @@ function ArticleEditorBlocks() {
 
   // What the content still needs before it can be published (null = ready).
   const contentIssue = () => {
+    if (articleContentType === 'podcast') {
+      if (podcastUpload.job) return t('podcast.editor.stillUploading', 'Espera a que termine de subir el audio');
+      return blocks.some(b => isPodcastBlock(b) && isBlockComplete(b)) ? null : t('podcast.editor.need', 'Añade el audio del podcast');
+    }
     if (!blocks.some(isBlockComplete)) {
       return articleContentType === 'cómic'
         ? t('editor.validation.addComicPanel')
@@ -684,7 +730,10 @@ function ArticleEditorBlocks() {
     clearFieldError('content');
     if (type === articleContentType) return;
     // An article and an editorial have the same blocks: they stay.
-    const sameBlocks = ['regular', 'editorial'].includes(type) && ['regular', 'editorial'].includes(articleContentType);
+    // (Neither does a podcast lose its text: its audio goes, which is asked.)
+    const inBlocks = ['regular', 'editorial', 'podcast'];
+    const losesAudio = articleContentType === 'podcast' && (!!podcastUpload.job || blocks.some(b => isPodcastBlock(b) && isBlockComplete(b)));
+    const sameBlocks = inBlocks.includes(type) && inBlocks.includes(articleContentType);
     if (!sameBlocks && blocks.some(isBlockComplete) && !confirm(t('editor.wizard.confirmTypeChange', 'Cambiar el tipo de contenido borrará el contenido que ya has añadido. ¿Continuar?'))) {
       return;
     }
@@ -692,7 +741,17 @@ function ArticleEditorBlocks() {
       && !confirm(t('editorial.editor.confirmNoProject', 'Las editoriales no van en ningún proyecto: se quitará el proyecto que has elegido. ¿Continuar?'))) {
       return;
     }
-    if (!sameBlocks) setBlocks([]);
+    if (losesAudio && inBlocks.includes(type) && !confirm(t('podcast.editor.confirmLeave', 'Se quitará el audio del podcast; el texto se queda. ¿Continuar?'))) {
+      return;
+    }
+    if (articleContentType === 'podcast') {
+      // What choosing it brought along.
+      podcastUpload.cancel();
+      setFormData(prev => ({ ...prev, tags_article: prev.tags_article.filter((tag) => tag !== 'podcast') }));
+      setWizardProject(prev => (prev.format_project === 'podcast' ? { ...prev, format_project: '' } : prev));
+    }
+    if (!inBlocks.includes(type) || !inBlocks.includes(articleContentType)) setBlocks([]);
+    else if (type !== 'podcast') setBlocks(prev => prev.filter(b => !isPodcastBlock(b)));
     if (type === 'microperfil') {
       clearEditorialCategory();
       selectMicroPerfil();
@@ -703,9 +762,10 @@ function ArticleEditorBlocks() {
       selectEditorial();
       return;
     }
-    setArticleContentType(type);
     clearMicroPerfilCategory();
     clearEditorialCategory();
+    if (type === 'podcast') selectPodcast();
+    else setArticleContentType(type);
   };
 
   const handleWizardProjectCoverChange = (e) => {
@@ -1042,7 +1102,7 @@ function ArticleEditorBlocks() {
       await draft.save();
       setSaving(false);
     }
-    return !draft.unsaved() || confirm(question);
+    return (!draft.unsaved() && !podcastUpload.job) || confirm(question);
   };
 
   const handleClose = async () => {
@@ -1125,6 +1185,7 @@ function ArticleEditorBlocks() {
   };
 
   const handleEdit = (article) => {
+    podcastUpload.cancel();
     setEditingArticle(article);
     const authorIds = article.authors?.map(a => a.id_user) ||
                      (article.author_id ? [article.author_id] : []);
@@ -1184,6 +1245,7 @@ function ArticleEditorBlocks() {
 
   const resetForm = () => {
     draft.reset();
+    podcastUpload.cancel();
     setEditingArticle(null);
     setFormData({
       title_article: '',
@@ -1235,6 +1297,7 @@ function ArticleEditorBlocks() {
   const CONTENT_TYPES = [
     { key: 'regular', Icon: FileText, title: t('editor.contentType.regular'), desc: t('editor.wizard.type.regularDesc', 'Texto, imágenes y vídeos organizados en bloques.') },
     { key: 'cómic', Icon: Layers, title: t('editor.contentType.comic'), desc: t('editor.wizard.type.comicDesc', 'Viñetas que se leen en horizontal, con audio y paneles interactivos.') },
+    { key: 'podcast', Icon: Mic, title: t('podcast.name', 'Podcast'), desc: t('editor.wizard.type.podcastDesc', 'Un audio con su onda y su transcripción, y un texto que lo acompaña. Varios en un proyecto forman una serie.') },
     { key: 'microperfil', Icon: User, title: t('editor.contentType.microperfil'), desc: t('editor.wizard.type.microperfilDesc', 'Una imagen con su texto y audio opcional. Se publica en Micro-perfiles.') },
     { key: 'paisaje', Icon: AudioWaveform, title: t('editor.contentType.paisaje', 'Paisaje sonoro'), desc: t('editor.wizard.type.paisajeDesc', 'Una imagen convertida en dibujo que se mueve con un audio. Herramienta de Cristian Vergara.') },
     { key: 'editorial', Icon: Newspaper, title: t('editor.contentType.editorial', 'Editorial'), desc: t('editor.wizard.type.editorialDesc', 'Texto, imágenes y multimedia en bloques. Se publica en Editorial cuando la aprueban todos los super admins.') }
@@ -1683,8 +1746,9 @@ function ArticleEditorBlocks() {
                 onChange={(e) => {
                   const format = e.target.value;
                   setWizardProject(prev => ({ ...prev, format_project: format }));
-                  // A comic project suggests the comic type, if none was picked.
+                  // A comic project suggests the comic type, if none was picked; a podcast's, a podcast.
                   if (format === 'cómic' && articleContentType === 'regular' && !blocks.some(isBlockComplete)) setArticleContentType('cómic');
+                  if (format === 'podcast' && articleContentType === 'regular' && !blocks.some(isBlockComplete)) selectPodcast();
                 }}
                 className={!wizardProject.format_project ? 'select-placeholder' : ''}
               >
@@ -1836,13 +1900,18 @@ function ArticleEditorBlocks() {
   );
 
   // ---- Step 4: content ---------------------------------------------------
-  const usesBlocks = ['regular', 'editorial'].includes(articleContentType);
+  const usesBlocks = ['regular', 'editorial', 'podcast'].includes(articleContentType);
+  const podcastBlock = articleContentType === 'podcast' ? blocks.find(isPodcastBlock) : null;
+  // The ones written in the sheet: all but the podcast's own.
+  const sheetBlocks = blocks.filter((b) => !isPodcastBlock(b));
+  const podcastSeries = projectMode === 'new' ? { id: 'new' }
+    : projectMode === 'existing' && formData.project_id ? { id: Number(formData.project_id) } : null;
   const ADD_BLOCKS = [
     { type: 'text', Icon: FileText, label: t('editor.blocks.textLabel', 'Texto') },
     { type: 'image', Icon: ImageIcon, label: t('editor.blocks.imageLabel', 'Imagen') },
     { type: 'iframe', Icon: Video, label: t('cine.blockVideo', 'Vídeo') }
   ];
-  const addOpen = adding || blocks.length === 0;
+  const addOpen = adding || sheetBlocks.length === 0;
   // The story's title, at the head of the sheet, in the language being written.
   const heroTitle = (translating && trOf(formData.translations_article, editLang, 'title')) || formData.title_article;
   const stepContent = (
@@ -1913,15 +1982,27 @@ function ArticleEditorBlocks() {
           // Regular Block Editor for non-comic articles
           <>
             {heroTitle && <p className="cine-paper__title" lang={editLang}>{heroTitle}</p>}
-            {blocks.length > 0 && (
+            {articleContentType === 'podcast' && (
+              <PodcastEditor
+                block={podcastBlock}
+                onChange={updatePodcast}
+                upload={podcastUpload}
+                project={podcastSeries}
+                ownId={editingArticle?.id_article}
+                mainLang={mainLang}
+                title={heroTitle}
+              />
+            )}
+            {sheetBlocks.length > 0 && (
               <div className="story-blocks">
                 {blocks.map((block, index) => {
+                  if (isPodcastBlock(block)) return null;
                   const shared = {
                     block,
                     onUpdate: handleBlockUpdate,
                     onDelete: handleBlockDelete,
                     onMove: (by) => moveBlock(index, by),
-                    first: index === 0,
+                    first: index === (podcastBlock ? 1 : 0),
                     last: index === blocks.length - 1
                   };
                   const activate = () => setActiveBlock(blockKey(block));
@@ -1943,7 +2024,7 @@ function ArticleEditorBlocks() {
 
             {/* One «+» that opens what can be added; open on an empty sheet. */}
             <div className={`cine-add ${addOpen ? 'is-open' : ''}`}>
-              {blocks.length > 0 && (
+              {sheetBlocks.length > 0 && (
                 <button
                   type="button"
                   className="cine-add__plus"
@@ -1982,6 +2063,9 @@ function ArticleEditorBlocks() {
     ? (completeBlocks ? t('editor.wizard.review.microperfil', 'Imagen con texto') : '—')
     : articleContentType === 'paisaje'
     ? (completeBlocks ? t('editor.wizard.review.paisaje', 'Paisaje sonoro listo') : '—')
+    : articleContentType === 'podcast'
+    ? (podcastUpload.job ? t('podcast.editor.stillUploading', 'Espera a que termine de subir el audio')
+      : isBlockComplete(podcastBlock || {}) ? t('podcast.editor.reviewReady', 'El audio está listo') : '—')
     : t('editor.wizard.review.blocks', { count: completeBlocks, defaultValue: 'Bloques: {{count}}' });
   const publishLabel = canPublishDirectly
     ? t('editor.wizard.publish', 'Publicar')

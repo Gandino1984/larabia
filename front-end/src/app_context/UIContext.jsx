@@ -284,6 +284,16 @@ export const UIProvider = ({ children }) => {
     setShowEditor(true);
   };
 
+  // «Añadir un episodio» (a podcast's project): the creator, starting one.
+  const navigateToNewEpisode = (project) => {
+    resetAllViews();
+    setOpenEditorToEdit(false);
+    setEditorInitialView('wizard');
+    setEditorReturnTo('project');
+    setEditorPreset({ podcast: project.id_project });
+    setShowEditor(true);
+  };
+
   const navigateToEditorForEdit = () => {
     resetAllViews();
     setOpenEditorToEdit(true);
@@ -612,6 +622,7 @@ export const UIProvider = ({ children }) => {
     editorProjectToEdit,
     setEditorProjectToEdit,
     navigateToProjectEdit,
+    navigateToNewEpisode,
     returnToProjectDetail,
     editorReturnTo,
     openEditorToEdit,

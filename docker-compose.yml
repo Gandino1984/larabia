@@ -1,9 +1,9 @@
 # ============================================================
 # larabia-magazine — docker-compose
 #
-# Four services: db (MySQL 8), back-end (Node/Express), front-end (nginx) and
-# translator (La Rabia's own translator: translator/, internal only). The web
-# ones attach to the existing `nginx-proxy` network on the VPS so the
+# Five services: db (MySQL 8), back-end (Node/Express), front-end (nginx),
+# translator and transcriber (La Rabia's own: translator/ and transcriber/,
+# internal only). The web ones attach to the existing `nginx-proxy` network on the VPS so the
 # external reverse proxy + Let's Encrypt companion can route + issue certs.
 #
 # Stage 1 deployment (test on existing subdomain):
@@ -85,6 +85,8 @@ services:
       - CLIENT_MAX_BODY_SIZE=20M
       # La Rabia's own translator (the translator service below).
       - TRANSLATOR_URL=http://larabia_translator:8000
+      # …and the transcriber of the podcasts.
+      - TRANSCRIBER_URL=http://larabia_transcriber:8000
     volumes:
       # Bind uploads so writes survive container rebuilds.
       - ./back-end/uploads:/app/back-end/uploads
@@ -97,6 +99,7 @@ services:
       start_period: 30s
     networks:
       - larabia_internal
+      - larabia_sealed
       - proxy
 
   front-end:
@@ -134,6 +137,26 @@ services:
     networks:
       - larabia_internal
 
+  # La Rabia's own transcriber (transcriber/server.py): the text of the
+  # podcasts in Spanish, English and Basque, with open Whisper models baked
+  # into the image (MIT). Only the back-end reaches it, and it
+  # reaches nothing (larabia_sealed).
+  # It works on one audio at a time, giving way to the rest (cpu_shares), and
+  # its ~2 GB are only taken while it does.
+  transcriber:
+    build: ./transcriber
+    container_name: larabia_transcriber
+    restart: unless-stopped
+    environment:
+      - TRANSCRIBER_THREADS=2
+    cpus: 2.0
+    cpu_shares: 256
+    mem_limit: 3000m
+    volumes:
+      - ./back-end/uploads/paisaje/audio:/audio:ro
+    networks:
+      - larabia_sealed
+
 volumes:
   larabia_mysql_data:
   larabia_front_assets:
@@ -141,6 +164,10 @@ volumes:
 networks:
   larabia_internal:
     driver: bridge
+  # No way out to the internet: the transcriber hears what isn't published yet.
+  larabia_sealed:
+    driver: bridge
+    internal: true
   proxy:
     name: nginx-proxy
     external: true

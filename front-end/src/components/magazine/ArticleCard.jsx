@@ -11,6 +11,7 @@ import { articleLabelNames } from '../../utils/articleFilters';
 import { projectTypeLabel } from '../../utils/projectKinds';
 import { articleTitle, articleSubtitle, articleExcerpt, articleProjectTitle } from '../../utils/contentLang';
 import { localDate } from '../../utils/locale';
+import PodcastLine from '../podcast/PodcastLine';
 import './ArticleCard.css';
 import { useAuthorPhoto } from '../../app_context/AuthorContext';
 
@@ -115,6 +116,7 @@ function ArticleCard({ article, typeBadge, featuredBadge }) {
             {t('article.projectLabel', { title: articleProjectTitle(article, lang), defaultValue: 'Proyecto: {{title}}' })}
           </span>
         )}
+        <PodcastLine article={article} />
         <h3 className="article-card-title">{articleTitle(article, lang)}</h3>
         {articleSubtitle(article, lang) && (
           <p className="article-card-subtitle">{articleSubtitle(article, lang)}</p>

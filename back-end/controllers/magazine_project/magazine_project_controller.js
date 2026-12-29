@@ -8,6 +8,7 @@ import { Op } from "sequelize";
 import mysql from 'mysql2/promise';
 import { normalizeSections, sectionsUpdate, sectionsOnApproval } from '../../utils/sections.js';
 import * as review from '../../utils/review.js';
+import { parsePodcast } from '../podcast/podcast_store.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -1132,6 +1133,8 @@ async function buildFilesManifest(id_project) {
                 if (b.interaction_type === 'audio' && typeof b.interaction_data === 'string' && /\/?uploads\//i.test(b.interaction_data)) {
                     addFile('audio', `Audio · ${atitle}`, b.interaction_data, named('audio'));
                 }
+                const podcast = b.block_type === 'podcast' && parsePodcast(b.podcast_data);
+                if (podcast?.audioId) addFile('audio', `Audio · ${atitle}`, `uploads/paisaje/audio/${podcast.audioId}.m4a`, named('audio'));
                 if (b.iframe_url) addFile('video', `Vídeo · ${atitle}`, b.iframe_url, named('video'));
                 if (b.block_type === 'text' && b.content && b.content.trim()) {
                     files.push({

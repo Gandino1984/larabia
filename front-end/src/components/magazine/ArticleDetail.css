@@ -647,7 +647,8 @@
 }
 
 .article-detail-content {
-  padding: 1.5rem;
+  --sheet-pad: 1.5rem;
+  padding: var(--sheet-pad);
   font-size: 1rem;
   font-family: 'Source Code Pro', sans-serif;
   line-height: 1.7;
@@ -936,7 +937,8 @@
   }
 
   .article-detail-content {
-    padding: 1.75rem;
+    --sheet-pad: 1.75rem;
+    padding: var(--sheet-pad);
     font-size: 1.05rem;
   }
 
@@ -1000,7 +1002,8 @@
   }
 
   .article-detail-content {
-    padding: 2rem;
+    --sheet-pad: 2rem;
+    padding: var(--sheet-pad);
     font-size: 1.075rem;
   }
 
@@ -1081,7 +1084,8 @@
   }
 
   .article-detail-content {
-    padding: 2.25rem;
+    --sheet-pad: 2.25rem;
+    padding: var(--sheet-pad);
     font-size: 1.1rem;
     line-height: 1.8;
   }
@@ -1137,7 +1141,8 @@
   }
 
   .article-detail-content {
-    padding: 2.5rem;
+    --sheet-pad: 2.5rem;
+    padding: var(--sheet-pad);
   }
 
   .article-detail-tags {
@@ -1187,7 +1192,8 @@
   }
 
   .article-detail-content {
-    padding: 1.25rem;
+    --sheet-pad: 1.25rem;
+    padding: var(--sheet-pad);
     font-size: 0.95rem;
   }
 
@@ -1330,4 +1336,27 @@
 }
 .article-detail-title-row .article-detail-title {
   margin: 0;
+}
+
+/* A podcast (podcast/PodcastPiece.jsx): its number and length over the title,
+   and its player, from side to side of the sheet. */
+.article-detail-podcast {
+  margin: 0 0 0.75rem;
+  color: #595959;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+}
+.article-detail-podcast-space {
+  min-height: 190px;
+  margin: 0 calc(-1 * var(--sheet-pad));
+  background: #232323;
+}
+.article-content-block .podcast-piece {
+  margin: 0 calc(-1 * var(--sheet-pad)) 2rem;
+}
+.article-detail-content > .article-content-block:first-child .podcast-piece,
+.article-detail-content > .article-content-block:first-child .article-detail-podcast-space {
+  margin-top: calc(-1 * var(--sheet-pad));
 }

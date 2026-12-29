@@ -12,7 +12,8 @@
 //   uploads/paisaje/images/{id}.webp|.jpg  editorial reference image
 //   uploads/paisaje/images/{id}.jpeg       posterized working JPEG (optional)
 //   uploads/paisaje/images/{id}.meta.json  style, size, extensions
-//   uploads/paisaje/audio/{id}.m4a         audio normalised to −16 LUFS (AAC 192k)
+//   uploads/paisaje/audio/{id}.m4a         audio normalised to −16 LUFS (AAC 192k;
+//                                          a podcast's, 128k or 96k in mono)
 //   uploads/paisaje/audio/{id}.status.json processing | ready | error (+ loudness)
 // Served with CORS under /paisaje-files (the player analyses the audio with
 // Web Audio, which needs CORS across origins).
@@ -111,7 +112,7 @@ async function measureLoudness(input) {
     };
 }
 
-async function applyLoudness(input, output, m) {
+async function applyLoudness(input, output, m, bitrate = "192k") {
     const fmt = (v, fallback) => (v === null ? fallback : v.toFixed(2));
     const { stderr } = await execFileAsync("ffmpeg", [
         "-nostdin", "-hide_banner", "-y", "-i", input,
@@ -126,7 +127,7 @@ async function applyLoudness(input, output, m) {
         // loudnorm works at 192 kHz internally: without -ar the AAC came out
         // at 96 kHz (bits spent on inaudible bands; some devices choke).
         "-ar", "48000",
-        "-c:a", "aac", "-b:a", "192k",
+        "-c:a", "aac", "-b:a", bitrate,
         "-movflags", "+faststart",
         output
     ], { maxBuffer: 16 * 1024 * 1024, timeout: 60 * 60 * 1000 });
@@ -142,15 +143,20 @@ let queue = Promise.resolve();
 
 const statusFile = (id) => path.join(AUDIO_DIR, `${id}.status.json`);
 
-/** Queue the normalisation of an uploaded file; returns at once. */
-export function enqueueAudio(id, inputPath, originalFormat) {
+/**
+ * Queue the normalisation of an uploaded file; returns at once. A podcast
+ * (controllers/podcast/) asks for its own bitrate (`bitrateOf(file)`) and
+ * works things out of the finished file before it's ready (`after(file)`).
+ */
+export function enqueueAudio(id, inputPath, originalFormat, { bitrateOf, after } = {}) {
     const createdAt = new Date().toISOString();
     writeJson(statusFile(id), { status: "processing", originalFormat, createdAt });
     queue = queue.then(async () => {
         const output = path.join(AUDIO_DIR, `${id}.m4a`);
         try {
             const measured = await measureLoudness(inputPath);
-            const { loudnessAfter } = await applyLoudness(inputPath, output, measured);
+            const { loudnessAfter } = await applyLoudness(inputPath, output, measured, bitrateOf ? await bitrateOf(inputPath) : undefined);
+            if (after) await after(output);
             writeJson(statusFile(id), {
                 status: "ready",
                 originalFormat,
@@ -317,17 +323,19 @@ export async function cleanupOrphans(maxAgeMs = ORPHAN_AGE_MS) {
         where: {
             [Op.or]: [
                 { soundscape_data: { [Op.ne]: null } },
-                { interaction_data: { [Op.like]: "%/paisaje-files/audio/%" } } // comic / micro-perfil audio
+                { interaction_data: { [Op.like]: "%/paisaje-files/audio/%" } }, // comic / micro-perfil audio
+                { podcast_data: { [Op.ne]: null } }
             ]
         },
-        attributes: ["soundscape_data", "interaction_data"]
+        attributes: ["soundscape_data", "interaction_data", "podcast_data"]
     });
     const usedImages = new Set();
     const usedAudio = new Set();
     for (const r of rows) {
-        if (r.soundscape_data) {
+        for (const data of [r.soundscape_data, r.podcast_data]) {
+            if (!data) continue;
             try {
-                const s = JSON.parse(r.soundscape_data);
+                const s = JSON.parse(data);
                 if (s.imageId) usedImages.add(s.imageId);
                 if (s.audioId) usedAudio.add(s.audioId);
             } catch { /* unreadable: ignore */ }

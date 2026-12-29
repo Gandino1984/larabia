@@ -17,7 +17,7 @@ const article_block_model = sequelize.define(
             comment: 'Foreign key to magazine_articles'
         },
         block_type: {
-            type: DataTypes.ENUM('text', 'image', 'iframe', 'comic_panel', 'paisaje'),
+            type: DataTypes.ENUM('text', 'image', 'iframe', 'comic_panel', 'paisaje', 'podcast'),
             allowNull: false,
             comment: 'Type of content block'
         },
@@ -102,6 +102,17 @@ const article_block_model = sequelize.define(
             type: DataTypes.TEXT,
             allowNull: true,
             comment: 'Soundscape piece (JSON) for paisaje blocks / comic panels'
+        },
+        // Podcast (block_type 'podcast', migration 055): JSON written by
+        // podcast_store.sanitizePodcast — { audioId, episode, reviewed } —
+        // and the transcript as its editor corrected it ([{ s, e, t }]).
+        podcast_data: {
+            type: DataTypes.TEXT,
+            allowNull: true
+        },
+        podcast_transcript: {
+            type: DataTypes.TEXT('medium'),
+            allowNull: true
         },
         // Text / caption / alt in other languages (utils/translations.js).
         translations_block: {

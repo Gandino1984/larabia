@@ -1,0 +1,39 @@
+/* front-end/src/components/podcast/PodcastSeries.css — the series, at the foot
+ * of an episode, on the page's dark background (like RelatedArticles.css). */
+.podcast-series {
+  padding: 3rem 0.5rem 0;
+  color: #ffffff;
+}
+.podcast-series__title {
+  margin: 0 0 1.25rem;
+  color: inherit;
+  font-family: 'Alfa Slab One', serif;
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.podcast-series .podcast-series__all {
+  min-height: 48px;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #ffffff;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  text-transform: none;
+  cursor: pointer;
+}
+.podcast-series .podcast-series__all:hover {
+  text-decoration-thickness: 2px;
+}
+.podcast-series .podcast-series__all:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 4px;
+}

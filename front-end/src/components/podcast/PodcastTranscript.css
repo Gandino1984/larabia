@@ -1,0 +1,137 @@
+/* front-end/src/components/podcast/PodcastTranscript.css — mobile first
+ * The transcript, under the player, in the same near-black. */
+.podcast-text,
+.podcast-text__coming {
+  background: #232323;
+  color: #ffffff;
+  font-family: 'Source Code Pro', monospace;
+}
+.podcast-text__coming {
+  margin: 0;
+  padding: 0.9rem 1rem 1.1rem;
+  border-top: var(--border-w, 1px) solid rgba(255, 255, 255, 0.2);
+  color: #c7c7c7;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.podcast-text button {
+  min-height: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+}
+.podcast-text .podcast-text__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 1rem;
+  border-top: var(--border-w, 1px) solid rgba(255, 255, 255, 0.2);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.podcast-text__toggle svg {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.podcast-text.is-open .podcast-text__toggle svg {
+  transform: rotate(180deg);
+}
+.podcast-text button:focus-visible,
+.podcast-text__list:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+.podcast-text__body {
+  animation: podcast-text-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes podcast-text-in {
+  from { opacity: 0; transform: translateY(16px); }
+}
+.podcast-text__note {
+  margin: 0;
+  padding: 0 1rem 1rem;
+  color: #c7c7c7;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.podcast-text .podcast-text__list {
+  position: relative;
+  max-height: min(62vh, 560px);
+  margin: 0;
+  padding: 0 0 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  scrollbar-width: thin;
+}
+.podcast-text .podcast-text__list li {
+  margin: 0;
+}
+.podcast-text .podcast-text__list button {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.55rem 1rem 0.55rem calc(1rem - 2px);
+  border-left: 2px solid transparent;
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.65;
+  transition: border-color 0.3s ease, color 0.3s ease;
+}
+.podcast-text__time {
+  color: #a3a3a3;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.podcast-text__words {
+  color: #dcdcdc;
+  overflow-wrap: anywhere;
+}
+/* The one being heard. */
+.podcast-text .podcast-text__list .is-now button {
+  border-left-color: #e8622c;
+}
+.podcast-text__list .is-now .podcast-text__words {
+  color: #ffffff;
+}
+@media (hover: hover) {
+  .podcast-text__list button:hover .podcast-text__words {
+    color: #ffffff;
+  }
+  .podcast-text__list button:hover .podcast-text__time {
+    color: #ffffff;
+  }
+}
+@media (min-width: 700px) {
+  .podcast-text__coming,
+  .podcast-text__note {
+    padding-right: 1.75rem;
+    padding-left: 1.75rem;
+  }
+  .podcast-text .podcast-text__toggle {
+    padding: 0 1.75rem;
+  }
+  .podcast-text .podcast-text__list button {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: baseline;
+    padding: 0.55rem 1.75rem 0.55rem calc(1.75rem - 2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .podcast-text__body {
+    animation: none;
+  }
+  .podcast-text__toggle svg {
+    transition: none;
+  }
+}

@@ -182,7 +182,7 @@ export default function useDraftAutosave(state) {
         if (current.blocks.has(saved.id_block)) continue;
         const kept = blockFields(saved);
         for (const [key, sent] of current.unsureBlocks) {
-          const main = ['block_type', 'content', 'image_url', 'iframe_url', 'interaction_data', 'soundscape_data'];
+          const main = ['block_type', 'content', 'image_url', 'iframe_url', 'interaction_data', 'soundscape_data', 'podcast_data'];
           if (main.some((f) => (kept[f] ?? null) !== (sent[f] ?? null))) continue;
           current.ids.set(key, saved.id_block);
           current.blocks.set(saved.id_block, sent);

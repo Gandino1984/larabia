@@ -1,0 +1,298 @@
+/* front-end/src/components/admin/PodcastEditor.css — mobile first
+ * A podcast on the creator's white sheet: its audio, its number, its
+ * transcript, and then the text (the sheet's own blocks). */
+.podcast-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  color: #1a1a1a;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.podcast-edit p {
+  margin: 0;
+}
+.podcast-edit .podcast-edit__hint {
+  color: #595959;
+  font-size: 0.85rem;
+}
+.is-cine .cine-stage--4 .podcast-edit .pub-link {
+  display: inline;
+  margin: 0;
+  color: #1a1a1a;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.is-cine .cine-stage--4 .podcast-edit .pub-link:hover {
+  color: #595959;
+}
+/* The file's own control, out of sight but there for the keyboard. */
+.podcast-edit__file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.podcast-edit__file:focus-visible + label {
+  outline: 2px solid #000000;
+  outline-offset: 4px;
+}
+
+/* No audio yet. */
+.podcast-edit__drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0 0 0.5rem;
+  text-align: center;
+}
+.is-cine .podcast-edit__add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 150px;
+  margin: 0;
+  background: #232323;
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 600;
+  text-transform: none;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+.is-cine .podcast-edit__add span {
+  color: inherit;
+}
+.is-cine .podcast-edit__drop.is-over .podcast-edit__add,
+.is-cine .podcast-edit__add:hover {
+  background: var(--cine-accent);
+}
+.podcast-edit__spoken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 1rem;
+  font-size: 0.88rem;
+}
+.podcast-edit__spoken button {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #595959;
+  font: inherit;
+  text-transform: none;
+  cursor: pointer;
+}
+.podcast-edit__spoken button.is-selected {
+  color: #000000;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--cine-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.podcast-edit button:focus-visible {
+  outline: 2px solid #000000;
+  outline-offset: 2px;
+}
+
+/* On its way. */
+.podcast-edit__job {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 0;
+}
+.podcast-edit__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.podcast-edit__line {
+  height: 2px;
+  overflow: hidden;
+  background: #d8d8d8;
+}
+.podcast-edit__line span {
+  display: block;
+  height: 100%;
+  background: var(--cine-accent);
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+.podcast-edit__line.is-working span {
+  animation: podcast-edit-work 1.6s ease-in-out infinite alternate;
+}
+@keyframes podcast-edit-work {
+  from { opacity: 1; }
+  to { opacity: 0.25; }
+}
+
+/* There it is. */
+.podcast-edit__space {
+  min-height: 190px;
+  background: #232323;
+}
+.podcast-edit__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+.podcast-edit__number {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.is-cine .podcast-edit__number label {
+  margin: 0;
+  color: #1a1a1a;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.is-cine .podcast-edit__number input {
+  width: 5rem;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 0.25rem;
+  border: none;
+  border-bottom: var(--border-w, 1px) solid #1a1a1a;
+  border-radius: 0;
+  background: none;
+  color: #1a1a1a;
+  font-family: 'Alfa Slab One', serif;
+  font-size: 1.3rem;
+  text-align: center;
+}
+.podcast-edit__change {
+  margin-left: auto;
+}
+.is-cine .cine-stage--4 .podcast-edit .podcast-edit__change .pub-link {
+  font-size: inherit;
+}
+.podcast-edit__clash {
+  color: #9a3412;
+}
+
+/* The transcript: a paragraph, its minute. */
+.is-cine .podcast-edit .pub-fold {
+  border-color: #d8d8d8;
+}
+.is-cine .podcast-edit .pub-fold > summary,
+.is-cine .podcast-edit .pub-fold__title {
+  color: #1a1a1a;
+}
+.is-cine .podcast-edit .pub-fold__summary {
+  color: #595959;
+}
+.podcast-edit__text {
+  max-height: min(70vh, 620px);
+  margin: 1rem 0;
+  padding: 0;
+  overflow-y: auto;
+  border-top: var(--border-w, 1px) solid #d8d8d8;
+  border-bottom: var(--border-w, 1px) solid #d8d8d8;
+  list-style: none;
+}
+.podcast-edit__text li {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin: 0;
+  padding: 0.35rem 0.25rem;
+}
+.podcast-edit__text li + li {
+  border-top: var(--border-w, 1px) solid #ececec;
+}
+.podcast-edit button.podcast-edit__at {
+  justify-self: start;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #595959;
+  font: inherit;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-transform: none;
+  cursor: pointer;
+}
+.podcast-edit button.podcast-edit__at:hover {
+  color: #000000;
+}
+.is-cine .podcast-edit__text textarea.cine-write {
+  width: 100%;
+  min-height: 0;
+  padding: 0.2rem 0.25rem;
+  color: #1a1a1a;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.6;
+  text-align: left;
+}
+.is-cine .podcast-edit__reviewed {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin: 0 0 0.75rem;
+  color: #1a1a1a;
+  font-size: 0.88rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+.podcast-edit__reviewed input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--cine-accent);
+}
+.podcast-edit__again {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  color: #595959;
+  font-size: 0.85rem;
+}
+.is-cine .cine-stage--4 .podcast-edit .podcast-edit__again .pub-link {
+  min-height: 40px;
+}
+.podcast-edit .podcast-edit__label {
+  margin: 1.5rem 0 3.25rem; /* room for the first block's bar */
+  font-weight: 700;
+  text-align: center;
+}
+.podcast-edit + .cine-add {
+  margin-top: -2.5rem;
+}
+@media (min-width: 700px) {
+  .podcast-edit__text li {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .podcast-edit button.podcast-edit__at {
+    min-height: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .podcast-edit__line.is-working span {
+    animation: none;
+  }
+}

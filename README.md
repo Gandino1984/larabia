@@ -19,6 +19,7 @@ It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.on
 - [Security: uploads](#security-uploads-security-review-2026-12-20)
 - [Images](#images)
 - [Translator](#translator)
+- [Podcasts](#podcasts)
 - [How the main pieces work](#how-the-main-pieces-work)
 - [Languages (i18n)](#languages-i18n)
 - [Local development](#local-development)
@@ -130,8 +131,8 @@ See [Languages (i18n)](#languages-i18n).
 ## Stack
 
 - **Back-end:** Node.js 22+ · Express 4 · Sequelize 6 · MySQL 8 · Sharp (images → optimised WebP, `utils/imageOptimize.js`) · ffmpeg (audio → AAC, loudness-normalised) · Nodemailer · google-auth-library · Stripe
-- **Front-end:** React 18 · Vite 6 · i18next (es / en / eu) · react-quill · Leaflet · @react-spring/web · Vitest
-- **Infrastructure:** Docker Compose (db, back-end, front-end) · external nginx-proxy + Let's Encrypt companion
+- **Front-end:** React 18 · Vite 6 · i18next (es / en / eu) · react-quill · Leaflet · wavesurfer.js (podcasts) · @react-spring/web · Vitest
+- **Infrastructure:** Docker Compose (db, back-end, front-end, translator, transcriber) · external nginx-proxy + Let's Encrypt companion
 
 ## Repository layout
 
@@ -139,10 +140,10 @@ See [Languages (i18n)](#languages-i18n).
 back-end/
   index.js        Express app: static files, CORS, i18n middleware, routes, boot-time column checks
   config/         Sequelize + environment (CORS origins derive from FRONTEND_URL)
-  models/         Sequelize models (21 tables)
+  models/         Sequelize models
   controllers/    One folder per area: user (incl. author_invitation_controller, google_oauth_controller),
                   magazine_article, magazine_project, article_blocks, author_profile, magazine_workshop,
-                  engagement, subscription, paisaje, magazine_metadata, magazine_theme, magazine_nav, contact
+                  engagement, subscription, paisaje, podcast, magazine_metadata, magazine_theme, magazine_nav, contact
   routers/        Express routes (api_router mounts them all)
   middleware/     Upload middlewares (covers, blocks, profiles, logos, theme backgrounds)
   services/       emailService.js (verification, reset, welcome, contact, newsletter, author invitation)
@@ -155,7 +156,7 @@ front-end/
   src/app_context/  React contexts: Auth, UI, Magazine, Author, AuthorInvitation, Workshop, Engagement,
                     Subscription, Notification, PendingReview, Metadata, Theme, Nav (+ navConfig, themePresets)
   src/components/   layout, magazine (home, lists, reader, comic viewer), admin (creator, blocks, comic editor,
-                    Admin tabs), authors, workshops, maps, google-auth, notifications, user, common
+                    Admin tabs), authors, workshops, podcast, maps, google-auth, notifications, user, common
   src/paisaje/      The soundscape engine (vendored, untouched) + integration/ (the magazine's code) — see its README
   src/utils/        contentLang (content versions), locale (dates), sections, articleFilters, projectKinds…
   src/i18n/         i18next config + locales/{es,en,eu}.json (flat dotted keys)
@@ -163,7 +164,9 @@ front-end/
 
 Dockerfile            Back-end image (includes ffmpeg)
 front-end/Dockerfile  Two stages: vite build → nginx
-docker-compose.yml    db, back-end, front-end
+translator/           La Rabia's own translator (its README)
+transcriber/          The podcasts' transcriber (its README)
+docker-compose.yml    db, back-end, front-end, translator, transcriber
 .env.example          Copy to .env and fill it in
 ```
 
@@ -240,6 +243,19 @@ La Rabia's own translator (2026-12-27): **Spanish ↔ English and Spanish ↔ Ba
 - **In the creator** — every kind of publication: articles, editorials, micro-perfiles (their image and audio captions; image, audio, website and Instagram are the same in every language), comics and soundscapes (title, subtitle and excerpt), projects. And outside the creator (2026-12-28, migration 052), with the same bar (`components/common/TranslateBar.jsx`): **workshops and calls** — title and description, on step 1 of their editor — and **the Galería** — «Mi galería» has ES · EN · EU: in EN / EU the same texts of the exhibition (title, statement, each obra's title, each illustration's title and description) are written in place with the original under each, and «Traducir del castellano» (like any change, it goes back to review); on ES, «Traducir al castellano desde …» fills empty originals. Readers get each text in the header's language (`workshopTitle`, `workshopDescription` in `utils/contentLang.js`; `exhibitionTitle`, `exhibitionStatement`, `pieceTitle`, `workTitle`, `workDescription` in `components/gallery/galleryUtils.js`). The language bar (steps 1, 3 and 5, and a project's editor) has **«Traducir del castellano»** on the EN / EU tabs, and **«Traducir al castellano desde …»** on the ES tab when a version exists. It translates the whole publication at once — title, subtitle, excerpt, text blocks (headings, lists and alignment kept; bold or italics only when they wrap a whole paragraph), image captions and alt texts — or the project's title, subtitle and description. **It only fills empty fields**: nothing the editor wrote is replaced. Then it says «Traducción automática: léela y corrígela antes de publicar». Front: `front-end/src/utils/machineTranslate.js`.
 - **«La Rabia» is never translated** (it came out as «Rabies»): the capitalised name is swapped for a token the models copy and put back (`TRANSLATOR_PROTECT`, default `La Rabia|LA RABIA`); «la rabia», the word, is translated. Requests may take up to 58 s (the shared client's 10 s cut them short); the creator sends ~1,000 characters at a time.
 - **Quality** (local test with the magazine's texts): a good draft for reportage and essays; literary texts and idioms come out very literal; Basque is poorer than English but reads naturally. Always reviewed.
+
+## Podcasts
+
+A type of publication of its own since 2026-12-29 («Podcast», on the creator's step 3; migration 055): cover, title and subtitle, the audio with its wave, a text that goes with it (the usual text, image and video blocks) and an automatic transcript to read.
+
+- **A series is a project** with the format «Podcast»: each episode is a podcast in it, with its number. The creator proposes the next one (drafts count) and says when it's taken. The project's page lists them in order, one per line, and offers «Añadir un episodio» to its authors and super admins — the creator opens with the project and the type already chosen. At the foot of each episode are the others. A podcast can also stand alone, without a project.
+- **The audio** goes through the magazine's audio door (`POST /paisaje/audio?for=podcast&lang=es`, no size limit in the proxy), levelled to −16 LUFS and stored as AAC (128 kbps, 96 if it's mono). The server also works out its length and its wave (800 values, `podcast_audios`), so the reader's page draws it **without downloading the audio**, which comes in pieces as it's listened to. An hour takes a few minutes; meanwhile its author can go on with the other steps.
+- **The player** (`components/podcast/PodcastPlayer.jsx`, wavesurfer.js on its own `<audio>`): press or drag on the wave, back 15 s, forward 30 s, speed from 0.75× to 2×, volume (on a phone, its own buttons), keyboard (arrows, Home, End, space) and the phone's lock screen. It remembers on the device where each one was left, the speed and the volume. One sound at a time on the page.
+- **The transcript** is made on our own server by `transcriber/` (Whisper models, details in `transcriber/README.md`): nothing is sent outside and it costs nothing per use. One audio at a time, in about as long as the audio lasts, in the language its author says it's spoken in; the queue is a table (`podcast_audios`), so a restart loses nothing (`controllers/podcast/podcast_transcriber.js`). A podcast can be published before it's ready: it appears by itself, and that isn't an edit (no new review).
+- **To read it**: folded under the player; each paragraph has its minute, pressing it plays from there, and the one being heard is marked. It says «Transcripción automática: puede tener errores» until its author ticks that it has been read and is right.
+- **To correct it**: on step 4, paragraph by paragraph, hearing each one. What's corrected is kept on the block (`article_blocks.podcast_transcript`); untouched, readers get the automatic one. It can be asked for again in another language (its uploader, the article's authors and super admins).
+- **Quality** (measured 2026-12-29): Spanish and English around 1.5 % of words wrong with clear voices; Basque, between 13 % (clear) and 28 % (noisy) — a draft to read through, and the creator says so.
+- An audio no block uses any more is deleted at the next cleanup (24 h of grace), with its transcript.
 
 ## How the main pieces work
 
@@ -372,6 +388,7 @@ cd ~/larabia && git pull origin main \
 ```
 
 - **Rebuild only what changed.** `VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID` are baked into the front-end at build time.
+- **`transcriber`** only when `transcriber/` changes: its image is ~3 GB and downloads the models while it's built.
 - **Prune after every build:** each `--no-cache` build leaves the old image behind (~1.4 GB for the back-end).
 - **Back up the database before a deploy that changes the schema:**
   ```bash
@@ -446,6 +463,7 @@ The schema is in `back-end/migrations/` ([README](back-end/migrations/README.md)
 
 - **Paisaje sonoro** (the soundscape engine): **Cristian Vergara**, 2026. It's integrated with his permission ([origin](https://github.com/zuriai-org/paisaje-sonoro-public)).
 - Maps © OpenStreetMap contributors.
+- **Podcasts**: player with [wavesurfer.js](https://wavesurfer.xyz) (BSD-3-Clause); transcripts with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT, SYSTRAN) and OpenAI's Whisper medium (MIT), in Basque as taught by Xabier de Zuazo with Common Voice and converted by [Itzune](https://huggingface.co/itzune).
 - **Translator models** (Apache-2.0): Opus-MT, by the Language Technology Research Group of the University of Helsinki (Spanish ↔ English), and the HiTZ Center & IXA group of the University of the Basque Country UPV/EHU (Spanish ↔ Basque).
 
 ## License

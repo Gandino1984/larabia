@@ -14,6 +14,7 @@ import { EMPTY_ARTICLE_FILTERS, applyArticleFilters, countActiveFilters, article
 import { inSection, sectionLabel } from '../../utils/sections';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import SectionProjects from './SectionProjects';
+import PodcastLine from '../podcast/PodcastLine';
 import { articleTitle, articleSubtitle, articleExcerpt, articleProjectTitle } from '../../utils/contentLang';
 import { localDate } from '../../utils/locale';
 import './ArticlesList.css';
@@ -238,6 +239,7 @@ function ArticlesList() {
             {t('article.projectLabel', { title: articleProjectTitle(article, lang), defaultValue: 'Proyecto: {{title}}' })}
           </span>
         )}
+        <PodcastLine article={article} />
         <h2 className="article-title">{articleTitle(article, lang)}</h2>
         {articleSubtitle(article, lang) && (
           <p className="article-subtitle">{articleSubtitle(article, lang)}</p>

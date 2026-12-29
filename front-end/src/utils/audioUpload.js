@@ -17,13 +17,17 @@ export const isAcceptedAudio = (file) =>
 
 const errorOf = (err, fallback) => err?.response?.data?.error || fallback;
 
-/** Upload (real progress 0–100). → audioId; processing continues on the server. */
-export async function uploadAudio(file, userId, onProgress) {
+/** Upload (real progress 0–100). → audioId; processing continues on the server.
+ *  `podcast`: it's one, spoken in that language (its wave and transcript are
+ *  made too). `signal`: to cancel it. */
+export async function uploadAudio(file, userId, onProgress, { podcast, signal } = {}) {
   const form = new FormData();
   form.append('file', file);
   try {
     const res = await axiosInstance.post('/paisaje/audio', form, {
       headers: { 'Content-Type': 'multipart/form-data', 'x-user-id': userId },
+      params: podcast ? { for: 'podcast', lang: podcast } : {},
+      signal,
       timeout: 4 * 60 * 60 * 1000, // big files on slow connections
       onUploadProgress: (e) => { if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100)); }
     });
