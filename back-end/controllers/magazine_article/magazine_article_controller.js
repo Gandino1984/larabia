@@ -21,7 +21,7 @@ import { findRelated } from '../../utils/relatedArticles.js';
 import { isArticleAuthor } from '../../utils/ownership.js';
 import { setArticleAuthors, tellNewAuthors, forgetAuthorNotices } from '../../utils/articleAuthors.js';
 import { withPanelSizes } from '../../utils/imageSize.js';
-import { podcastsOf, transcriptOf, parsePodcast, withPodcasts } from '../podcast/podcast_store.js';
+import { podcastsOf, transcriptOf, parsePodcast, isTranscriptPublished, withPodcasts } from '../podcast/podcast_store.js';
 import podcast_audio_model from '../../models/podcast_audio_model.js';
 
 const EMPTY_ROLE_CTX = Object.freeze({
@@ -359,12 +359,16 @@ async function getById(id_article, roleCtx = EMPTY_ROLE_CTX) {
     }
 }
 
-/** A podcast's transcript, for whoever may read its article. */
+/** A podcast's transcript, for whoever may read its article; one that isn't
+ *  published, only for its authors and super admins (the creator). */
 async function getTranscript(id_block, roleCtx = EMPTY_ROLE_CTX) {
     const block = id_block && await article_block_model.findOne({ where: { id_block, block_type: 'podcast' } });
     const article = block && await magazine_article_model.findByPk(block.article_id);
     if (!article || !(await canReadArticle(article, roleCtx))) return { error: "Artículo no disponible" };
     const podcast = parsePodcast(block.podcast_data);
+    if (!isTranscriptPublished(podcast) && !roleCtx.isSuperAdmin && !(await isArticleAuthor(article.id_article, roleCtx.userId))) {
+        return { error: "Artículo no disponible" };
+    }
     const audio = podcast?.audioId && await podcast_audio_model.findByPk(podcast.audioId, { attributes: { exclude: ['peaks'] } });
     const { segments, edited } = transcriptOf(block, audio);
     return {

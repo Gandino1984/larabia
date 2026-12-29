@@ -104,7 +104,7 @@ const article_block_model = sequelize.define(
             comment: 'Soundscape piece (JSON) for paisaje blocks / comic panels'
         },
         // Podcast (block_type 'podcast', migration 055): JSON written by
-        // podcast_store.sanitizePodcast — { audioId, episode, reviewed } —
+        // podcast_store.sanitizePodcast — { audioId, episode, reviewed, transcript } —
         // and the transcript as its editor corrected it ([{ s, e, t }]).
         podcast_data: {
             type: DataTypes.TEXT,

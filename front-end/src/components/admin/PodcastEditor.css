@@ -263,6 +263,13 @@
   margin: 1px 0 0;
   accent-color: var(--cine-accent);
 }
+.is-cine .podcast-edit .podcast-edit__publish {
+  margin: 1.25rem 0 1rem;
+}
+.podcast-edit__publish b,
+.podcast-edit__publish .podcast-edit__hint {
+  display: block;
+}
 .podcast-edit__again {
   display: flex;
   flex-wrap: wrap;

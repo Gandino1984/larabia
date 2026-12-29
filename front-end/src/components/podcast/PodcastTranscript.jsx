@@ -52,7 +52,8 @@ export default function PodcastTranscript({ idBlock, info, time, playing, onGo }
   }, [now, open, playing]);
 
   if (!info?.available) {
-    // On its way: it's said, there's nothing to open yet.
+    // On its way: it's said, there's nothing to open yet. Not published
+    // (status 'hidden'): nothing.
     return ['queued', 'running'].includes(info?.status)
       ? <p className="podcast-text__coming">{t('podcast.transcript.coming', 'La transcripción se está preparando: podrás leerla aquí dentro de un rato.')}</p>
       : null;

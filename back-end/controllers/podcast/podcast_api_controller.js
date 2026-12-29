@@ -92,7 +92,7 @@ async function transcribeAgain(req, res) {
     }
 }
 
-// GET /podcast/transcript/:id_block — the readers' (whoever may read the article).
+// GET /podcast/transcript/:id_block — the readers' (whoever may read the article, if it's published).
 async function getTranscript(req, res) {
     try {
         const user = await getRequestUser(req);

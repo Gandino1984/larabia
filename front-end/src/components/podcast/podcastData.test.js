@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // front-end/src/components/podcast/podcastData.test.js
 import { describe, expect, it } from 'vitest';
-import { clock, podcastShelves } from './podcastData';
+import { clock, isTranscriptPublished, podcastForSave, podcastShelves } from './podcastData';
 
 const one = (id, day, project = null, extra = {}) => ({
   id_article: id, project_id: project, status_article: 'published', date_published: `2026-12-${day}T10:00:00Z`, podcast: { episode: null, duration: 60 }, ...extra
@@ -32,6 +32,23 @@ describe('podcastShelves', () => {
     expect(only.loose).toEqual([]);
     const two = podcastShelves([one(1, '10', 7), one(2, '12')], [{ id_project: 7, format_project: 'podcast' }]);
     expect(two.series.map((s) => s.id)).toEqual([7]);
+  });
+});
+
+describe('publishing the transcript', () => {
+  it('is yes until its author says no', () => {
+    expect([null, {}, '{"audioId":"a"}', { transcript: true }].map(isTranscriptPublished)).toEqual([true, true, true, true]);
+    expect([{ transcript: false }, '{"audioId":"a","transcript":false}'].map(isTranscriptPublished)).toEqual([false, false]);
+  });
+  it('is saved, and written the same way before and after going to the server', () => {
+    const editing = { audioId: 'a', episode: 2, reviewed: true, transcript: false };
+    const saved = podcastForSave(editing);
+    expect(JSON.parse(saved)).toEqual(editing);
+    expect(podcastForSave('{"v":1,"audioId":"a","episode":2,"reviewed":true,"transcript":false}')).toBe(saved);
+  });
+  it('opening one from before the choice changes nothing', () => {
+    expect(podcastForSave('{"v":1,"audioId":"a","episode":2,"reviewed":false}'))
+      .toBe(podcastForSave('{"v":1,"audioId":"a","episode":2,"reviewed":false,"transcript":true}'));
   });
 });
 

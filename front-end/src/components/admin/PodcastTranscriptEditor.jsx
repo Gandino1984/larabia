@@ -4,7 +4,9 @@
 // one at a time, in about as long as the audio lasts — the podcast can be
 // published before), and the text to correct once it's there, paragraph by
 // paragraph, hearing each one. What's corrected is kept on the block
-// (podcast_transcript); untouched, readers get the automatic one.
+// (podcast_transcript); untouched, readers get the automatic one. Whether
+// they get it at all (`published`) is chosen in PodcastEditor: it's made, and
+// can be corrected, either way.
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUI } from '../../app_context/UIContext';
@@ -24,7 +26,7 @@ const Paragraph = memo(function Paragraph({ i, s, text, lang, label, onText, onP
   );
 });
 
-export default function PodcastTranscriptEditor({ block, audio, reviewed, onChange, onReviewed, onPlay }) {
+export default function PodcastTranscriptEditor({ block, audio, reviewed, published, onChange, onReviewed, onPlay }) {
   const { t } = useTranslation();
   const { showError } = useUI();
   const [state, setState] = useState(audio.transcript); // { status, lang, progress, waiting }
@@ -105,7 +107,7 @@ export default function PodcastTranscriptEditor({ block, audio, reviewed, onChan
   };
 
   const edited = !!own || !!savedOwn;
-  const summary = going
+  const how = going
     ? (state.status === 'running'
       ? t('podcast.editor.running', { pct: state.progress, defaultValue: 'En marcha: {{pct}} %' })
       : state.waiting
@@ -118,12 +120,15 @@ export default function PodcastTranscriptEditor({ block, audio, reviewed, onChan
         : edited
           ? t('podcast.editor.stateEdited', 'Corregida en parte')
           : t('podcast.editor.stateReady', 'Lista para que la leas');
+  const summary = published ? how
+    : [(going || state.status === 'error') && !edited && how, t('podcast.editor.notPublished', 'No se publica')].filter(Boolean).join(' · ');
 
   return (
     <Fold title={t('podcast.transcript.title', 'Transcripción')} summary={summary}>
       {going && (
         <p className="podcast-edit__hint" role="status">
-          {t('podcast.editor.goingNote', { lang: LANG_NAMES[state.lang], defaultValue: 'Se está haciendo sola, en {{lang}}, en nuestro servidor. Tarda más o menos lo que dura el audio, y puedes cerrar el editor: sigue por su cuenta. Si publicas antes, aparecerá cuando esté.' })}
+          {t('podcast.editor.goingNote', { lang: LANG_NAMES[state.lang], defaultValue: 'Se está haciendo sola, en {{lang}}, en nuestro servidor. Tarda más o menos lo que dura el audio, y puedes cerrar el editor: sigue por su cuenta.' })}
+          {published && <> {t('podcast.editor.goingLater', 'Si publicas antes, aparecerá cuando esté.')}</>}
         </p>
       )}
       {!going && text && (
@@ -140,7 +145,7 @@ export default function PodcastTranscriptEditor({ block, audio, reviewed, onChan
               ))}
             </ol>
           ) : <p className="podcast-edit__hint">{t('podcast.editor.noWords', 'No se ha reconocido ninguna palabra en este audio.')}</p>}
-          {text.length > 0 && (
+          {published && text.length > 0 && (
             <label className="podcast-edit__reviewed">
               <input type="checkbox" checked={reviewed} onChange={(e) => onReviewed(e.target.checked)} />
               <span>{t('podcast.editor.reviewed', 'La he leído entera y está bien (los lectores dejarán de ver el aviso de «automática»)')}</span>

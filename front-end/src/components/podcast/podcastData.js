@@ -18,11 +18,16 @@ export function parsePodcast(raw) {
 /** It can be saved once its audio is processed. */
 export const isPodcastComplete = (raw) => !!parsePodcast(raw)?.audioId;
 
+/** Publishing the transcript is its author's choice: yes, unless they say no. */
+export const isTranscriptPublished = (raw) => parsePodcast(raw)?.transcript !== false;
+
 /** What the server keeps of it (always written the same way: the drafts that
  *  save themselves compare it). */
 export const podcastForSave = (raw) => {
   const p = parsePodcast(raw) || {};
-  return JSON.stringify({ audioId: p.audioId || null, episode: p.episode ?? null, reviewed: p.reviewed === true });
+  return JSON.stringify({
+    audioId: p.audioId || null, episode: p.episode ?? null, reviewed: p.reviewed === true, transcript: isTranscriptPublished(p)
+  });
 };
 
 /** 65 → 1:05 · 3725 → 1:02:05 */

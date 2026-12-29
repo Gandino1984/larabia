@@ -11,7 +11,9 @@
 // wave — the player draws it (and jumps to any point) without downloading the
 // audio — and queues its transcript (podcast_transcriber.js).
 //
-// article_blocks.podcast_data:       { v, audioId, episode, reviewed }
+// article_blocks.podcast_data:       { v, audioId, episode, reviewed, transcript }
+//                                    (transcript false: it isn't published —
+//                                    readers get nothing of it)
 // article_blocks.podcast_transcript: the transcript as the editor left it
 //                                    (null: the automatic one is shown)
 // podcast_audios:                    what's worked out of the audio
@@ -36,6 +38,8 @@ export const parseJson = (raw) => {
     try { return JSON.parse(raw); } catch { return null; }
 };
 export const parsePodcast = (raw) => parseJson(raw);
+/** Publishing the transcript is its author's choice: yes, unless they say no. */
+export const isTranscriptPublished = (podcast) => podcast?.transcript !== false;
 
 // ─── What's worked out of an audio ──────────────────────────────────────
 
@@ -135,7 +139,8 @@ export async function sanitizePodcast(raw) {
             v: 1,
             audioId: p.audioId,
             episode: p.episode === null || p.episode === undefined || p.episode === "" ? null : episode,
-            reviewed: p.reviewed === true
+            reviewed: p.reviewed === true,
+            transcript: isTranscriptPublished(p)
         })
     };
 }
@@ -182,16 +187,18 @@ export async function withPodcasts(blocks) {
         const p = parsePodcast(b.podcast_data);
         const audio = audios.get(p?.audioId);
         const { segments, edited } = transcriptOf(b, audio);
+        const published = isTranscriptPublished(p);
         b.podcast = !audio ? null : {
             audioUrl: audioUrl(p.audioId),
             duration: audio.duration,
             peaks: parseJson(audio.peaks) || [],
             transcript: {
-                status: edited ? "ready" : audio.transcript_status,
+                // Not published: not there, nor «on its way».
+                status: !published ? "hidden" : edited ? "ready" : audio.transcript_status,
                 lang: audio.transcript_lang,
                 edited,
                 reviewed: p.reviewed === true,
-                available: segments.length > 0
+                available: published && segments.length > 0
             }
         };
     }

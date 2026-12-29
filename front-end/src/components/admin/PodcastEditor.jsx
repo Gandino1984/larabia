@@ -10,13 +10,13 @@ import { useUI } from '../../app_context/UIContext';
 import LoadFailBoundary from '../common/LoadFailBoundary';
 import { AUDIO_ACCEPT, isAcceptedAudio } from '../../utils/audioUpload';
 import { CONTENT_LANGS, LANG_NAMES } from '../../utils/contentLang';
-import { audioSrc, getNextEpisode, getPodcastAudio, lasts, parsePodcast } from '../podcast/podcastData';
+import { audioSrc, getNextEpisode, getPodcastAudio, isTranscriptPublished, lasts, parsePodcast } from '../podcast/podcastData';
 import PodcastTranscriptEditor from './PodcastTranscriptEditor';
 import './PodcastEditor.css';
 const PodcastPlayer = lazy(() => import('../podcast/PodcastPlayer'));
 
 /**
- * @param block     the podcast's block (podcast_data: { audioId, episode, reviewed })
+ * @param block     the podcast's block (podcast_data: { audioId, episode, reviewed, transcript })
  * @param onChange  (patch of the block)
  * @param upload    usePodcastUpload()
  * @param project   { id } of the series it goes in ('new': being created), or null
@@ -34,6 +34,7 @@ export default function PodcastEditor({ block, onChange, upload, project, ownId,
   const [missing, setMissing] = useState(false);
   const [spoken, setSpoken] = useState(mainLang);
   const [over, setOver] = useState(false);
+  const published = isTranscriptPublished(data);
   const setData = (patch) => onChange({ podcast_data: { ...data, ...patch } });
 
   useEffect(() => {
@@ -168,11 +169,25 @@ export default function PodcastEditor({ block, onChange, upload, project, ownId,
             </p>
           )}
           {audio && (
+            <label className="podcast-edit__reviewed podcast-edit__publish">
+              <input type="checkbox" checked={published} onChange={(e) => setData({ transcript: e.target.checked })} />
+              <span>
+                <b>{t('podcast.editor.publishText', 'Publicar la transcripción')}</b>
+                <span className="podcast-edit__hint">
+                  {published
+                    ? t('podcast.editor.publishYes', 'Los lectores podrán leerla debajo del reproductor.')
+                    : t('podcast.editor.publishNo', 'Los lectores no la verán. Tú la sigues teniendo aquí, por si cambias de idea.')}
+                </span>
+              </span>
+            </label>
+          )}
+          {audio && (
             <PodcastTranscriptEditor
               key={audioId}
               block={block}
               audio={audio}
               reviewed={data.reviewed === true}
+              published={published}
               onChange={onChange}
               onReviewed={(reviewed) => setData({ reviewed })}
               onPlay={(seconds) => player.current?.playFrom(seconds)}
@@ -180,7 +195,7 @@ export default function PodcastEditor({ block, onChange, upload, project, ownId,
           )}
         </>
       )}
-      <p className="podcast-edit__label">{t('podcast.editor.textLabel', 'El texto que lo acompaña')}</p>
+      <p className="podcast-edit__label">{t('podcast.editor.textLabel', 'El texto que lo acompaña (opcional)')}</p>
     </div>
   );
 }

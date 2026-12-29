@@ -33,7 +33,7 @@ import TagPicker from '../common/TagPicker';
 // failed with 401 (2026-12-28).
 import axiosInstance from '../../utils/axiosConfig';
 import { blockFields, blockKey, isBlockComplete } from '../../utils/articleBlocks';
-import { parsePodcast } from '../podcast/podcastData';
+import { isTranscriptPublished, parsePodcast } from '../podcast/podcastData';
 import useDraftAutosave from './useDraftAutosave';
 import MyPublications, { SEE_ALL } from './MyPublications';
 import { adminImageUrl } from './permissions/AdminKit';
@@ -1337,7 +1337,7 @@ function ArticleEditorBlocks() {
   const CONTENT_TYPES = [
     { key: 'regular', Icon: FileText, title: t('editor.contentType.regular'), desc: t('editor.wizard.type.regularDesc', 'Texto, imágenes y vídeos organizados en bloques.') },
     { key: 'cómic', Icon: Layers, title: t('editor.contentType.comic'), desc: t('editor.wizard.type.comicDesc', 'Viñetas que se leen en horizontal, con audio y paneles interactivos.') },
-    { key: 'podcast', Icon: Mic, title: t('podcast.name', 'Podcast'), desc: t('editor.wizard.type.podcastDesc', 'Un audio con su onda y su transcripción, y un texto que lo acompaña. Varios en un proyecto forman una serie.') },
+    { key: 'podcast', Icon: Mic, title: t('podcast.name', 'Podcast'), desc: t('editor.wizard.type.podcastDesc', 'Un audio con su onda y, si quieres, su transcripción y un texto que lo acompañe. Varios en un proyecto forman una serie.') },
     { key: 'microperfil', Icon: User, title: t('editor.contentType.microperfil'), desc: t('editor.wizard.type.microperfilDesc', 'Una imagen con su texto y audio opcional. Se publica en Micro-perfiles.') },
     { key: 'paisaje', Icon: AudioWaveform, title: t('editor.contentType.paisaje', 'Paisaje sonoro'), desc: t('editor.wizard.type.paisajeDesc', 'Una imagen convertida en dibujo que se mueve con un audio. Herramienta de Cristian Vergara.') },
     { key: 'editorial', Icon: Newspaper, title: t('editor.contentType.editorial', 'Editorial'), desc: t('editor.wizard.type.editorialDesc', 'Texto, imágenes y multimedia en bloques. Se publica en Editorial cuando la aprueban todos los super admins.') }
@@ -2135,7 +2135,9 @@ function ArticleEditorBlocks() {
     ? (completeBlocks ? t('editor.wizard.review.paisaje', 'Paisaje sonoro listo') : '—')
     : articleContentType === 'podcast'
     ? (podcastUpload.job ? t('podcast.editor.stillUploading', 'Espera a que termine de subir el audio')
-      : isBlockComplete(podcastBlock || {}) ? t('podcast.editor.reviewReady', 'El audio está listo') : '—')
+      : !isBlockComplete(podcastBlock || {}) ? '—'
+        : isTranscriptPublished(podcastBlock.podcast_data) ? t('podcast.editor.reviewReady', 'El audio está listo, con su transcripción')
+          : t('podcast.editor.reviewReadyNoText', 'El audio está listo, sin transcripción'))
     : t('editor.wizard.review.blocks', { count: completeBlocks, defaultValue: 'Bloques: {{count}}' });
   const publishLabel = canPublishDirectly
     ? t('editor.wizard.publish', 'Publicar')
