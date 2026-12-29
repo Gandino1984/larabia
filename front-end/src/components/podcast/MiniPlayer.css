@@ -1,0 +1,238 @@
+/* front-end/src/components/podcast/MiniPlayer.css — mobile first
+ * What's being listened to, at the foot of the page: a near-black band whose
+ * top edge is the podcast's line, orange as far as it's been heard. Under the
+ * header (1000) and every window; over the page. */
+:root {
+  --listening-h: 0px;
+}
+:root.is-listening {
+  --listening-h: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+.mini-player {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 990;
+  height: var(--listening-h);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: #1a1a1a;
+  color: #ffffff;
+  font-family: 'Source Code Pro', monospace;
+  animation: mini-player-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes mini-player-in {
+  from { transform: translateY(100%); }
+}
+.mini-player__in {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 1240px;
+  height: 64px;
+  margin: 0 auto;
+  padding: 0 0.25rem 0 0.75rem;
+}
+.mini-player button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #c7c7c7;
+  font-family: inherit;
+  font-weight: 600;
+  text-transform: none;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.25s ease;
+}
+/* What it is, and the way back to it. */
+.mini-player .mini-player__piece {
+  flex: 1 1 0;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  height: 100%;
+  overflow: hidden;
+  color: #ffffff;
+  text-align: left;
+}
+.mini-player__piece img {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+}
+.mini-player__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.mini-player__title,
+.mini-player__where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-player__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.mini-player__where {
+  color: #c7c7c7;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.mini-player__where[role='alert'] {
+  color: #ffab91;
+}
+.mini-player__time {
+  font-variant-numeric: tabular-nums;
+}
+.mini-player .mini-player__play {
+  width: 44px;
+  height: 44px;
+  margin: 0 0.25rem;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1a1a1a;
+}
+.mini-player.is-waiting .mini-player__play svg {
+  animation: mini-player-wait 1s ease-in-out infinite alternate;
+}
+@keyframes mini-player-wait {
+  to { opacity: 0.25; }
+}
+.mini-player .mini-player__close {
+  width: 44px;
+  height: 44px;
+}
+.mini-player .mini-player__jump {
+  display: none;
+}
+
+/* Its top edge: the podcast from start to end. Its 14 px of touch are inside
+   the band, so the page above keeps its own. */
+.mini-player__line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: linear-gradient(to right, #e8622c var(--heard), rgba(255, 255, 255, 0.25) var(--heard)) top / 100% 2px no-repeat;
+  box-shadow: none;
+  appearance: none;
+  cursor: pointer;
+}
+.mini-player__line::-webkit-slider-runnable-track {
+  height: 14px;
+  background: none;
+}
+.mini-player__line::-moz-range-track {
+  height: 14px;
+  background: none;
+}
+.mini-player__line::-webkit-slider-thumb {
+  width: 2px;
+  height: 8px;
+  appearance: none;
+  border: none;
+  border-radius: 0;
+  background: #ffffff;
+  opacity: 0;
+}
+.mini-player__line::-moz-range-thumb {
+  width: 2px;
+  height: 8px;
+  border: none;
+  border-radius: 0;
+  background: #ffffff;
+  opacity: 0;
+}
+.mini-player__line:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+.mini-player__line:focus-visible::-moz-range-thumb {
+  opacity: 1;
+}
+.mini-player :is(button, input):focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+.mini-player .mini-player__play:focus-visible {
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .mini-player button:hover {
+    color: #ffffff;
+  }
+  .mini-player__piece:hover .mini-player__title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+  .mini-player .mini-player__play:hover {
+    background: #e8622c;
+    color: #ffffff;
+  }
+  .mini-player__line:hover {
+    background-size: 100% 5px;
+  }
+  .mini-player__line:hover::-webkit-slider-thumb {
+    opacity: 1;
+  }
+  .mini-player__line:hover::-moz-range-thumb {
+    opacity: 1;
+  }
+}
+@media (min-width: 700px) {
+  :root.is-listening {
+    --listening-h: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+  .mini-player__in {
+    gap: 0.5rem;
+    height: 72px;
+    padding: 0 1rem;
+  }
+  .mini-player__piece img {
+    width: 48px;
+    height: 48px;
+  }
+  .mini-player__title {
+    font-size: 1rem;
+  }
+  .mini-player__where {
+    font-size: 0.85rem;
+  }
+  .mini-player .mini-player__jump {
+    display: inline-flex;
+    gap: 0.3rem;
+    height: 44px;
+    padding: 0 0.6rem;
+    font-size: 0.85rem;
+  }
+  .mini-player .mini-player__close {
+    margin-left: 0.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-player,
+  .mini-player.is-waiting .mini-player__play svg {
+    animation: none;
+  }
+}

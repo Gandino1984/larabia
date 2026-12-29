@@ -210,7 +210,8 @@ const audiosOf = async (ids, attributes) => {
 };
 
 /** Of these articles, the ones that are a podcast: id_article →
- *  { episode, duration } (their cards, the project's list of episodes). */
+ *  { episode, duration, audioId, audio } (their cards; the lists of episodes,
+ *  where they can be listened to without opening them). */
 export async function podcastsOf(articleIds) {
     if (!articleIds.length) return new Map();
     const blocks = await article_block_model.findAll({
@@ -219,10 +220,14 @@ export async function podcastsOf(articleIds) {
     });
     const data = new Map(blocks.map((b) => [b.article_id, parsePodcast(b.podcast_data)]));
     const audios = await audiosOf([...data.values()].map((p) => p?.audioId), ["audio_id", "duration"]);
-    return new Map([...data].map(([id, p]) => [id, {
-        episode: p?.episode ?? null,
-        duration: audios.get(p?.audioId)?.duration || 0
-    }]));
+    return new Map([...data].map(([id, p]) => {
+        const audio = audios.get(p?.audioId);
+        return [id, {
+            episode: p?.episode ?? null,
+            duration: audio?.duration || 0,
+            ...(audio && { audioId: p.audioId, audio: audioUrl(p.audioId) })
+        }];
+    }));
 }
 
 /** After the daily clean-up of audios nobody uses: their rows go too. */

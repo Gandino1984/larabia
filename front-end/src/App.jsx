@@ -28,6 +28,8 @@ import ActivityProposalsPage from './components/activityProposals/ActivityPropos
 import CategorySectionPage from './components/magazine/CategorySectionPage';
 import AboutRabia from './components/magazine/AboutRabia';
 import EditorialPage from './components/editorial/EditorialPage';
+import PodcastsPage from './components/podcast/PodcastsPage';
+import MiniPlayer from './components/podcast/MiniPlayer';
 import LegalPage from './components/legal/LegalPage';
 import { LEGAL_DOCS } from './legal/legalEntity';
 import WorkshopsList from './components/workshops/WorkshopsList';
@@ -47,7 +49,7 @@ import { useAuthor } from './app_context/AuthorContext';
 import './App.css';
 
 function App() {
-  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showEditorial, showLegal, navigateToLegal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, showInfo, authorCardUser, closeAuthorCard } = useUI();
+  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showEditorial, showPodcasts, showLegal, navigateToLegal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, showInfo, authorCardUser, closeAuthorCard } = useUI();
   const { fetchArticleById, featuredLoaded } = useMagazine();
   const { authorProfiles, fetchAllProfiles, authorPhotoOf } = useAuthor();
   const { currentUser, setUser, loading: authLoading, sessionNotice, clearSessionNotice } = useAuth();
@@ -237,6 +239,7 @@ function App() {
     if (showMyGallery) return <MyGallery key={`${galleryView.tab}-${galleryView.conversationId}-${galleryView.forUser?.id_user || ''}`} />;
     if (showAbout) return <AboutRabia />;
     if (showEditorial) return <EditorialPage />;
+    if (showPodcasts) return <PodcastsPage />;
     if (showLegal) return <LegalPage />;
     if (showArticleDetail) return <ArticleDetail previewMode={isPreview} />;
     if (showArticlesList) return <ArticlesList />;
@@ -269,6 +272,7 @@ function App() {
     (showMyGallery && 'myGallery') ||
     (showAbout && 'about') ||
     (showEditorial && 'editorial') ||
+    (showPodcasts && 'podcasts') ||
     (showLegal && 'legal') ||
     (showArticleDetail && 'articleDetail') ||
     (showArticlesList && 'articlesList') ||
@@ -351,6 +355,7 @@ function App() {
       {!isPreview && <AuthorInvitationModal />}
       {!isPreview && <GalleryInvitationModal />}
       {!isPreview && <ChatPanel />}
+      {!isPreview && <MiniPlayer editing={isEditing} hidden={isFullscreen} />}
 
       {authorCardUser && (
         <UserInfoCard

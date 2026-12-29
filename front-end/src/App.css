@@ -7,6 +7,11 @@
   transition: opacity 0.5s ease-out, visibility 0.5s ease-out;
 }
 
+/* What's being listened to has the foot of the page (MiniPlayer.css). */
+.app {
+  padding-bottom: var(--listening-h, 0px);
+}
+
 /* Show content with animations after loading */
 .app.content-visible {
   opacity: 1;

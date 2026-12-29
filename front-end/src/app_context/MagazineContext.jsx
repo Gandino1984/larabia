@@ -635,6 +635,7 @@ export const MagazineProvider = ({ children }) => {
     filters,
     setFilters,
     fetchArticles,
+    fetchAllArticles,
     fetchEditorArticles,
     fetchFeaturedArticles,
     fetchProjects,

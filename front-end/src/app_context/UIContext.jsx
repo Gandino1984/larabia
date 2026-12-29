@@ -37,6 +37,8 @@ export const UIProvider = ({ children }) => {
   const [showAbout, setShowAbout] = useState(false);
   // «Editorial» (Más › Editorial): the magazine's editorials, for everyone.
   const [showEditorial, setShowEditorial] = useState(false);
+  // «Podcasts» (Más › Podcasts): the series and the rest, for everyone.
+  const [showPodcasts, setShowPodcasts] = useState(false);
   // The legal pages (components/legal/LegalPage.jsx): 'aviso' | 'privacidad' | 'cuota'.
   const [showLegal, setShowLegal] = useState(false);
   const [legalDoc, setLegalDoc] = useState('aviso');
@@ -168,6 +170,7 @@ export const UIProvider = ({ children }) => {
     setShowMyGallery(false);
     setShowAbout(false);
     setShowEditorial(false);
+    setShowPodcasts(false);
     setShowLegal(false);
     setShowAdmin(false);
     setShowWorkshopEditor(false);
@@ -186,6 +189,13 @@ export const UIProvider = ({ children }) => {
     // A convocatoria's page (its published works).
     else if (showWorkshopDetail) setPreviousView('workshopDetail');
     else if (showEditorial) setPreviousView('editorial');
+    // From here, or by the small player (MiniPlayer), that's on every page.
+    else if (showPodcasts) setPreviousView('podcasts');
+    else if (showProjectsList) setPreviousView('projectsList');
+    else if (showGallery) setPreviousView('gallery');
+    else if (showExhibition) setPreviousView('exhibition');
+    else if (showTalleres) setPreviousView('talleres');
+    else if (showMicroPerfiles) setPreviousView('microperfiles');
     // A preview from Admin › Pendientes.
     else if (showAdmin) setPreviousView('admin');
     resetAllViews();
@@ -254,6 +264,21 @@ export const UIProvider = ({ children }) => {
       case 'editorial':
         navigateToEditorial();
         break;
+      case 'podcasts':
+        navigateToPodcasts();
+        break;
+      case 'projectsList':
+        navigateToProjectsList();
+        break;
+      case 'gallery':
+        navigateToGallery();
+        break;
+      case 'talleres':
+        navigateToTalleres();
+        break;
+      case 'microperfiles':
+        navigateToMicroPerfiles();
+        break;
       case 'admin':
         navigateToAdmin(adminTab);
         break;
@@ -291,6 +316,16 @@ export const UIProvider = ({ children }) => {
     setEditorInitialView('wizard');
     setEditorReturnTo('project');
     setEditorPreset({ podcast: project.id_project });
+    setShowEditor(true);
+  };
+
+  // «Subir un podcast» («Podcasts»): the same, with no series chosen.
+  const navigateToNewPodcast = () => {
+    resetAllViews();
+    setOpenEditorToEdit(false);
+    setEditorInitialView('wizard');
+    setEditorReturnTo('podcasts');
+    setEditorPreset({ podcast: 'alone' });
     setShowEditor(true);
   };
 
@@ -394,6 +429,7 @@ export const UIProvider = ({ children }) => {
       showOpenMic ? 'openmic' :
       showActivityProposals ? 'activityProposals' :
       showMicroPerfiles ? 'microperfiles' :
+      showPodcasts ? 'podcasts' :
       'home';
     setProjectBackView(origin);
     setPreviousView('home');
@@ -424,6 +460,7 @@ export const UIProvider = ({ children }) => {
       case 'openmic': setShowOpenMic(true); break;
       case 'activityProposals': setShowActivityProposals(true); break;
       case 'microperfiles': setShowMicroPerfiles(true); break;
+      case 'podcasts': setShowPodcasts(true); break;
       case 'home':
       default: setShowHome(true); break;
     }
@@ -510,6 +547,12 @@ export const UIProvider = ({ children }) => {
     setPreviousView('home');
     resetAllViews();
     setShowEditorial(true);
+  };
+
+  const navigateToPodcasts = () => {
+    setPreviousView('home');
+    resetAllViews();
+    setShowPodcasts(true);
   };
 
   const navigateToLegal = (doc = 'aviso') => {
@@ -667,6 +710,9 @@ export const UIProvider = ({ children }) => {
     showEditorial,
     navigateToEditorial,
     navigateToEditorialEditor,
+    showPodcasts,
+    navigateToPodcasts,
+    navigateToNewPodcast,
     editorPreset,
     setEditorPreset,
     showLegal,

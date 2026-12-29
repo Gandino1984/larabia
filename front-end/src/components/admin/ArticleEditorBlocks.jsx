@@ -97,7 +97,7 @@ function ArticleEditorBlocks() {
     showSuccess, showError, showInfo, navigateToHome, navigateToArticlesList, navigateToArticle, showEditor,
     openEditorToEdit, setOpenEditorToEdit, editorInitialView, editorReturnTo,
     editorProjectToEdit, setEditorProjectToEdit, returnToProjectDetail,
-    editorPreset, setEditorPreset, navigateToEditorial
+    editorPreset, setEditorPreset, navigateToEditorial, navigateToPodcasts
   } = useUI();
   const { t } = useTranslation();
 
@@ -202,13 +202,15 @@ function ArticleEditorBlocks() {
   }, [showEditor, editorPreset, openEditorToEdit]);
 
   // «Añadir un episodio» (a podcast's project): one that starts as a podcast,
-  // in that project.
+  // in that project. «Subir un podcast» («Podcasts»): one with none chosen.
   useEffect(() => {
     if (!showEditor || !editorPreset?.podcast || openEditorToEdit) return;
     resetForm();
     selectPodcast();
-    setProjectMode('existing');
-    setFormData(prev => ({ ...prev, project_id: editorPreset.podcast }));
+    if (editorPreset.podcast !== 'alone') {
+      setProjectMode('existing');
+      setFormData(prev => ({ ...prev, project_id: editorPreset.podcast }));
+    }
     setView('wizard');
     setEditorPreset(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1111,6 +1113,7 @@ function ArticleEditorBlocks() {
     if (editorReturnTo === 'articlesList') navigateToArticlesList();
     else if (editorReturnTo === 'project') returnToProjectDetail();
     else if (editorReturnTo === 'editorial') navigateToEditorial();
+    else if (editorReturnTo === 'podcasts') navigateToPodcasts();
     else navigateToHome();
   };
 

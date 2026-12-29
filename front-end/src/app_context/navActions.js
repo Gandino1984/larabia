@@ -19,6 +19,7 @@ const SECTION_NAV = {
   proposals: 'navigateToActivityProposals',
   about: 'navigateToAbout',
   editorial: 'navigateToEditorial',
+  podcasts: 'navigateToPodcasts',
   projects: 'navigateToProjectsList'
 };
 

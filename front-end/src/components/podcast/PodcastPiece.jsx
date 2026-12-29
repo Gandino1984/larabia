@@ -8,7 +8,7 @@ import PodcastPlayer from './PodcastPlayer';
 import PodcastTranscript from './PodcastTranscript';
 import { audioSrc, parsePodcast } from './podcastData';
 
-export default function PodcastPiece({ block, title, artist, artwork }) {
+export default function PodcastPiece({ block, article, title, artist, artwork }) {
   const { t } = useTranslation();
   const player = useRef(null);
   const [at, setAt] = useState({ time: 0, playing: false });
@@ -22,6 +22,7 @@ export default function PodcastPiece({ block, title, artist, artwork }) {
         src={audioSrc(audio.audioUrl)}
         duration={audio.duration}
         peaks={audio.peaks}
+        article={article}
         title={title}
         artist={artist}
         artwork={artwork}

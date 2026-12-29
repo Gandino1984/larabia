@@ -463,6 +463,7 @@ function ArticleDetail({ previewMode = false }) {
                           <Suspense fallback={<div className="article-detail-podcast-space" />}>
                             <PodcastPiece
                               block={block}
+                              article={selectedArticle}
                               title={articleTitle(selectedArticle, readLang)}
                               artist={selectedArticle.authors?.map((a) => a.name_user).join(', ') || selectedArticle.author_name}
                               artwork={getCoverImageUrl()}

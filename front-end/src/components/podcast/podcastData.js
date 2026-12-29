@@ -54,10 +54,36 @@ export function podcastLine(article, t) {
   ].filter(Boolean).join(' · ');
 }
 
+/** Who made it, in a line. */
+export const whoMade = (article) => (
+  article?.authors?.length ? article.authors.map((a) => a.name_user).join(', ') : article?.author_name) || '';
+
 /** A series in order: by its numbers; the ones without, as they came. */
 export const inOrder = (articles) => [...articles].sort((a, b) => (
   (a.podcast?.episode ?? Infinity) - (b.podcast?.episode ?? Infinity) || a.id_article - b.id_article
 ) || 0);
+
+/**
+ * What «Podcasts» shows of the published ones: the newest, large; then each
+ * series (the one that moved last, first), and the ones that are in none. One
+ * that stands alone isn't said twice.
+ */
+export function podcastShelves(articles, projects = []) {
+  const when = (a) => new Date(a.date_published || 0).getTime();
+  const all = articles.filter((a) => a.podcast && a.status_article === 'published')
+    .sort((a, b) => when(b) - when(a) || b.id_article - a.id_article);
+  const byProject = new Map();
+  for (const a of all) if (a.project_id) byProject.set(a.project_id, [...(byProject.get(a.project_id) || []), a]);
+  const series = [];
+  const inSeries = new Set();
+  for (const [id, episodes] of byProject) {
+    const project = projects.find((p) => p.id_project === id) || null;
+    if (episodes.length < 2 && project?.format_project !== 'podcast') continue;
+    episodes.forEach((a) => inSeries.add(a.id_article));
+    if (episodes.length > 1 || episodes[0] !== all[0]) series.push({ id, project, episodes });
+  }
+  return { latest: all[0] || null, series, loose: all.filter((a, i) => i > 0 && !inSeries.has(a.id_article)) };
+}
 
 // ---- The server ----
 // Who's asking (axiosConfig.js only says it by itself on writes): the

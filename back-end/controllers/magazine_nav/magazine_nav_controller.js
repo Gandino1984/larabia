@@ -17,7 +17,7 @@ const ACTION_TYPES = new Set(['section', 'modal', 'url', 'article', 'project', '
 // navActions.js) — every one of them, or saving the menu would drop buttons.
 const SECTIONS = new Set([
     'home', 'articles', 'authors', 'openmic', 'humor', 'projects',
-    'microperfiles', 'talleres', 'gallery', 'proposals', 'about', 'editorial'
+    'microperfiles', 'talleres', 'gallery', 'proposals', 'about', 'editorial', 'podcasts'
 ]);
 const MODALS = new Set(['contact', 'newsletter', 'recommendations', 'report']);
 const ROLES = new Set(['all', 'account', 'editor', 'admin', 'super_admin']);
