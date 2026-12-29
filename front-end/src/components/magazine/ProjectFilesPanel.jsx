@@ -4,12 +4,14 @@
 // super admins (the button that opens it is gated in ProjectDetail, and the
 // manifest endpoint re-checks the role). Lists the project's cover, and each
 // article's cover, text and media blocks (images, audio, video embeds), each
-// with its own download action. Readers never see this.
+// with its own download action. Readers never see this. Other people's drafts
+// aren't in it (only super admins get everything): the panel says so.
 import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Download, FileText, Image as ImageIcon, Music, Video, Loader, Package } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import axiosInstance from '../../utils/axiosConfig';
+import { useAuth } from '../../app_context/AuthContext';
 import './ProjectFilesPanel.css';
 
 const TYPE_META = {
@@ -30,6 +32,7 @@ function fileLabel(file, t) {
 
 function ProjectFilesPanel({ projectId, projectTitle, userId, onClose }) {
   const { t } = useTranslation();
+  const { isSuperAdmin } = useAuth();
   const [state, setState] = useState({ loading: true, error: '', files: [] });
 
   // The backend authenticates gated requests with the x-user-id header; without
@@ -135,6 +138,10 @@ function ProjectFilesPanel({ projectId, projectTitle, userId, onClose }) {
             <div className="project-files-status">
               <p>{state.error}</p>
             </div>
+          )}
+
+          {!state.loading && !state.error && !isSuperAdmin && (
+            <p className="project-files-scope">{t('project.files.scope', 'Aquí está lo que ya se ha publicado y lo que firmas tú. Los borradores de otras personas no aparecen.')}</p>
           )}
 
           {!state.loading && !state.error && state.files.length === 0 && (

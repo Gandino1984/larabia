@@ -510,7 +510,8 @@ async function getPending(req, res) {
     }
 }
 
-// Editors / admins / super admins: list a project's downloadable files.
+// Editors / admins / super admins: list a project's downloadable files (of what
+// they can read: other people's drafts, only super admins).
 async function getProjectFiles(req, res) {
     try {
         const { id_project } = req.params;
@@ -525,7 +526,7 @@ async function getProjectFiles(req, res) {
         if (!ctx.canCreateContent) {
             return res.status(403).json({ error: 'No tienes permiso para descargar los archivos del proyecto' });
         }
-        const { error, data } = await magazineProjectController.buildFilesManifest(id_project);
+        const { error, data } = await magazineProjectController.buildFilesManifest(id_project, ctx);
         if (error) return res.status(404).json({ error });
         res.json({ error: null, data });
     } catch (err) {

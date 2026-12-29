@@ -13,6 +13,7 @@
 //   from another device or by a super admin). App.jsx shows the notice.
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axiosInstance, { SESSION_ENDED_EVENT } from '../utils/axiosConfig';
+import articleSignedBy from '../utils/articleSignedBy';
 
 const AuthContext = createContext();
 
@@ -114,15 +115,9 @@ export const AuthProvider = ({ children }) => {
     setSessionNotice(null);
   };
 
-  // Returns true if the current user is listed as an author of the given article.
-  // Checks both the multi-author `authors` array and the legacy `author_id` field.
-  const isArticleAuthor = (article) => {
-    if (!currentUser || !article) return false;
-    const authors = article.authors || [];
-    if (authors.some(a => a.id_user === currentUser.id_user)) return true;
-    if (article.author_id && article.author_id === currentUser.id_user) return true;
-    return false;
-  };
+  // Returns true if the current user is listed as an author of the given article:
+  // the `authors` array, or the older `author_id` when there's none.
+  const isArticleAuthor = (article) => !!currentUser && articleSignedBy(article).includes(currentUser.id_user);
 
   // Coerce 1/true into a real boolean — Sequelize returns booleans inconsistently.
   const flag = (v) => v === true || v === 1;
@@ -131,6 +126,10 @@ export const AuthProvider = ({ children }) => {
   const isSuperAdmin = flag(currentUser?.is_super_admin);
   const isPremiumReader = flag(currentUser?.is_premium_reader);
   const isArtist = flag(currentUser?.is_artist);
+  // Signed by several, all of them edit it; deleting it (or taking someone
+  // else's name off) is for whoever signs it first and the super admins
+  // (back-end utils/ownership.js).
+  const canDeleteArticle = (article) => isSuperAdmin || (!!currentUser && articleSignedBy(article)[0] === currentUser.id_user);
   // The association's presidency (back-end utils/review.js): a super admin.
   const isPresident = isSuperAdmin && flag(currentUser?.is_president);
 
@@ -158,7 +157,8 @@ export const AuthProvider = ({ children }) => {
     // A profile in Autoras/es: the team, and the Galería's visual artists
     // (who publish no articles but hang an exhibition).
     canHaveAuthorProfile: isEditor || isAdmin || isSuperAdmin || isArtist,
-    isArticleAuthor
+    isArticleAuthor,
+    canDeleteArticle
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

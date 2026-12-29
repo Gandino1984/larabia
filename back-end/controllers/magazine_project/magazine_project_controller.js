@@ -9,6 +9,7 @@ import mysql from 'mysql2/promise';
 import { normalizeSections, sectionsUpdate, sectionsOnApproval } from '../../utils/sections.js';
 import * as review from '../../utils/review.js';
 import { parsePodcast } from '../podcast/podcast_store.js';
+import { canReadArticle } from '../magazine_article/magazine_article_controller.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -1065,7 +1066,9 @@ async function setSections(id_project, sections) {
 }
 
 // Build the downloadable-files manifest for a project: its cover plus every
-// article's cover, text and media blocks (images, audio, video embeds).
+// article's cover, text and media blocks (images, audio, video embeds) — of
+// the articles whoever asks can read: what's published and what they sign;
+// everything, a super admin. Other people's drafts aren't there.
 function slugify(s) {
     return (s || 'archivo')
         .toString()
@@ -1076,15 +1079,22 @@ function slugify(s) {
         .slice(0, 60) || 'archivo';
 }
 
-async function buildFilesManifest(id_project) {
+async function buildFilesManifest(id_project, roleCtx = EMPTY_ROLE_CTX) {
     try {
         const project = await magazine_project_model.findByPk(id_project, {
-            attributes: ['id_project', 'title_project', 'cover_image_project']
+            attributes: ['id_project', 'title_project', 'cover_image_project', 'status_project', 'active_project', 'author_id']
         });
-        if (!project) return { error: 'Proyecto no encontrado' };
+        if (!(await canReadProject(project, roleCtx))) return { error: 'Proyecto no encontrado' };
+
+        const inProject = await magazine_article_model.findAll({
+            where: { project_id: id_project, active_article: true },
+            attributes: ['id_article', 'status_article', 'active_article', 'is_premium']
+        });
+        const readable = [];
+        for (const a of inProject) if (await canReadArticle(a, roleCtx)) readable.push(a.id_article);
 
         const articles = await magazine_article_model.findAll({
-            where: { project_id: id_project },
+            where: { id_article: readable },
             attributes: ['id_article', 'title_article', 'cover_image_article', 'content_article'],
             include: [{ model: article_block_model, as: 'blocks' }],
             order: [

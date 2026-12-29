@@ -281,10 +281,26 @@ export const MagazineProvider = ({ children }) => {
       }
     } catch (err) {
       console.error('Error deleting article:', err);
-      showError(i18n.t('messages.error.deleteArticle', 'Error al eliminar el artículo'));
-      return { error: i18n.t('messages.error.deleteArticle', 'Error al eliminar el artículo') };
+      const msg = err.response?.data?.error || i18n.t('messages.error.deleteArticle', 'Error al eliminar el artículo');
+      showError(msg);
+      return { error: msg };
     }
   }, [fetchArticles, fetchEditorArticles, fetchAllArticles, selectedArticle, showSuccess, showError, currentUser]);
+
+  // One of several authors takes their own name off.
+  const stopSigning = useCallback(async (id_article) => {
+    try {
+      const res = await axiosInstance.post(`/magazine-article/stop-signing/${id_article}`, {}, { headers: { 'x-user-id': currentUser?.id_user } });
+      showSuccess(res.data.success);
+      await Promise.all([fetchArticles(), fetchEditorArticles(), fetchAllArticles()]);
+      return { success: true, data: res.data.data };
+    } catch (err) {
+      console.error('Error taking the name off:', err);
+      const msg = err.response?.data?.error || i18n.t('messages.error.updateArticle', 'Error al actualizar el artículo');
+      showError(msg);
+      return { error: msg };
+    }
+  }, [currentUser, fetchArticles, fetchEditorArticles, fetchAllArticles, showSuccess, showError]);
 
   // Upload cover image
   const uploadCoverImage = useCallback(async (id_article, imageFile) => {
@@ -645,6 +661,7 @@ export const MagazineProvider = ({ children }) => {
     createArticle,
     updateArticle,
     deleteArticle,
+    stopSigning,
     uploadCoverImage,
     setSelectedArticle,
     inviteCoAuthor,

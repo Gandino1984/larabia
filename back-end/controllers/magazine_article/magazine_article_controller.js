@@ -19,6 +19,7 @@ import { isEditorial, EDITORIAL, notEditorial } from '../../utils/editorialRevie
 import * as review from '../../utils/review.js';
 import { findRelated } from '../../utils/relatedArticles.js';
 import { isArticleAuthor } from '../../utils/ownership.js';
+import { setArticleAuthors, tellNewAuthors, forgetAuthorNotices } from '../../utils/articleAuthors.js';
 import { withPanelSizes } from '../../utils/imageSize.js';
 import { podcastsOf, transcriptOf, parsePodcast, withPodcasts } from '../podcast/podcast_store.js';
 import podcast_audio_model from '../../models/podcast_audio_model.js';
@@ -724,17 +725,11 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
 
         const article = await magazine_article_model.create(fields);
 
-        // Handle multi-author system
-        if (articleData.authors && Array.isArray(articleData.authors) && articleData.authors.length > 0) {
-            const authorPromises = articleData.authors.map((authorId, index) => {
-                return article_author_model.create({
-                    article_id: article.id_article,
-                    user_id: authorId,
-                    author_order: index
-                });
-            });
-            await Promise.all(authorPromises);
-            console.log(`✅ ${articleData.authors.length} autores asociados al artículo`);
+        // Who signs it (utils/articleAuthors.js); the others hear of it.
+        if (Array.isArray(articleData.authors) && articleData.authors.length > 0) {
+            const { after } = await setArticleAuthors(article.id_article, articleData.authors);
+            await article.reload();
+            await tellNewAuthors(article.id_article, after, roleCtx.userId);
         }
 
         console.log("✅ Artículo creado:", {
@@ -764,7 +759,9 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
     }
 }
 
-async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX) {
+/** `manages`: they sign it first or are a super admin; a co-author's `authors`
+ *  only adds people (utils/articleAuthors.js). */
+async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manages = true } = {}) {
     try {
         const article = await magazine_article_model.findByPk(id_article);
 
@@ -802,23 +799,12 @@ async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX) {
 
         await article.update(articleData);
 
-        // Handle multi-author system update
-        if (articleData.authors && Array.isArray(articleData.authors)) {
-            // Remove existing author associations
-            await article_author_model.destroy({ where: { article_id: id_article } });
-
-            // Create new author associations
-            if (articleData.authors.length > 0) {
-                const authorPromises = articleData.authors.map((authorId, index) => {
-                    return article_author_model.create({
-                        article_id: id_article,
-                        user_id: authorId,
-                        author_order: index
-                    });
-                });
-                await Promise.all(authorPromises);
-                console.log(`✅ ${articleData.authors.length} autores actualizados para el artículo`);
-            }
+        // Who signs it: the new ones hear of it, and the notice of those who
+        // don't any more goes.
+        if (Array.isArray(articleData.authors)) {
+            const { added, removed } = await setArticleAuthors(id_article, articleData.authors, { manages });
+            await forgetAuthorNotices(id_article, removed);
+            await tellNewAuthors(id_article, added, roleCtx.userId);
         }
 
         // Reload article with authors and project title to return complete data
@@ -909,6 +895,7 @@ async function removeById(id_article) {
 
         // Delete article (cascade will delete blocks automatically)
         await article.destroy();
+        await forgetAuthorNotices(id_article);
         console.log("✅ Artículo eliminado de la base de datos (CASCADE: bloques también eliminados)");
 
         const deletionSummary = [

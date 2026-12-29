@@ -36,6 +36,9 @@
 //  - bug-report:  super admins — someone reported an error on the web
 //    («Reportar un error»; PendingReviewContext, refreshed every minute);
 //    until it's marked seen or fixed in Admin › Errores, which it opens.
+//  - co-author:  someone added the user to the names an article is signed with
+//    (left by the server: back-end utils/articleAuthors.js); it opens that
+//    article in the creator — once published, its page.
 //  - gallery-comment / gallery-like:  readers' new comments on the artist's
 //    illustrations and likes on their illustrations and obras, one per
 //    illustration / obra (GalleryContext feed.activity; until the bell is
@@ -85,7 +88,7 @@ export const NotificationProvider = ({ children }) => {
   const { t } = useTranslation();
   const { currentUser, canHaveAuthorProfile } = useAuth();
   const { authorProfiles, fetchAllProfiles } = useAuthor();
-  const { navigateToAuthorEditor, navigateToArticle, navigateToProjectDetail, navigateToWorkshopDetail, navigateToMyGallery, navigateToExhibition, navigateToAdmin, navigateToWorkshopEditor, navigateToActivityProposals } = useUI();
+  const { navigateToAuthorEditor, navigateToArticle, navigateToProjectDetail, navigateToWorkshopDetail, navigateToMyGallery, navigateToExhibition, navigateToAdmin, navigateToWorkshopEditor, navigateToActivityProposals, navigateToEditorForEdit, showInfo } = useUI();
   const {
     invitationFeed, respondToWorkshopInvitation, markInvitationResponsesSeen, setSelectedWorkshop,
     respondExtraSpot, markSpotAnswersSeen, markContestReviewsSeen, fetchWorkshopById
@@ -246,6 +249,18 @@ export const NotificationProvider = ({ children }) => {
         if (r?.success) navigateToArticle();
         break;
       }
+      // Someone added them to its authors: a draft (or in review), in the creator.
+      case 'article-edit': {
+        let article = null;
+        try {
+          article = (await axiosInstance.get(`/magazine-article/by-id/${target.id}`, userHeaders || {})).data?.data;
+        } catch { /* it was deleted, or they don't sign it any more */ }
+        if (!article) { showInfo(t('notifications.coAuthor.gone', 'Ya no firmas esta publicación o se ha eliminado.')); break; }
+        setSelectedArticle(article);
+        if (article.status_article === 'published') navigateToArticle();
+        else navigateToEditorForEdit();
+        break;
+      }
       case 'project': {
         try {
           const res = await axiosInstance.get(`/magazine-project/by-id/${target.id}`, userHeaders || {});
@@ -270,7 +285,7 @@ export const NotificationProvider = ({ children }) => {
       case 'proposals': navigateToActivityProposals(); break;
       default: break;
     }
-  }, [fetchArticleById, navigateToArticle, userHeaders, setSelectedProject, navigateToProjectDetail, fetchWorkshopById, navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyGallery, navigateToExhibition, navigateToAdmin, chat, subscription, navigateToAuthorEditor, navigateToActivityProposals]);
+  }, [fetchArticleById, setSelectedArticle, navigateToEditorForEdit, showInfo, t, navigateToArticle, userHeaders, setSelectedProject, navigateToProjectDetail, fetchWorkshopById, navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyGallery, navigateToExhibition, navigateToAdmin, chat, subscription, navigateToAuthorEditor, navigateToActivityProposals]);
 
   // Mark every current notification as seen (called when the user opens/closes
   // the bell). Only affects the time-based content notifications and the

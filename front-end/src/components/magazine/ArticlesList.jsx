@@ -65,7 +65,7 @@ function ArticlesList() {
   // Titles and excerpts in the header's language (or the original).
   const lang = i18n.language;
   const { articles, loading, fetchArticles, setSelectedArticle, deleteArticle, filters: navFilters, setFilters: setNavFilters } = useMagazine();
-  const { canCreateContent, isArticleAuthor, isSuperAdmin } = useAuth();
+  const { canCreateContent, canDeleteArticle } = useAuth();
   const { navigateToHome, navigateToArticle, getCurrentLocale, showSuccess, showError, openAuthorCard, navigateToMyPublications, articlesSection, navigateToArticlesList } = useUI();
   // A magazine section (header button such as «Internacional»): this list
   // then shows its publications — its projects above, its articles below.
@@ -277,7 +277,7 @@ function ArticlesList() {
       </div>
       <ArticleEngagementBar
         article={article}
-        onDelete={canCreateContent && (isSuperAdmin || isArticleAuthor(article)) ? (e) => handleDelete(e, article) : undefined}
+        onDelete={canCreateContent && canDeleteArticle(article) ? (e) => handleDelete(e, article) : undefined}
       />
     </article>
   );

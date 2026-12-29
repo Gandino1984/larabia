@@ -5,7 +5,8 @@ import magazine_article_model from "../../models/magazine_article_model.js";
 import article_author_invitation_model from "../../models/article_author_invitation_model.js";
 import user_model from "../../models/user_model.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin, requireOwnerOrSuperAdmin, requireCreator, positiveId } from "../../utils/authHelper.js";
-import { isArticleAuthor, signsIt } from "../../utils/ownership.js";
+import { articleAuthorIds, isArticleAuthor, signsArticleFirst, signsIt } from "../../utils/ownership.js";
+import { setArticleAuthors, forgetAuthorNotices } from "../../utils/articleAuthors.js";
 import { cleanSubtitle } from "../../utils/subtitle.js";
 import { normalizeTranslations, cleanLang } from "../../utils/translations.js";
 import { cleanTags } from '../../utils/tags.js';
@@ -29,6 +30,10 @@ function editorialFields(data, { creating = false } = {}) {
 // Only a super admin or one of its authors changes an article (sends the 403).
 const ownArticleOnly = (req, res, articleId) =>
     requireOwnerOrSuperAdmin(req, res, (user) => isArticleAuthor(articleId, user.id_user));
+
+// Signed by several: deleting it, or taking others' names off, is for whoever
+// signs it first and the super admins (utils/ownership.js).
+const NOT_FIRST = 'Solo quien firma en primer lugar o un super admin puede eliminar esta publicación';
 
 // Returns true if userId is a magazine super-admin (can edit/delete any article)
 async function isUserSuperAdmin(userId) {
@@ -299,6 +304,7 @@ async function update(req, res) {
         if (!superAdmin && !await isArticleAuthor(id_article, requestorUserId)) {
             return res.status(403).json({ error: 'No tienes permiso para editar este artículo' });
         }
+        const manages = !!superAdmin || await signsArticleFirst(id_article, requestorUserId);
         // The creator saving a draft by itself (utils/onlyDraft.js).
         if (!(await stillDraft(req, res, id_article))) return;
 
@@ -353,6 +359,15 @@ async function update(req, res) {
         if (lang_article !== undefined) updateData.lang_article = cleanLang(lang_article);
         if (translations_article !== undefined) updateData.translations_article = normalizeTranslations('article', translations_article, updateData.lang_article ?? null);
 
+        // The older author_id / author_name follow the list of authors
+        // (utils/articleAuthors.js). A co-author doesn't set them, nor takes
+        // the article out of the magazine.
+        if (!manages || Array.isArray(authors)) {
+            delete updateData.author_id;
+            delete updateData.author_name;
+        }
+        if (!manages) delete updateData.active_article;
+
         // Editorials (utils/editorialReview.js): once in review or published,
         // an article doesn't become one, nor stops being one. Editing ANY
         // article in review or published sends it (back) to review — except
@@ -367,7 +382,7 @@ async function update(req, res) {
         if (willBeEditorial) editorialFields(updateData);
 
         const callerUser = await getRequestUser(req);
-        const { error, data, success } = await magazineArticleController.update(id_article, updateData, roleSnapshot(callerUser));
+        const { error, data, success } = await magazineArticleController.update(id_article, updateData, roleSnapshot(callerUser), { manages });
 
         if (error) {
             return res.status(400).json({ error });
@@ -406,6 +421,9 @@ async function removeById(req, res) {
         if (!superAdmin && !await isArticleAuthor(id_article, requestorUserId)) {
             return res.status(403).json({ error: 'No tienes permiso para eliminar este artículo' });
         }
+        if (!superAdmin && !await signsArticleFirst(id_article, requestorUserId)) {
+            return res.status(403).json({ error: NOT_FIRST, code: 'not_first_author' });
+        }
 
         const { error, data, message } = await magazineArticleController.removeById(id_article);
 
@@ -420,6 +438,34 @@ async function removeById(req, res) {
             error: "Error al eliminar el artículo",
             details: err.message
         });
+    }
+}
+
+// Someone who signs it with others takes their own name off: they don't see it
+// any more unless it's published (a super admin still does). If they signed it
+// first, the next one does now. What was in review or published goes (back) to
+// review, as with any other change (utils/review.js).
+async function stopSigning(req, res) {
+    try {
+        const id_article = positiveId(req.params.id_article);
+        const user = await getRequestUser(req);
+        if (!user) return res.status(403).json({ error: 'Inicia sesión para continuar', code: 'login_required' });
+        const article = id_article && await magazine_article_model.findByPk(id_article, { attributes: ['id_article', 'active_article'] });
+        if (!article || !article.active_article) return res.status(404).json({ error: 'Artículo no encontrado' });
+        if (!(await articleAuthorIds(id_article)).includes(user.id_user)) {
+            return res.status(403).json({ error: 'No firmas esta publicación', code: 'not_owner' });
+        }
+        const { removed } = await setArticleAuthors(id_article, (signing) => signing.filter((id) => id !== user.id_user));
+        if (!removed.includes(user.id_user)) {
+            return res.status(400).json({ error: 'Nadie más firma esta publicación: si no la quieres, elimínala', code: 'only_author' });
+        }
+        await forgetAuthorNotices(id_article, [user.id_user]);
+        const review = await reopenAfterEdit('article', id_article, user);
+        const fresh = await magazine_article_model.findByPk(id_article, { attributes: ['id_article', 'status_article'] });
+        res.json({ error: null, success: 'Ya no firmas esta publicación', data: fresh, review });
+    } catch (err) {
+        console.error("-> magazine_article_api_controller.js - stopSigning() - Error =", err);
+        res.status(500).json({ error: "Error al actualizar el artículo" });
     }
 }
 
@@ -530,7 +576,7 @@ async function removeCoverImage(req, res) {
 async function deactivate(req, res) {
     try {
         const { id_article } = req.params;
-        if (id_article && !(await ownArticleOnly(req, res, id_article))) return;
+        if (id_article && !(await requireOwnerOrSuperAdmin(req, res, (user) => signsArticleFirst(id_article, user.id_user), NOT_FIRST))) return;
 
         if (!id_article) {
             return res.status(400).json({
@@ -846,6 +892,7 @@ export default {
     create,
     update,
     removeById,
+    stopSigning,
     mayUploadCover,
     uploadCoverImage,
     removeCoverImage,

@@ -36,7 +36,7 @@ function ArticleDetail({ previewMode = false }) {
   const { t, i18n } = useTranslation();
   const { selectedArticle, setSelectedArticle, deleteArticle, fetchBlocksByArticleId, trackArticleView } = useMagazine();
   const { navigateBack, showSuccess, showError, navigateToHome, navigateToEditorForEdit, isFullscreen, setIsFullscreen, getCurrentLocale, navigateToAuthorProfile } = useUI();
-  const { canCreateContent, isArticleAuthor, isSuperAdmin } = useAuth();
+  const { canCreateContent, isArticleAuthor, isSuperAdmin, canDeleteArticle } = useAuth();
   const { authorProfiles, fetchAllProfiles } = useAuthor();
   const { isLiked, isFavorited, toggleLike, toggleFavorite } = useEngagement();
   const [showComments, setShowComments] = useState(false);
@@ -200,15 +200,16 @@ function ArticleDetail({ previewMode = false }) {
         label: t('engagement.label.edit', 'Editar'),
         icon: <Edit size={22} />,
       },
-      {
-        key: 'delete',
-        className: 'engagement-btn--danger',
-        onClick: handleDeleteClick,
-        title: t('article.detail.deleteArticle'),
-        label: t('engagement.label.delete', 'Eliminar'),
-        icon: <Trash2 size={22} />,
-      },
     );
+    // One of several authors edits it, but doesn't delete it.
+    if (canDeleteArticle(selectedArticle)) detailActions.push({
+      key: 'delete',
+      className: 'engagement-btn--danger',
+      onClick: handleDeleteClick,
+      title: t('article.detail.deleteArticle'),
+      label: t('engagement.label.delete', 'Eliminar'),
+      icon: <Trash2 size={22} />,
+    });
   }
 
   const authorHasProfile = (author) => !!authorProfiles?.find(p => p.user_id === author.id_user);

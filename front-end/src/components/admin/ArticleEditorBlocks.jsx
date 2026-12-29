@@ -41,6 +41,7 @@ import RelatedPicker, { relatedOf } from './RelatedPicker';
 import ProjectEditor from './ProjectEditor';
 import SectionsField from './SectionsField';
 import AuthorsField from './AuthorsField';
+import articleSignedBy from '../../utils/articleSignedBy';
 import { CoverFrame, Fold, GrowingText, useCurtain, useStage } from './CineKit';
 import './ArticleEditorBlocks.css';
 import './CreatorCine.css';
@@ -67,7 +68,7 @@ const newPodcastBlock = () => ({ tempId: `pc_${Date.now()}`, block_type: 'podcas
 const isPodcastBlock = (b) => b.block_type === 'podcast';
 
 function ArticleEditorBlocks() {
-  const { currentUser, isArticleAuthor, isSuperAdmin, canPublishDirectly, canCreateContent } = useAuth();
+  const { currentUser, isArticleAuthor, isSuperAdmin, canPublishDirectly, canCreateContent, canDeleteArticle } = useAuth();
   const {
     editorArticles,
     fetchEditorArticles,
@@ -79,6 +80,7 @@ function ArticleEditorBlocks() {
     createArticle,
     updateArticle,
     deleteArticle,
+    stopSigning,
     uploadCoverImage,
     fetchBlocksByArticleId,
     createBlock,
@@ -254,8 +256,6 @@ function ArticleEditorBlocks() {
   useEffect(() => {
     if (showEditor && selectedArticle && !editingArticle && openEditorToEdit) {
       setEditingArticle(selectedArticle);
-      const authorIds = selectedArticle.authors?.map(a => a.id_user) ||
-                       (selectedArticle.author_id ? [selectedArticle.author_id] : []);
       setFormData({
         title_article: selectedArticle.title_article,
         subtitle_article: selectedArticle.subtitle_article || '',
@@ -263,7 +263,7 @@ function ArticleEditorBlocks() {
         category_article: startingCategory(selectedArticle),
         tags_article: startingTags(selectedArticle),
         related_article: relatedOf(selectedArticle),
-        authors: authorIds,
+        authors: articleSignedBy(selectedArticle),
         project_id: selectedArticle.project_id || '',
         status_article: selectedArticle.status_article,
         featured_article: selectedArticle.featured_article,
@@ -792,13 +792,17 @@ function ArticleEditorBlocks() {
     setWizardProjectCoverPreview(null);
   };
 
-  // Create the new project set up in steps 1–2 (its authors are the
-  // publication's). Returns its id.
+  // Who signs a new project: only whoever signs the publication first. The
+  // others sign the publication, not its project (a project's authors edit it
+  // and can delete it whole). Outside super admins, one signs what one
+  // creates, even if somebody else is first.
+  const newProjectSigner = (isSuperAdmin && formData.authors[0]) || currentUser?.id_user;
+
+  // Create the new project set up in steps 1–2. Returns its id.
   const createWizardProject = async (status) => {
     const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
     const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
-    const authorIds = formData.authors.length ? formData.authors : [currentUser.id_user];
-    const primary = getAuthorDetails(authorIds[0]) || currentUser;
+    const primary = getAuthorDetails(newProjectSigner) || currentUser;
     const payload = {
       title_project: wizardProject.title_project.trim(),
       subtitle_project: wizardProject.subtitle_project || '',
@@ -809,9 +813,9 @@ function ArticleEditorBlocks() {
       lang_project: mainLang, // the new project's texts are in the publication's
       translations_project: wizardProject.translations_project || null,
       status_project: status,
-      author_id: authorIds[0],
+      author_id: newProjectSigner,
       author_name: primary?.name_user || currentUser.name_user,
-      authors: authorIds.map((id, index) => ({ user_id: id, author_order: index }))
+      authors: [{ user_id: newProjectSigner, author_order: 0 }]
     };
     const response = await axiosInstance.post(`${apiUrl}/magazine-project/create`, payload, authHeader);
     const id = response.data?.data?.id_project;
@@ -874,8 +878,8 @@ function ArticleEditorBlocks() {
     paused: saving,
     hasWork: hasUnsavedNewWork(),
     // A new project isn't created while it's still being described (it's
-    // finished on step 3). And someone taking their own name off couldn't
-    // open it any more: that isn't saved until they say so.
+    // finished on step 3). And someone who doesn't sign it couldn't open it
+    // any more (taking one's own name off is handleStopSigning).
     allowed: isDraft && canCreateContent && !stepProblem(1) && !stepProblem(2)
       && (projectMode !== 'new' || (step >= 4 && !stepProblem(3)))
       && (isSuperAdmin || formData.authors.includes(currentUser?.id_user)),
@@ -883,7 +887,14 @@ function ArticleEditorBlocks() {
     createProject: () => settleNewProject('draft'),
     onSaved: (data, { created }) => {
       setEditingArticle(prev => ({ ...(prev || {}), ...data }));
-      if (created) fetchEditorArticles();
+      if (created) { fetchEditorArticles(); return null; }
+      // Someone else who signs it added or took off a name meanwhile (and
+      // whoever is here didn't touch the list): it's theirs that counts.
+      const before = articleSignedBy(editingArticle);
+      const now = articleSignedBy(data);
+      if (!now.length || now.join() === before.join() || formData.authors.join() !== before.join()) return null;
+      setFormData(prev => ({ ...prev, authors: now }));
+      return { authors: now, author_id: now[0] };
     },
     onCover: (file) => setCoverImageFile(prev => (prev === file ? null : prev)),
     onProblem: (message) => showError(message || t('autosave.failed', 'No se ha podido guardar. Se volverá a intentar en unos segundos.')),
@@ -1002,6 +1013,12 @@ function ArticleEditorBlocks() {
       // it on save. Otherwise leave it untouched (a new file is uploaded below).
       if (!coverImageFile && !coverImagePreview) {
         articleData.cover_image_article = null;
+      }
+      // Who signs it, only if it was changed here: the others who sign it may
+      // have changed it meanwhile.
+      if (editingArticle && articleSignedBy(editingArticle).join() === formData.authors.join()) {
+        delete articleData.authors;
+        delete articleData.author_id;
       }
 
       const articleResult = editingArticle
@@ -1188,11 +1205,27 @@ function ArticleEditorBlocks() {
     }
   };
 
+  // One of several authors takes their own name off (from the list, or from
+  // step 3 of the one that's open).
+  const handleStopSigning = async (article) => {
+    const inReview = article.status_article === 'pending_approval' || (article.status_article === 'published' && !canPublishDirectly);
+    const question = [
+      t('editor.leave.ask', { title: article.title_article, defaultValue: '¿Dejar de firmar «{{title}}»? Se quitará tu nombre; las demás personas que la firman la conservan.' }),
+      !isSuperAdmin && t('editor.leave.out', 'Dejará de estar en «Mis publicaciones» y ya no podrás editarla.'),
+      inReview && t('editor.leave.review', 'Tendrán que aprobarla de nuevo todos los super admins y, mientras tanto, no se verá en la revista.')
+    ].filter(Boolean).join('\n\n');
+    if (!confirm(question)) return;
+    const open = editingArticle?.id_article === article.id_article;
+    if (open && !(await mayLeave(t('editor.wizard.confirmClose', 'Tienes cambios sin guardar. ¿Cerrar el editor igualmente?')))) return;
+    const result = await stopSigning(article.id_article);
+    if (result.error || !open) return;
+    resetForm();
+    setView('mine');
+  };
+
   const handleEdit = (article) => {
     podcastUpload.cancel();
     setEditingArticle(article);
-    const authorIds = article.authors?.map(a => a.id_user) ||
-                     (article.author_id ? [article.author_id] : []);
     setFormData({
       title_article: article.title_article,
       subtitle_article: article.subtitle_article || '',
@@ -1200,7 +1233,7 @@ function ArticleEditorBlocks() {
       category_article: startingCategory(article),
       tags_article: startingTags(article),
       related_article: relatedOf(article),
-      authors: authorIds,
+      authors: articleSignedBy(article),
       project_id: article.project_id || '',
       status_article: article.status_article,
       featured_article: article.featured_article,
@@ -1278,7 +1311,10 @@ function ArticleEditorBlocks() {
     setStep(1);
   };
 
-  const getAuthorDetails = (authorId) => editors.find(e => e.id_user === authorId);
+  const getAuthorDetails = (authorId) => editors.find(e => e.id_user === authorId)
+    || editingArticle?.authors?.find(a => a.id_user === authorId);
+  // Signs it, but not first: edits it, and only adds names (AuthorsField.jsx).
+  const coAuthor = !!editingArticle?.id_article && !canDeleteArticle(editingArticle);
 
   if (!canCreateContent) {
     return (
@@ -1317,6 +1353,10 @@ function ArticleEditorBlocks() {
       : t('editor.status.draft')
   );
   const selectedProject = projects.find(p => p.id_project === parseInt(formData.project_id));
+  // It's in a project not published yet that somebody else signs (a co-author:
+  // the publication is shared, not its project): only its name is known here.
+  const othersProject = !selectedProject && formData.project_id && Number(formData.project_id) === editingArticle?.project_id
+    ? editingArticle.project_title : null;
   // A project can be managed (edited/deleted) by a super admin or by one of its
   // authors.
   const canManageProject = !!selectedProject && (
@@ -1593,6 +1633,7 @@ function ArticleEditorBlocks() {
             aria-invalid={!!fieldErrors.project_id}
           >
             <option value="">{t('editor.wizard.pickProject', 'Elige un proyecto…')}</option>
+            {othersProject && <option value={formData.project_id}>{othersProject}</option>}
             {projects.map(project => {
               const statusTag = project.status_project === 'draft'
                 ? ` · ${t('editor.status.draft')}`
@@ -1814,8 +1855,27 @@ function ArticleEditorBlocks() {
         invalid={!!fieldErrors.authors}
       >
         <p className="pub-step-hint">
-          {t('editor.wizard.authorsHint', '¿Quieres añadir colaboradoras/es? La primera persona de la lista figura como autora principal.')}
+          {coAuthor
+            ? t('editor.author.coAuthorHint', {
+              name: editingArticle?.authors?.[0]?.name_user || t('editor.author.unknownAuthor'),
+              defaultValue: 'Firmas esta publicación con otras personas: puedes editarla, añadir a alguien o dejar de firmarla. Quitar a otras personas o eliminarla es cosa de {{name}}, que firma en primer lugar, y de los super admins.'
+            })
+            : t('editor.wizard.authorsHint', '¿Quieres añadir colaboradoras/es? La primera persona de la lista figura como autora principal.')}
         </p>
+        {/* What signing it means: this publication, not its project. */}
+        {!coAuthor && (
+          <p className="pub-step-hint">
+            {t('editor.author.accessHint', 'A quien añadas le llega un aviso y puede ver y editar esta publicación, pero no el resto del proyecto. Quitar firmas o eliminarla solo puede hacerlo quien firma en primer lugar y los super admins.')}
+          </p>
+        )}
+        {projectMode === 'new' && formData.authors.length > 1 && (
+          <p className="pub-step-hint">
+            {t('editor.author.newProjectHint', {
+              name: getAuthorDetails(newProjectSigner)?.name_user || currentUser?.name_user,
+              defaultValue: 'El proyecto nuevo lo firmará solo {{name}}.'
+            })}
+          </p>
+        )}
         {isSuperAdmin && (
           <p className="pub-step-hint">
             {t('editor.author.onBehalfHint', 'Puedes publicar en nombre de alguien que aún no ha aceptado su alta en Autoras/es: añádela y la publicación saldrá con su nombre.')}
@@ -1826,6 +1886,11 @@ function ArticleEditorBlocks() {
           value={formData.authors}
           onChange={(authors) => { setFormData(prev => ({ ...prev, authors })); clearFieldError('authors'); }}
           people={editors}
+          known={editingArticle?.authors}
+          mustSign={!isSuperAdmin}
+          first={!isSuperAdmin && !coAuthor}
+          coAuthor={coAuthor}
+          onLeave={editingArticle?.id_article ? () => handleStopSigning(editingArticle) : undefined}
         />
         {fieldErrors.authors && <span className="field-error-msg" role="alert">{fieldErrors.authors}</span>}
       </Fold>
@@ -1835,7 +1900,7 @@ function ArticleEditorBlocks() {
 
   // ---- Step 2: cover, title, excerpt — written on the story's own hero ----
   const heroProject = projectMode === 'new' ? wizardProject.title_project.trim()
-    : projectMode === 'existing' ? selectedProject?.title_project : '';
+    : projectMode === 'existing' ? selectedProject?.title_project || othersProject : '';
   const stepBasics = (
     <div className="cine-hero">
       <div className="cine-in" style={{ '--i': 0 }}>{langLine(articleLangsFilled)}</div>
@@ -2061,7 +2126,7 @@ function ArticleEditorBlocks() {
   // ---- Step 5: the finished cover, and publish ---------------------------
   const reviewProjectName = projectMode === 'new'
     ? t('editor.wizard.review.newProject', { title: wizardProject.title_project || '—', defaultValue: '{{title}} (nuevo)' })
-    : selectedProject?.title_project || t('editor.project.noProject');
+    : selectedProject?.title_project || othersProject || t('editor.project.noProject');
   const reviewContent = articleContentType === 'cómic'
     ? t('editor.wizard.review.panels', { count: completeBlocks, defaultValue: 'Viñetas: {{count}}' })
     : articleContentType === 'microperfil'
@@ -2155,6 +2220,7 @@ function ArticleEditorBlocks() {
               {draftProject && status === 'draft' && ` · ${canPublishDirectly
                 ? t('autosave.projectAlongPresident', 'en borrador: se publicará, o irá a revisión, con esta publicación')
                 : t('autosave.projectAlong', 'en borrador: irá a revisión con esta publicación')}`}
+              {othersProject && ` · ${t('editor.wizard.review.othersProject', 'aún sin publicar: de eso se encarga quien lo firma')}`}
             </>
           ), 1)}
           {reviewRow(t('editor.wizard.step.typeLong', 'Tipo de contenido'), CONTENT_TYPES.find((c) => c.key === articleContentType)?.title, 3)}
@@ -2444,6 +2510,7 @@ function ArticleEditorBlocks() {
             onPreview={(article) => openPreview(article.id_article)}
             onRevert={handleRevertToDraft}
             onDelete={handleDelete}
+            onLeave={handleStopSigning}
           />
         )}
       </div>

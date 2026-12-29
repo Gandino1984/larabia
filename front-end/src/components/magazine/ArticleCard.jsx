@@ -31,7 +31,7 @@ function ArticleCard({ article, typeBadge, featuredBadge }) {
   // Title, excerpt and project in the header's language (or the original).
   const lang = i18n.language;
   const { setSelectedArticle, deleteArticle } = useMagazine();
-  const { canCreateContent, isArticleAuthor, isSuperAdmin } = useAuth();
+  const { canCreateContent, canDeleteArticle } = useAuth();
   const { navigateToArticle, showSuccess, showError, openAuthorCard } = useUI();
 
   const handleClick = () => {
@@ -156,7 +156,7 @@ function ArticleCard({ article, typeBadge, featuredBadge }) {
       {/* Engagement bar at the bottom: like / favorite / comments + views */}
       <ArticleEngagementBar
         article={article}
-        onDelete={canCreateContent && (isSuperAdmin || isArticleAuthor(article)) ? handleDelete : undefined}
+        onDelete={canCreateContent && canDeleteArticle(article) ? handleDelete : undefined}
       />
     </article>
   );

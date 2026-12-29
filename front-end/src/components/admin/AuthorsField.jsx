@@ -14,8 +14,15 @@ import { userPhotoUrl } from '../../utils/userPhoto';
 const isPending = (person) => person?.author_invite_status === 'pending';
 
 /** `value`: their ids, in order. `people`: who can sign it; `known`: others
- *  who already do and may not be on that list. */
-export default function AuthorsField({ value, onChange, people, known = [], id }) {
+ *  who already do and may not be on that list.
+ *  An article's (back-end utils/articleAuthors.js):
+ *    `first`  whoever signs it first and isn't a super admin: putting someone
+ *             else first hands that over, so it's asked;
+ *    `coAuthor`  signs it after others: only adds people (asked too: they
+ *             can't take them off afterwards);
+ *    `mustSign`  their own name isn't one more on the list: taking it off is
+ *             `onLeave` (none: a publication not saved yet, nobody to leave it to). */
+export default function AuthorsField({ value, onChange, people, known = [], id, first = false, coAuthor = false, mustSign = false, onLeave }) {
   const { t } = useTranslation();
   const { currentUser, isSuperAdmin } = useAuth();
   const { showInfo } = useUI();
@@ -36,7 +43,18 @@ export default function AuthorsField({ value, onChange, people, known = [], id }
       }));
       return;
     }
+    if (coAuthor && !window.confirm(t('editor.author.confirmAdd', {
+      name: person?.name_user,
+      defaultValue: '¿Añadir a {{name}}? Podrá ver y editar esta publicación. Después, solo quien firma en primer lugar o un super admin podrá quitar su nombre.'
+    }))) return;
     onChange([...value, userId]);
+  };
+  const putFirst = (userId) => {
+    if (first && !window.confirm(t('editor.author.confirmFirst', {
+      name: personOf(userId)?.name_user,
+      defaultValue: '¿Poner a {{name}} en primer lugar? Desde entonces será quien pueda quitar firmas o eliminar la publicación, en vez de ti.'
+    }))) return;
+    onChange([userId, ...value.filter((x) => x !== userId)]);
   };
 
   return (
@@ -44,6 +62,7 @@ export default function AuthorsField({ value, onChange, people, known = [], id }
       <div className="authors-list-compact">
         {value.map((userId, index) => {
           const person = personOf(userId);
+          const own = mustSign && userId === currentUser?.id_user;
           return (
             <div key={userId} className="author-item-compact">
               <span className="author-order">{index + 1}.</span>
@@ -55,17 +74,22 @@ export default function AuthorsField({ value, onChange, people, known = [], id }
                 <span className="author-pending-compact">{t('editor.author.pendingInvite', 'pendiente de aceptar')}</span>
               )}
               {index === 0 && <span className="first-author-badge-compact">{t('editor.author.firstBadge')}</span>}
-              {index > 0 && (
+              {index > 0 && !coAuthor && (
                 <button
                   type="button"
                   className="btn-first-author-compact"
-                  onClick={() => onChange([userId, ...value.filter((x) => x !== userId)])}
+                  onClick={() => putFirst(userId)}
                   title={t('editor.author.makeFirstTitle', 'Que firme en primer lugar')}
                 >
                   {t('editor.author.makeFirst', 'Poner primero')}
                 </button>
               )}
-              {value.length > 1 && (
+              {own && onLeave && value.length > 1 && (
+                <button type="button" className="btn-first-author-compact btn-leave-compact" onClick={onLeave}>
+                  {t('editor.leave.button', 'Dejar de firmar')}
+                </button>
+              )}
+              {value.length > 1 && !own && !coAuthor && (
                 <button
                   type="button"
                   className="btn-remove-author-compact"

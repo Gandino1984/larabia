@@ -103,7 +103,8 @@ function planOf(ses, now, force = false) {
  *   step        the creator's step
  *   newProject  its project has still to be created
  *   createProject()  creates it and leaves it chosen
- *   onSaved(data, { created })  the article as the server has it
+ *   onSaved(data, { created })  the article as the server has it; may return
+ *             fields it has taken from there (saved already, then)
  *   onCover(file)  that file is up
  *   onProblem(message)  tell the person (null: the connection failed)
  *   findDrafts()  the person's publications, as the server has them now
@@ -216,7 +217,10 @@ export default function useDraftAutosave(state) {
       current.article = fields;
       current.also = null;
       if (snapshot.noCover) current.hasCover = false;
-      if (mine()) flushSync(() => now().onSaved(answer.data.data, { created: false }));
+      if (mine()) {
+        const taken = flushSync(() => now().onSaved(answer.data.data, { created: false }));
+        if (taken) current.article = { ...fields, ...taken };
+      }
     }
 
     // 2 · The cover.

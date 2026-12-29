@@ -4,10 +4,13 @@
 // (ArticleEditorBlocks.jsx, view 'mine'). Made of the same pieces as
 // Administración (permissions/AdminKit.jsx): what was being written first,
 // then one line per publication — opening it goes on editing it, and what
-// takes it off the page (back to draft, delete) is behind «Más opciones».
+// takes it off the page (back to draft, delete) is behind «Más opciones». One
+// signed with others: any of them can stop signing it; deleting it is for
+// whoever signs it first and the super admins.
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, ExternalLink, Eye, MoreHorizontal, Plus, Search, Trash2, Undo2 } from 'lucide-react';
+import { ArrowRight, ExternalLink, Eye, MoreHorizontal, Plus, Search, Trash2, Undo2, UserMinus } from 'lucide-react';
+import { useAuth } from '../../app_context/AuthContext';
 import ArticleFilters from '../common/ArticleFilters';
 import { EMPTY_ARTICLE_FILTERS, applyArticleFilters, articleAuthors, articleDate, articleLabelNames } from '../../utils/articleFilters';
 import { localDate } from '../../utils/locale';
@@ -43,9 +46,10 @@ export function PublicationState({ of: a }) {
  *  `loaded`: the list has been asked for (an empty one is really empty). */
 function MyPublications({
   articles, loaded, current, everyone, userId, seeing, onSee,
-  onContinue, onNew, onEdit, onView, onPreview, onRevert, onDelete
+  onContinue, onNew, onEdit, onView, onPreview, onRevert, onDelete, onLeave
 }) {
   const { t } = useTranslation();
+  const { isArticleAuthor, canDeleteArticle } = useAuth();
   const { status, text, filters } = seeing;
   const see = (change) => onSee({ ...seeing, ...change });
   const [moreId, setMoreId] = useState(null);
@@ -123,9 +127,16 @@ function MyPublications({
                 {published ? t('editor.mine.revert', 'Pasar a borrador') : t('editor.mine.withdraw', 'Retirar de revisión')}
               </button>
             )}
-            <button type="button" className="adm-btn adm-btn--danger" onClick={() => onDelete(a.id_article)}>
-              <Trash2 size={16} aria-hidden="true" /> {t('common.buttons.delete', 'Eliminar')}
-            </button>
+            {a.authors?.length > 1 && isArticleAuthor(a) && (
+              <button type="button" className="adm-btn" onClick={() => onLeave(a)}>
+                <UserMinus size={16} aria-hidden="true" /> {t('editor.leave.button', 'Dejar de firmar')}
+              </button>
+            )}
+            {canDeleteArticle(a) && (
+              <button type="button" className="adm-btn adm-btn--danger" onClick={() => onDelete(a.id_article)}>
+                <Trash2 size={16} aria-hidden="true" /> {t('common.buttons.delete', 'Eliminar')}
+              </button>
+            )}
           </div>
         )}
       </li>
