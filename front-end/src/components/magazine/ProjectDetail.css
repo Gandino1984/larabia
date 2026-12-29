@@ -360,26 +360,6 @@
 .view-toggle-btn:hover { color: #ffffff; }
 .view-toggle-btn--active { color: #1a1a1a; }
 
-/* No side margins on wide screens: the arrows sit outside the card track
-   (ArticlesCarousel.css). */
-.articles-carousel-wrap { position: relative; }
-.articles-carousel {
-  display: flex;
-  gap: 1.5rem;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  padding: 0.25rem 0 1rem;
-  scrollbar-width: auto;
-  scrollbar-color: #ffffff #000000;
-}
-.articles-carousel::-webkit-scrollbar { height: 10px; }
-.articles-carousel::-webkit-scrollbar-track { background: #000; border-radius: 5px; }
-.articles-carousel::-webkit-scrollbar-thumb { background: #fff; border-radius: 5px; }
-.articles-carousel .article-card {
-  flex: 0 0 420px;
-  max-width: 85vw;
-  scroll-snap-align: start;
-}
 /* Styled like the hero slider arrows: light-gray round button, black/white on
    hover; sizes match the hero across breakpoints. */
 .carousel-arrow {
@@ -409,9 +389,6 @@
 
 @media (max-width: 768px) {
   .project-articles-toolbar .articles-view-toggle { display: none; }
-  .articles-carousel-wrap { padding: 0; }
-  .articles-carousel { flex-direction: column; overflow-x: visible; }
-  .articles-carousel .article-card { flex: none; width: 100%; max-width: none; }
   .carousel-arrow { display: none; }
 }
 
@@ -422,15 +399,6 @@
   color: #999;
   font-size: 1rem;
 }
-
-/* Mouse drag-to-scroll affordance for the carousel */
-.articles-carousel { cursor: grab; }
-.articles-carousel.is-dragging {
-  cursor: grabbing;
-  scroll-snap-type: none;
-  user-select: none;
-}
-.articles-carousel.is-dragging .article-card { pointer-events: none; }
 
 /* Desktop: make the small meta texts (type/format badges + authors label)
    larger — closer to the author-name size — and bump the description on wide. */

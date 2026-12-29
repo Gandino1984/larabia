@@ -194,6 +194,7 @@
   position: absolute;
   top: 1rem;
   left: 1rem;
+  right: 1rem;
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -220,6 +221,10 @@
   /* Allow children to shrink so long text wraps instead of overflowing. */
   min-width: 0;
 }
+/* Sideways only: squeezed in height, a text would be cut across its lines. */
+.articles-list-page .article-card-content > * {
+  flex-shrink: 0;
+}
 
 .articles-list-page .article-project-label {
   display: block;
@@ -240,14 +245,12 @@
   font-family: 'Alfa Slab One', sans-serif;
   color: #e0e0e0;
   line-height: 1.3;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  /* Let long words / unbroken strings wrap instead of overflowing the card. */
+  /* The whole title, always: on as many lines as it needs. Only long words are
+     split. */
   overflow-wrap: break-word;
   word-break: break-word;
   hyphens: auto;
+  hyphenate-limit-chars: 12 5 5;
   min-width: 0;
 }
 
@@ -279,6 +282,8 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 1rem;
+  /* At the foot: level in every card of a row. */
+  margin-top: auto;
   padding-top: 1rem;
   border-top: 1px solid #3a3a3a;
 }
@@ -297,6 +302,7 @@
 
 .articles-list-page .meta-item--authors {
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.9rem;
 }
 
@@ -434,52 +440,12 @@
 .view-toggle-btn:hover { color: #ffffff; }
 .view-toggle-btn--active { color: #1a1a1a; }
 
-/* Horizontal carousel of article cards (desktop) */
-.articles-carousel {
-  display: flex;
-  gap: 2rem;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding-left: 4px;
-  padding: 0.25rem 0 1rem;
-  scrollbar-width: auto;
-  scrollbar-color: #ffffff #000000;
-}
-.articles-carousel::-webkit-scrollbar { height: 10px; }
-.articles-carousel::-webkit-scrollbar-track { background: #000; border-radius: 5px; }
-.articles-carousel::-webkit-scrollbar-thumb { background: #fff; border-radius: 5px; }
-.articles-carousel .article-card {
-  flex: 0 0 420px;
-  max-width: 85vw;
-  scroll-snap-align: start;
-  /* All cards the same height in the horizontal reading mode. */
-  height: 500px;
-}
-
-/* Keep the fixed-height card from pushing the engagement bar out of view. */
-.articles-carousel .article-card .article-card-content {
-  overflow: hidden;
-  min-height: 0;
-}
-
-/* Mobile: everything vertical; hide the toggle, carousel collapses to a column */
+/* Mobile: everything vertical (the slider too: ArticlesCarousel.css), no toggle */
 @media (max-width: 768px) {
   /* !important because the shared .articles-view-toggle base rule is also
      declared (unconditionally) in ProjectDetail.css; depending on bundle order
      that copy can win and re-show the toggle here on phones. */
   .articles-view-toggle { display: none !important; }
-  /* Keep the column layout within the page container on phones (no full-bleed). */
-  .articles-carousel-wrap { padding: 0; width: auto; margin-left: 0; margin-right: 0; }
-  .articles-carousel {
-    flex-direction: column;
-    overflow-x: visible;
-  }
-  .articles-carousel .article-card {
-    flex: none;
-    width: 100%;
-    max-width: none;
-    height: auto;
-  }
   /* On phones the grid list scrolls vertically, so surface the pagination at
      the top as well as the bottom. */
   .pagination--top {
@@ -578,15 +544,6 @@
   transform: translateY(-50%) scale(1.1);
 }
 
-@media (min-width: 1024px) {
-  /* Three cards per view on landscape/desktop: each fills a third of the track
-     (2rem/32px gaps between them). */
-  .articles-carousel .article-card {
-    flex: 0 0 calc((100% - 64px) / 3);
-    max-width: none;
-  }
-}
-
 @media (max-width: 768px) {
   .articles-list-page .carousel-arrow { display: none; }
 }
@@ -595,15 +552,6 @@
 .articles-list-page > .btn-back-nav {
   margin: 0 0 1rem;
 }
-
-/* Mouse drag-to-scroll affordance for the carousel */
-.articles-carousel { cursor: grab; }
-.articles-carousel.is-dragging {
-  cursor: grabbing;
-  scroll-snap-type: none;
-  user-select: none;
-}
-.articles-carousel.is-dragging .article-card { pointer-events: none; }
 
 /* "Mis publicaciones" (editors+): beside the title row's view toggle. */
 .header-title-row {

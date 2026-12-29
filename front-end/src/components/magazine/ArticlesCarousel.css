@@ -1,5 +1,98 @@
-/* Article carousels (articles list + project page): the arrow buttons sit
-   outside the card track, never over the cards.
+/* Article sliders: the articles list and the project page (the workshops' one
+   shares the track and the arrows). Everything about the slider is here, so it
+   doesn't depend on which page's styles come last.
+
+   A whole number of cards per view, never half a card at the edge; and no
+   fixed height: every card is as tall as the one that needs the most, so no
+   text is cut. */
+.articles-carousel-wrap {
+  position: relative;
+}
+.articles-carousel {
+  --carousel-gap: 1.5rem;
+  --carousel-cards: 2;
+  display: flex;
+  gap: var(--carousel-gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 0.25rem 0 1rem;
+  scrollbar-width: auto;
+  scrollbar-color: #ffffff #000000;
+  /* Dragged with the mouse (useDragScroll). */
+  cursor: grab;
+}
+.articles-carousel::-webkit-scrollbar { height: 10px; }
+.articles-carousel::-webkit-scrollbar-track { background: #000; border-radius: 5px; }
+.articles-carousel::-webkit-scrollbar-thumb { background: #fff; border-radius: 5px; }
+.articles-carousel.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+.articles-carousel.is-dragging .article-card { pointer-events: none; }
+
+.articles-carousel .article-card {
+  flex: 0 0 calc((100% - (var(--carousel-cards) - 1) * var(--carousel-gap)) / var(--carousel-cards));
+  min-width: 0;
+  height: auto;
+  scroll-snap-align: start;
+}
+/* The cards with less text make up the height with their cover: no holes. */
+.articles-carousel .article-card .article-card-image {
+  flex: 1 0 auto;
+}
+.articles-carousel .article-card .article-card-image img {
+  position: absolute;
+  inset: 0;
+}
+/* With no cover, the magazine's logo: whole, on its own black. */
+.articles-carousel .article-card .article-card-image img[src$='logoFondoNegro.jpg'] {
+  object-fit: contain;
+  background: #000;
+}
+.articles-carousel .article-card .article-card-content {
+  flex: 0 0 auto;
+}
+@media (min-width: 1280px) {
+  .articles-carousel { --carousel-cards: 3; }
+}
+
+/* Phones: no slider, the cards one under another. */
+@media (max-width: 768px) {
+  .articles-carousel {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+  .articles-carousel .article-card {
+    flex: none;
+    width: 100%;
+  }
+}
+
+/* A phone on its side: wide but very low. One card per view, sideways — the
+   cover on the left, the text on the right — so it fits on the screen. */
+@media (min-width: 769px) and (max-height: 500px) {
+  .articles-carousel { --carousel-cards: 1; }
+  .articles-carousel .article-card {
+    display: grid;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+  }
+  /* The cover is as tall as the text, whatever that is. */
+  .articles-carousel .article-card .article-card-image {
+    grid-row: 1 / span 2;
+    height: 100%;
+    min-height: 0;
+  }
+  .articles-carousel .article-card .article-card-content {
+    padding: 0.9rem 1.1rem;
+  }
+  .articles-carousel .article-card .article-card-date {
+    margin-bottom: 0.4rem;
+  }
+}
+
+/* The arrow buttons sit outside the card track, never over the cards.
 
    Wide screens: the arrows live in the page's side space, a small gap away
    from the cards, and the track has no side margins. When that side space is
