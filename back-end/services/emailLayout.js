@@ -8,7 +8,8 @@
 // The logo is the one in Admin › Identidad (the light one, for dark
 // backgrounds) as a small PNG — WebP doesn't show in every mail program —
 // that travels inside the e-mail (cid:), so it's seen without downloading
-// images. If it can't be made, assets/images/email-logo.png.
+// images. If it can't be made, email-logo.png, here beside (not in assets/: on
+// the server that's a folder of uploads, outside the image).
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -29,7 +30,7 @@ let logo = { key: null, png: null, width: 0, height: 0 };
 /** The logo as an attachment of the e-mail (nodemailer), with its size. */
 export async function emailLogo(logoPath) {
   const uploaded = /^\/uploads\/[\w./-]+$/.test(String(logoPath || '')) && !logoPath.includes('..') ? path.join(ROOT, logoPath) : null;
-  for (const file of [uploaded, path.join(ROOT, 'assets/images/email-logo.png')].filter(Boolean)) {
+  for (const file of [uploaded, path.join(ROOT, 'services/email-logo.png')].filter(Boolean)) {
     try {
       const { mtimeMs } = await fs.promises.stat(file);
       const key = `${file}:${mtimeMs}`;
