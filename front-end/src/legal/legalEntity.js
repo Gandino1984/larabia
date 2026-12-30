@@ -17,10 +17,9 @@ export const LEGAL_ENTITY = {
   // the three languages (user, 2026-12-22).
   address: 'Matiko 17, 48007 Bilbao (Bizkaia)',
   // An e-mail address of the association that someone reads: the legal pages
-  // give it for questions, data-protection requests and refunds. For now the
-  // personal one of a person in charge (user, 2026-12-20): change it when
-  // the association has its own.
-  email: 'andinogerman@gmail.com',
+  // give it for questions, data-protection requests and refunds. The same
+  // account the magazine's e-mails go out from (deploy/set-email.sh).
+  email: 'larabia.aso@gmail.com',
   // e.g. «Registro General de Asociaciones del País Vasco, n.º AS/B/…» (optional).
   registry: '',
   site: 'larabiamag.com',
@@ -30,7 +29,7 @@ export const LEGAL_ENTITY = {
   // Where the server runs (privacy policy).
   hosting: 'OVHcloud',
   // Last change to the legal texts (shown on the pages).
-  updated: '2026-12-22'
+  updated: '2026-12-30'
 };
 
 export const LEGAL_DOCS = ['aviso', 'privacidad', 'cuota', 'talleres'];
