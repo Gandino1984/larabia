@@ -81,6 +81,19 @@ export function readSession(token, now = Date.now()) {
     return { uid, v, iat: payload.iat, exp: payload.exp };
 }
 
+/**
+ * Links that go out in an e-mail and work without signing in: a signature of
+ * what they're for, with the same secret (`purpose:value` can't be mistaken
+ * for a session: those are signed as «base64url.base64url»).
+ */
+export const signLink = (purpose, value) => b64url(sign(`${purpose}:${value}`));
+
+export function isLinkSignature(signature, purpose, value) {
+    const given = Buffer.from(String(signature ?? ''), 'base64url');
+    const expected = sign(`${purpose}:${value}`);
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+}
+
 /** The bearer token of a request, or null. */
 export function bearerToken(req) {
     const h = req.headers?.authorization;

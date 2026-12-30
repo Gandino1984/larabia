@@ -54,6 +54,8 @@ export const LIMITS = [
     ['/activity-proposals', rateLimit({ windowMs: 60 * MIN, max: 10, methods: ['POST'] })],
     ['/user/toggle-newsletter', rateLimit({ windowMs: 15 * MIN, max: 20 })],
     ['/user/newsletter/unsubscribe', rateLimit({ windowMs: 15 * MIN, max: 20 })],
+    ['/user/author-invitation/link', rateLimit({ windowMs: 15 * MIN, max: 30 })],
+    ['/user/invite-author', rateLimit({ windowMs: 60 * MIN, max: 60 })],
     // Comments on articles (the Galería's have their own limit).
     ['/engagement/comments', rateLimit({ windowMs: 10 * MIN, max: 20, methods: ['POST'] })],
     // The translator (a few paragraphs a request: a long article is ~20).

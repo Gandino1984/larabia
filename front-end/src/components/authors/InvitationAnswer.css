@@ -1,0 +1,167 @@
+/* front-end/src/components/authors/InvitationAnswer.css — mobile first
+   The page the e-mail of an invitation opens: the landing's look, with one
+   thing on it. */
+.invitation-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 2.5rem 1.25rem 1.5rem;
+  background: #232323;
+  color: #ffffff;
+  text-align: center;
+}
+.invitation-answer .invitation-answer__logo {
+  width: 150px;
+  animation: invitation-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.invitation-answer__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 640px;
+}
+.invitation-answer__body > * {
+  animation: invitation-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.invitation-answer__body > :nth-child(1) { animation-delay: 0.1s; }
+.invitation-answer__body > :nth-child(2) { animation-delay: 0.2s; }
+.invitation-answer__body > :nth-child(3) { animation-delay: 0.3s; }
+.invitation-answer__body > :nth-child(n + 4) { animation-delay: 0.4s; }
+@keyframes invitation-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.invitation-answer h1 {
+  margin: 0 0 1.25rem;
+  outline: none;
+  font-family: 'Alfa Slab One', serif;
+  font-size: clamp(1.8rem, 7.5vw, 3rem);
+  font-weight: 400;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.invitation-answer__hello {
+  margin: 0 0 0.75rem;
+  color: #c7c7c7;
+  font-size: 1rem;
+}
+.invitation-answer__text {
+  margin: 0 0 1rem;
+  color: #e2e2e2;
+  font-size: 1.05rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.invitation-answer__titles {
+  max-height: 30vh;
+  margin: 0 0 1rem;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+.invitation-answer__error {
+  margin: 0 0 1rem;
+  color: #ffab91;
+  line-height: 1.5;
+}
+.invitation-answer__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: 1rem;
+}
+.invitation-answer__btn {
+  min-height: 50px;
+  padding: 0.8rem 1.5rem;
+  border: var(--border-w, 1px) solid rgba(255, 255, 255, 0.6);
+  border-radius: 6px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.invitation-answer__btn.is-main {
+  border-color: var(--member-accent, #c2410c);
+  background: var(--member-accent, #c2410c);
+}
+.invitation-answer__btn:focus-visible,
+.invitation-answer__change:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+.invitation-answer__btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+@media (hover: hover) {
+  .invitation-answer__btn:hover:not(:disabled) {
+    border-color: #ffffff;
+    background: #ffffff;
+    color: #1a1a1a;
+  }
+  .invitation-answer__btn.is-main:hover:not(:disabled) {
+    border-color: var(--member-accent-strong, #9a3412);
+    background: var(--member-accent-strong, #9a3412);
+    color: #ffffff;
+  }
+}
+/* A quiet way back, not a button's label: keeps its case. */
+.invitation-answer__change {
+  min-height: 44px;
+  margin-top: 1rem;
+  padding: 0.5rem;
+  border: none;
+  background: none;
+  color: #c7c7c7;
+  font-family: inherit;
+  font-size: 0.92rem;
+  text-decoration: underline;
+  text-transform: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.invitation-answer__lang.lang-switch {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: transparent;
+}
+.invitation-answer__lang .lang-switch__btn {
+  min-height: 44px;
+  border-left-color: rgba(255, 255, 255, 0.3);
+  color: #c7c7c7;
+}
+.invitation-answer__lang .lang-switch__btn.is-active,
+.invitation-answer__lang .lang-switch__btn:hover:not(:disabled):not(.is-active),
+.invitation-answer__lang .lang-switch__btn:focus-visible {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+@media (min-width: 600px) {
+  .invitation-answer .invitation-answer__logo {
+    width: 190px;
+  }
+  .invitation-answer__actions {
+    flex-direction: row;
+    justify-content: center;
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .invitation-answer *,
+  .invitation-answer {
+    animation: none !important;
+  }
+}

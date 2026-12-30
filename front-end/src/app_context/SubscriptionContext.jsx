@@ -36,6 +36,8 @@ export const SubscriptionProvider = ({ children }) => {
   const { currentUser, isAdmin, isSuperAdmin } = useAuth();
   const { showError, showInfo } = useUI();
   const [config, setConfig] = useState({ enabled: false, public: false, prices: {} });
+  // True once the server has said whether it's open (or hasn't answered).
+  const [configReady, setConfigReady] = useState(false);
   const [mine, setMine] = useState(null);
   // True once the signed-in reader's subscription has been fetched.
   const [mineReady, setMineReady] = useState(false);
@@ -53,7 +55,8 @@ export const SubscriptionProvider = ({ children }) => {
   useEffect(() => {
     axiosInstance.get('/subscription/config')
       .then((res) => setConfig(res.data?.data || { enabled: false, prices: {} }))
-      .catch(() => setConfig({ enabled: false, prices: {} }));
+      .catch(() => setConfig({ enabled: false, prices: {} }))
+      .finally(() => setConfigReady(true));
   }, []);
 
   const loadSubscribers = useCallback(() => {
@@ -161,6 +164,7 @@ export const SubscriptionProvider = ({ children }) => {
 
   const value = {
     enabled: !!config.enabled,
+    configReady,
     canJoin,
     prices: config.prices || {},
     isSubscriber: !!mine?.active,

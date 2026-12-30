@@ -66,6 +66,9 @@ router.get('/invite-author/:id_user', authorInvitation.details);
 router.post('/invite-author/:id_user/resend', authorInvitation.resend);
 router.get('/author-invitation', authorInvitation.mine);
 router.post('/author-invitation/respond', authorInvitation.respond);
+// From the e-mail's links: no account needed, the link says who they are.
+router.get('/author-invitation/link/:token', authorInvitation.byLink);
+router.post('/author-invitation/link/:token', authorInvitation.respondByLink);
 
 // ============================================================
 // Admin: user list + role management (super-admin only)

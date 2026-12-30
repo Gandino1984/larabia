@@ -1,20 +1,23 @@
 // front-end/src/components/admin/AuthorsField.jsx
 //
 // Who signs a publication or a project: the list (the first one signs it),
-// and who else can be added. In the creator (ArticleEditorBlocks.jsx) and in
+// and who else can be added (AuthorPicker.jsx). In the creator (ArticleEditorBlocks.jsx) and in
 // the project's editor (ProjectEditor.jsx).
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { User, X } from 'lucide-react';
 import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
 import { userPhotoUrl } from '../../utils/userPhoto';
+import AuthorPicker from './AuthorPicker';
 
 // Authors a super admin signed up who haven't accepted yet: they can already
 // be credited (provisionally — if they decline, the magazine signs instead).
 const isPending = (person) => person?.author_invite_status === 'pending';
 
 /** `value`: their ids, in order. `people`: who can sign it; `known`: others
- *  who already do and may not be on that list.
+ *  who already do and may not be on that list. `publication`: its title, for
+ *  the e-mail to somebody invited from here.
  *  An article's (back-end utils/articleAuthors.js):
  *    `signed`  who signs it already, as the server has it. Anyone else on the
  *             list gets an invitation when it's saved — nobody signs without
@@ -27,22 +30,26 @@ const isPending = (person) => person?.author_invite_status === 'pending';
  *             can't take them off afterwards);
  *    `mustSign`  their own name isn't one more on the list: taking it off is
  *             `onLeave` (none: a publication not saved yet, nobody to leave it to). */
-export default function AuthorsField({ value, onChange, people, known = [], id, signed, invited = [], onCancelInvite, first = false, coAuthor = false, mustSign = false, onLeave }) {
+export default function AuthorsField({ value, onChange, people, known = [], id, signed, invited = [], onCancelInvite, first = false, coAuthor = false, mustSign = false, onLeave, publication = '' }) {
   const { t } = useTranslation();
   const { currentUser, isSuperAdmin } = useAuth();
   const { showInfo } = useUI();
-  const personOf = (userId) => people.find((p) => p.id_user === userId) || known.find((p) => p.id_user === userId);
+  // Added from here: `people` may not have them yet (just invited by e-mail).
+  const [added, setAdded] = useState([]);
+  const personOf = (userId) => people.find((p) => p.id_user === userId) || known.find((p) => p.id_user === userId) || added.find((p) => p.id_user === userId);
+  const taken = (userId) => value.includes(userId) || invited.some((i) => i.id_user === userId);
   const toAsk = (userId) => !!signed && !signed.includes(userId) && userId !== currentUser?.id_user && !isPending(personOf(userId));
   const signing = value.filter((x) => !toAsk(x));
 
-  const add = (rawId) => {
-    const userId = parseInt(rawId, 10);
-    if (!userId || value.includes(userId)) return;
-    const person = personOf(userId);
+  // `byEmail`: they've just been invited, to sign it with whoever's on the list.
+  const add = (person, { invited: byEmail = false } = {}) => {
+    const userId = person.id_user;
+    if (taken(userId)) return;
+    setAdded((prev) => [...prev, person]);
     // A super admin who is still the only author and adds someone who hasn't
     // joined yet is writing on their behalf: it goes out in that person's
     // name, not the super admin's (who can add themselves back).
-    if (isSuperAdmin && isPending(person) && value.length === 1 && value[0] === currentUser?.id_user) {
+    if (isSuperAdmin && !byEmail && isPending(person) && value.length === 1 && value[0] === currentUser?.id_user) {
       onChange([userId]);
       showInfo(t('editor.author.onBehalf', {
         name: person.name_user,
@@ -133,22 +140,13 @@ export default function AuthorsField({ value, onChange, people, known = [], id, 
           </div>
         ))}
       </div>
-      <div className="add-author-row-compact">
-        <select
-          id={id}
-          className="author-selector-compact"
-          value=""
-          onChange={(e) => add(e.target.value)}
-          aria-label={t('editor.author.add')}
-        >
-          <option value="">{t('editor.author.add')}</option>
-          {people.filter((p) => !value.includes(p.id_user) && !invited.some((i) => i.id_user === p.id_user)).map((p) => (
-            <option key={p.id_user} value={p.id_user}>
-              {isPending(p) ? `${p.name_user} · ${t('editor.author.pendingInvite', 'pendiente de aceptar')}` : p.name_user}
-            </option>
-          ))}
-        </select>
-      </div>
+      <AuthorPicker
+        id={id}
+        people={people.filter((p) => !taken(p.id_user))}
+        taken={taken}
+        publication={publication}
+        onAdd={add}
+      />
     </>
   );
 }

@@ -43,6 +43,26 @@ export async function creditsOf(userId) {
     return out;
 }
 
+// The title and state of each kind of publication, as plain fields.
+const plainOf = ({ kind, pk }, record) => {
+    const one = kind.slice(0, -1); // article | project | workshop
+    const published = one === 'workshop' ? record.review_status_workshop === 'approved' : record[`status_${one}`] === 'published';
+    return { kind: one, id: record[pk], title: record[`title_${one}`] || '', published };
+};
+
+/** What they sign, one by one: [{ kind, id, title, published }] — what still
+ *  exists and hasn't been taken out of the magazine. */
+export async function creditedIn(userId) {
+    const out = [];
+    for (const credit of CREDITS) {
+        const { kind, model, pk } = credit;
+        const active = `active_${kind.slice(0, -1)}`;
+        const records = await model.findAll({ where: { [pk]: await creditedIds(credit, userId) } });
+        out.push(...records.filter((r) => r[active] === undefined || r[active]).map((r) => plainOf(credit, r)));
+    }
+    return out;
+}
+
 /**
  * Their credits go away. A publication still signed by others keeps those;
  * one nobody else signs is signed by the magazine.

@@ -22,8 +22,8 @@ let slideInPlayed = false;
 
 function SubscribeButton({ ready = true }) {
   const { t } = useTranslation();
-  const { currentUser } = useAuth();
-  const { navigateToLogin, showInfo, showSuccess, showEditor, showWorkshopEditor, showAuthorEditor, showMyGallery, showArticleDetail, showAdmin } = useUI();
+  const { currentUser, loading: authLoading } = useAuth();
+  const { navigateToLogin, changeLanguage, showInfo, showSuccess, showEditor, showWorkshopEditor, showAuthorEditor, showMyGallery, showArticleDetail, showAdmin } = useUI();
   const subscription = useSubscription();
   const [isIn, setIsIn] = useState(slideInPlayed);
   const timerRef = useRef(null);
@@ -50,6 +50,31 @@ function SubscribeButton({ ready = true }) {
     }, 1200);
     return () => clearTimeout(timer);
   }, [ready, notice, markNoticeShown, showSuccess, showInfo, t]);
+
+  // «Quiero hacerme socia o socio» in an e-mail (?join=1&lang=…): the plan
+  // picker, after signing in if they haven't.
+  const [joinAsked, setJoinAsked] = useState(() => new URLSearchParams(window.location.search).get('join') === '1');
+  const sentToLogin = useRef(false);
+  const { configReady, canJoin, mineReady, isSubscriber, openModal } = subscription || {};
+  useEffect(() => {
+    if (!joinAsked || !ready || authLoading || !configReady) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('join')) {
+      window.history.replaceState({}, '', '/');
+      if (!currentUser && ['es', 'en', 'eu'].includes(params.get('lang'))) changeLanguage(params.get('lang'));
+    }
+    if (!currentUser && canJoin) {
+      if (sentToLogin.current) return;
+      sentToLogin.current = true;
+      showInfo(t('subscription.loginFirst', 'Inicia sesión para hacerte socio/a de la revista'));
+      navigateToLogin();
+      return;
+    }
+    if (currentUser && !mineReady) return;
+    setJoinAsked(false);
+    if (isSubscriber) showInfo(t('subscription.already', 'Ya eres socio/a de la revista. ¡Gracias!'));
+    else openModal(); // not open yet: it says so
+  }, [joinAsked, ready, authLoading, configReady, canJoin, currentUser, mineReady, isSubscriber, openModal, changeLanguage, navigateToLogin, showInfo, t]);
 
   // While it's there, the pages leave it its place (--join-clear, in the CSS).
   const isHidden = showEditor || showWorkshopEditor || showAuthorEditor || showMyGallery || showArticleDetail || showAdmin;

@@ -1,11 +1,20 @@
 // back-end/controllers/user/author_invitation_controller.js
 //
-// Authors a super admin signs up in «Autoras/es» for people who have no
-// account yet (or are only readers). Until they answer, the super admin can
-// already write their profile and credit them on publications. When they
-// sign in with that email they accept (→ editora) or decline: declining
-// hides their author profile, and the publications that credited them pass
-// to the magazine — signed «La Rabia» when nobody else signs them.
+// People a super admin invites to be authors of the magazine — from
+// «Autoras/es» or from a publication (AuthorPicker.jsx) — who have no account
+// yet, or are only readers. Until they answer, the super admin can already
+// write their profile and credit them on publications.
+//
+// They answer from the e-mail itself, without an account or signing in (two
+// links signed for them: byLink / respondByLink → InvitationAnswer.jsx), or
+// when they sign in with that address (AuthorInvitationModal.jsx):
+//   accept   → editora;
+//   decline  → their author profile is hidden, their name comes off every
+//              publication (signed «La Rabia» when nobody else signs it) and
+//              can't be used again: inviting them once more takes an explicit
+//              «again», and only sends the e-mail — they stay 'declined', so
+//              nobody can credit them, until they say yes themselves.
+// Either way whoever invited them hears of it in the bell (tellInviter).
 //
 // A new account is a Google account without a password, so the first
 // Google sign-in with that email links to it (google_oauth_controller.js).
@@ -16,12 +25,30 @@ import author_profile_model from "../../models/author_profile_model.js";
 import { getRequestUser, roleSnapshot, requireSuperAdmin } from "../../utils/authHelper.js";
 import { sanitizeUserData } from "./google_oauth_controller.js";
 import { sendAuthorInvitationEmail } from "../../services/emailService.js";
-import { passCreditsToMagazine } from "../../utils/credits.js";
+import { creditedIn, passCreditsToMagazine } from "../../utils/credits.js";
+import { isLinkSignature, signLink } from "../../utils/session.js";
+import user_notification_model from "../../models/user_notification_model.js";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const cleanName = (value) => String(value ?? '').trim().replace(/\s+/g, ' ');
 const cleanEmail = (value) => String(value ?? '').trim().toLowerCase();
+const LANGS = ['es', 'en', 'eu'];
+
+// ─── The e-mail's links ─────────────────────────────────────────────────
+// «<id>.<signature>», signed for that person and that address: a corrected
+// address leaves the old one's links useless; sending it again doesn't (any
+// of the e-mails they got lets them say no).
+const LINK = 'author-invitation';
+const linkValue = (user) => `${user.id_user}:${cleanEmail(user.email_user)}`;
+const linkToken = (user) => `${user.id_user}.${signLink(LINK, linkValue(user))}`;
+
+/** Whoever the link is for, or null: not genuine, or their account is gone. */
+async function userOfLink(token) {
+    const [, id, signature] = /^([1-9]\d{0,9})\.([\w-]{20,100})$/.exec(String(token ?? '')) || [];
+    const user = id && await user_model.findByPk(Number(id));
+    return user && user.author_invite_status && isLinkSignature(signature, LINK, linkValue(user)) ? user : null;
+}
 
 function checkEmail(email) {
     return emailRegex.test(email) && email.length <= 255;
@@ -48,9 +75,13 @@ function invitationOf(user) {
 
 // Sends the email and records when it went out (only if it did: before, the
 // profile said «Enviada» even when the email had failed).
-async function sendInvitation(user, inviter) {
+// `publication`: the title of what they're being asked to sign, if any.
+async function sendInvitation(user, inviter, { publication = '' } = {}) {
     const sent = await sendAuthorInvitationEmail(user.email_user, user.name_user, inviter?.name_user, {
-        alreadyTeam: roleSnapshot(user).canCreateContent
+        alreadyTeam: roleSnapshot(user).canCreateContent,
+        lang: LANGS.includes(user.lang_user) ? user.lang_user : null,
+        token: linkToken(user),
+        publication
     });
     if (sent) await user.update({ author_invite_email_sent_at: new Date() });
     return sent;
@@ -68,9 +99,13 @@ async function unsentInvitations() {
 }
 
 /**
- * POST /user/invite-author  { name, email }  — super admins.
- * 409 + code: 'already_team' (already an editora or above), 'already_invited',
- * 'name_taken' (another account has that name).
+ * POST /user/invite-author  { name, email, lang?, publication?, again? } —
+ * super admins. `lang`: the e-mail's (es | en | eu; theirs, if they already
+ * have an account); `publication`: the title of what they'd sign.
+ * 409 + code: 'already_team' (already an editora or above), 'already_invited'
+ * — both with their data, to add them —, 'name_taken' (another account has
+ * that name), 'declined' (they said no: their name can't be used. `again`
+ * sends them the e-mail once more, and changes nothing until they accept).
  */
 async function invite(req, res) {
     try {
@@ -79,6 +114,13 @@ async function invite(req, res) {
 
         const name = cleanName(req.body?.name);
         const email = cleanEmail(req.body?.email);
+        const lang = LANGS.includes(req.body?.lang) ? req.body.lang : null;
+        const publication = cleanName(req.body?.publication).slice(0, 200);
+        const saidNo = (person) => res.status(409).json({
+            error: `${person.name_user} respondió que no quiere participar: su nombre no se puede usar en la revista`,
+            code: 'declined',
+            data: invitationOf(person)
+        });
         if (name.length < 2 || name.length > 100) {
             return res.status(400).json({ error: 'El nombre debe tener entre 2 y 100 caracteres', code: 'invalid_name' });
         }
@@ -102,15 +144,20 @@ async function invite(req, res) {
                     data: invitationOf(user)
                 });
             }
-            // A reader, or someone who declined before: invite their account.
+            const declined = user.author_invite_status === 'declined';
+            if (declined && req.body?.again !== true) return saidNo(user);
+            // A reader: invite their account. Someone who declined stays so
+            // until they accept.
             await user.update({
-                author_invite_status: 'pending',
+                author_invite_status: declined ? 'declined' : 'pending',
+                ...(lang && !(user.google_id || user.pass_user) ? { lang_user: lang } : {}),
                 author_invited_by: admin.id_user,
                 author_invited_at: new Date(),
                 author_invite_email_sent_at: null
             });
         } else {
             const sameName = await user_model.findOne({ where: { name_user: name } });
+            if (sameName?.author_invite_status === 'declined' && !roleSnapshot(sameName).canCreateContent) return saidNo(sameName);
             if (sameName) {
                 return res.status(409).json({
                     error: `Ya hay una cuenta llamada «${name}». Usa un nombre que la distinga.`,
@@ -126,6 +173,7 @@ async function invite(req, res) {
                 email_verified: false,
                 location_user: '',
                 age_user: 18,
+                ...(lang ? { lang_user: lang } : {}),
                 author_invite_status: 'pending',
                 author_invited_by: admin.id_user,
                 author_invited_at: new Date(),
@@ -134,13 +182,15 @@ async function invite(req, res) {
             });
         }
 
-        const emailSent = await sendInvitation(user, admin);
+        const emailSent = await sendInvitation(user, admin, { publication });
         res.json({
             error: null,
             data: invitationOf(user),
             emailSent,
             success: emailSent
                 ? `Invitación enviada a ${user.email_user}`
+                : user.author_invite_status === 'declined'
+                ? 'El email de invitación no se pudo enviar'
                 : `${user.name_user} ya está en Autoras/es, pero el email de invitación no se pudo enviar`
         });
     } catch (err) {
@@ -274,6 +324,7 @@ async function mine(req, res) {
         // invitation is done (it used to stay «pending» for good).
         if (roleSnapshot(user).canCreateContent) {
             await user.update({ author_invite_status: 'accepted', email_verified: true });
+            await tellInviter(user, true, []);
             return res.json({ error: null, data: null });
         }
         const inviter = user.author_invited_by
@@ -307,26 +358,139 @@ async function respond(req, res) {
             return res.status(409).json({ error: 'No tienes ninguna invitación pendiente', code: 'no_invitation' });
         }
 
-        if (response === 'accept') {
-            await user.update({ is_editor: true, email_verified: true, author_invite_status: 'accepted' });
-            return res.json({
-                error: null,
-                data: sanitizeUserData(user),
-                success: 'Invitación aceptada: ya puedes publicar en la revista'
-            });
-        }
-
-        await user.update({ author_invite_status: 'declined' });
-        // Their profile leaves «Autoras/es»; their publications pass to the magazine.
-        await author_profile_model.update({ status_profile: 'draft' }, { where: { user_id: user.id_user } });
-        await passCreditsToMagazine(user);
-        res.json({ error: null, data: sanitizeUserData(user), success: 'Has rechazado la invitación' });
+        const settled = await settle(user, response === 'accept');
+        if (!settled) return res.status(409).json({ error: 'No tienes ninguna invitación pendiente', code: 'no_invitation' });
+        res.json({
+            error: null,
+            data: sanitizeUserData(user),
+            success: response === 'accept' ? 'Invitación aceptada: ya puedes publicar en la revista' : 'Has rechazado la invitación'
+        });
     } catch (err) {
         console.error('author_invitation_controller - respond:', err);
         res.status(500).json({ error: 'Error al responder la invitación', details: err.message });
     }
 }
 
-export { invite, details, resend, unsent, sendUnsent, mine, respond };
+/**
+ * Their answer, wherever it comes from. false: it isn't waiting for one any
+ * more (answered meanwhile, in another tab or with the other link).
+ */
+async function settle(user, accept) {
+    const from = user.author_invite_status;
+    const signedIn = !!(user.google_id || user.pass_user);
+    const change = accept
+        ? { is_editor: true, email_verified: true, author_invite_status: 'accepted' }
+        // Made editora before ever coming in: they aren't.
+        : { author_invite_status: 'declined', ...(signedIn ? {} : { is_editor: false, is_admin: false }) };
+    const [claimed] = await user_model.update(change, { where: { id_user: user.id_user, author_invite_status: from } });
+    if (!claimed) return false;
+    await user.reload();
+    let signed = [];
+    if (!accept) {
+        signed = await creditedIn(user.id_user);
+        // Their profile leaves «Autoras/es»; their publications pass to the magazine.
+        await author_profile_model.update({ status_profile: 'draft' }, { where: { user_id: user.id_user } });
+        await passCreditsToMagazine(user);
+    }
+    await tellInviter(user, accept, signed);
+    return true;
+}
 
-export default { invite, details, resend, unsent, sendUnsent, mine, respond };
+/**
+ * The bell of whoever invited them (gone: the super admins') hears the
+ * answer. A «no» says their name can't be used, and what it has come off.
+ * Never fails the request.
+ */
+async function tellInviter(user, accepted, signed) {
+    try {
+        const inviter = user.author_invited_by && await user_model.findByPk(user.author_invited_by, { attributes: ['id_user'] });
+        const to = (inviter ? [inviter] : await user_model.findAll({ where: { is_super_admin: true }, attributes: ['id_user'] }))
+            .map((u) => u.id_user).filter((id) => id !== user.id_user);
+        const notif_key = `author-answer-${user.id_user}`;
+        await user_notification_model.destroy({ where: { notif_key } });
+        const titles = signed.map((p) => `«${String(p.title || '—').slice(0, 120)}»`);
+        const said = accepted ? 'authorAccepted' : 'authorDeclined';
+        const o = {
+            name: user.name_user,
+            ...(titles.length ? { titles: titles.slice(0, 5).join(', ') + (titles.length > 5 ? '…' : '') } : {})
+        };
+        await user_notification_model.bulkCreate(to.map((user_id) => ({
+            user_id,
+            notif_key,
+            type_notification: 'author-answer',
+            payload_notification: {
+                title: { k: `notifications.${said}.title`, o },
+                message: { k: `notifications.${said}.${titles.length ? 'messageTitles' : 'message'}`, o },
+                target: { kind: 'authors' }
+            },
+            event_at: new Date()
+        })), { ignoreDuplicates: true });
+    } catch (err) {
+        console.warn('[author invitations] bell notices:', err.message);
+    }
+}
+
+// ─── From the e-mail, without signing in ────────────────────────────────
+
+/**
+ * GET /user/author-invitation/link/:token — what the page the e-mail opens
+ * says: whose invitation it is, from whom, where it stands and what they sign.
+ */
+async function byLink(req, res) {
+    try {
+        res.set('Cache-Control', 'no-store');
+        const user = await userOfLink(req.params.token);
+        if (!user) return res.status(404).json({ error: 'Este enlace no es válido', code: 'invalid_link' });
+        const inviter = user.author_invited_by
+            ? await user_model.findByPk(user.author_invited_by, { attributes: ['name_user'] })
+            : null;
+        res.json({
+            error: null,
+            data: {
+                name: user.name_user,
+                email: user.email_user,
+                status: user.author_invite_status,
+                has_signed_in: !!(user.google_id || user.pass_user),
+                inviter: inviter?.name_user || null,
+                signs: (await creditedIn(user.id_user)).map(({ title, published }) => ({ title, published }))
+            }
+        });
+    } catch (err) {
+        console.error('author_invitation_controller - byLink:', err);
+        res.status(500).json({ error: 'Error al obtener la invitación', details: err.message });
+    }
+}
+
+/**
+ * POST /user/author-invitation/link/:token  { response: 'accept' | 'decline' }
+ * They can change their mind with the same links: a «no» into a «yes»
+ * whenever they want; a «yes» into a «no» until they've signed in (from then
+ * on they're in the team, with work of their own: 409 'in_team').
+ * The page asks first — some mail programs open every link by themselves.
+ */
+async function respondByLink(req, res) {
+    try {
+        const user = await userOfLink(req.params.token);
+        if (!user) return res.status(404).json({ error: 'Este enlace no es válido', code: 'invalid_link' });
+        const response = req.body?.response;
+        if (response !== 'accept' && response !== 'decline') {
+            return res.status(400).json({ error: "La respuesta debe ser 'accept' o 'decline'" });
+        }
+        const accept = response === 'accept';
+        const answered = accept ? 'accepted' : 'declined';
+        if (user.author_invite_status !== answered) {
+            if (!accept && user.author_invite_status === 'accepted' && (user.google_id || user.pass_user)) {
+                return res.status(409).json({ error: 'Ya formas parte del equipo de la revista. Si quieres dejarlo, escríbenos.', code: 'in_team' });
+            }
+            if (!await settle(user, accept)) await user.reload();
+        }
+        res.json({ error: null, data: { status: user.author_invite_status } });
+    } catch (err) {
+        console.error('author_invitation_controller - respondByLink:', err);
+        res.status(500).json({ error: 'Error al responder la invitación', details: err.message });
+    }
+}
+
+export { invite, details, resend, unsent, sendUnsent, mine, respond, byLink, respondByLink };
+
+export default { invite, details, resend, unsent, sendUnsent, mine, respond, byLink, respondByLink };

@@ -3,22 +3,23 @@ import crypto from 'crypto';
 import dotenv from 'dotenv';
 import config from '../config/environment.js';
 import magazine_metadata_model from '../models/magazine_metadata_model.js';
+import { about, box, buttons, emailLogo, esc, line, p, page, subtitle, title as heading } from './emailLayout.js';
+
+// Every e-mail the magazine sends. How they look — the logo at the top, never
+// the magazine's name written instead — is in emailLayout.js; all of them go
+// out through deliver().
 
 // What labels an article in an e-mail: its category (unless «general») and its
 // tags — or the magazine's name.
-const emailLabels = (article) => {
+const emailLabels = (article, BRAND) => {
   const category = article.category_article && article.category_article !== 'general'
     ? [article.category_article === 'terrenito en pluton' ? 'Espacio abierto' : article.category_article]
     : [];
   const tags = Array.isArray(article.tags_article) ? article.tags_article : [];
-  const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return [...new Set([...category, ...tags])].map(escape).join(' · ') || BRAND;
+  return [...new Set([...category, ...tags])].map(esc).join(' · ') || esc(BRAND);
 };
 
 dotenv.config();
-
-const BRAND_COLOR = '#111';
-const ACCENT_COLOR = '#9747ff';
 
 /**
  * Resolve the current magazine identity for email rendering.
@@ -50,19 +51,6 @@ async function getBrand() {
     };
 }
 
-/**
- * Email clients only honor absolute URLs. Stored paths can be either:
- *   - "/uploads/..." (back-end, served by express.static) → prefix with API URL
- *   - "/Foo.png"    (front-end public/ default seed)      → prefix with frontend URL
- *   - "http(s)://"  (external)                             → use as-is
- */
-function absolutizeLogoUrl(value) {
-    if (!value) return null;
-    if (value.startsWith('http://') || value.startsWith('https://')) return value;
-    if (value.startsWith('/uploads/')) return `${config.urls.api}${value}`;
-    return `${config.urls.frontend}${value}`;
-}
-
 const createTransporter = () => {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
     console.error('ERROR: Email credentials are missing!');
@@ -84,56 +72,53 @@ const createTransporter = () => {
   });
 };
 
+/**
+ * Sends one e-mail in the magazine's layout; `content` is its HTML
+ * (emailLayout.js), `text` the plain version (an HTML-only e-mail is likelier
+ * to end up in spam). Replies go to `replyTo` — the magazine, unless told
+ * otherwise. false: it couldn't go out, or the server refused the address.
+ */
+const deliver = async ({ kind, to, subject, content, text, lang = 'es', foot = '', replyTo = null, extra = {} }) => {
+  const brand = await getBrand();
+  const logo = await emailLogo(brand.logo_light);
+  const info = await createTransporter().sendMail({
+    from: `"${brand.name}" <${process.env.EMAIL_USER}>`,
+    to,
+    replyTo: replyTo || process.env.CONTACT_EMAIL || process.env.EMAIL_USER,
+    subject,
+    text,
+    html: page({ lang, brand, magazineUrl: config.urls.frontend, size: logo, content, foot }),
+    ...(logo.attachment ? { attachments: [logo.attachment] } : {}),
+    ...extra
+  });
+  if (info?.rejected?.length) {
+    console.error(`${kind} email rejected by the server:`, info.response);
+    return false;
+  }
+  console.log(`${kind} email sent:`, info?.messageId, info?.response);
+  return true;
+};
+
 export const generateVerificationToken = () => crypto.randomBytes(32).toString('hex');
 
-const baseStyles = `
-  body { font-family: 'Montserrat', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
-  .container { background-color: #f8f9fa; border-radius: 10px; padding: 30px; margin-top: 20px; }
-  .header { text-align: center; color: ${ACCENT_COLOR}; font-size: 28px; font-weight: bold; margin-bottom: 20px; }
-  .content { background-color: white; padding: 25px; border-radius: 8px; margin-top: 20px; }
-  .button { display: inline-block; padding: 12px 30px; margin: 20px 0; background-color: ${ACCENT_COLOR}; color: white !important; text-decoration: none; border-radius: 8px; font-weight: 600; text-transform: uppercase; }
-  .footer { text-align: center; margin-top: 30px; color: #666; font-size: 12px; }
-  .warning { background-color: #fff3cd; border: 1px solid #ffc107; color: #856404; padding: 10px; border-radius: 5px; margin-top: 20px; }
-  .notice { background-color: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460; padding: 10px; border-radius: 5px; margin-top: 20px; }
-`;
+// ─── Accounts made with an e-mail and a password (closed: 410 google_only) ──
+
+const longLink = (url) => `<p style="margin: 0 0 16px; padding: 10px; background-color: #f4f4f4; font-family: Helvetica, Arial, sans-serif; font-size: 13px; word-break: break-all;">${esc(url)}</p>`;
 
 export const sendVerificationEmail = async (userEmail, userName, verificationToken) => {
   try {
-    const transporter = createTransporter();
-    await transporter.verify();
-
-    const { name: BRAND, slogan: BRAND_SLOGAN } = await getBrand();
-    const frontendUrl = config.urls.frontend;
-    const verificationUrl = `${frontendUrl}/verify-email?token=${verificationToken}&email=${encodeURIComponent(userEmail)}`;
-
-    const htmlContent = `
-      <!DOCTYPE html><html><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">${BRAND}</div>
-          <div class="content">
-            <h2>¡Hola ${userName}!</h2>
-            <p>Gracias por registrarte en ${BRAND}. Para completar tu registro, verifica tu dirección de correo electrónico:</p>
-            <div style="text-align: center;"><a href="${verificationUrl}" class="button">Verificar mi Email</a></div>
-            <p>O copia este enlace en tu navegador:</p>
-            <p style="word-break: break-all; background-color: #f5f5f5; padding: 10px; border-radius: 5px;">${verificationUrl}</p>
-            <div class="warning"><strong>⚠️ Importante:</strong> Este enlace expirará en 24 horas. Si no solicitaste esta cuenta, puedes ignorar este correo.</div>
-          </div>
-          <div class="footer"><p>© ${new Date().getFullYear()} ${BRAND}${BRAND_SLOGAN ? ' — ' + BRAND_SLOGAN : ''}</p></div>
-        </div>
-      </body></html>
-    `;
-
-    const textContent = `Hola ${userName}!\n\nGracias por registrarte en ${BRAND}.\n\nPara verificar tu correo:\n${verificationUrl}\n\nEste enlace expirará en 24 horas.\n\nSaludos,\nEl equipo de ${BRAND}`;
-
-    const info = await transporter.sendMail({
-      from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
-      to: userEmail,
-      subject: `✅ Verifica tu correo electrónico — ${BRAND}`,
-      text: textContent,
-      html: htmlContent
+    const { name: BRAND } = await getBrand();
+    const verificationUrl = `${config.urls.frontend}/verify-email?token=${verificationToken}&email=${encodeURIComponent(userEmail)}`;
+    const success = await deliver({
+      kind: 'Verification', to: userEmail, subject: `Verifica tu correo electrónico — ${BRAND}`,
+      content: heading(`Hola, ${userName}:`)
+        + p(`Gracias por registrarte en ${BRAND}. Para completar tu registro, verifica tu dirección de correo electrónico:`)
+        + buttons([{ label: 'Verificar mi correo', url: verificationUrl }])
+        + p('O copia este enlace en tu navegador:') + longLink(verificationUrl)
+        + p('Este enlace expirará en 24 horas. Si no solicitaste esta cuenta, puedes ignorar este correo.', { small: true }),
+      text: `Hola, ${userName}:\n\nGracias por registrarte en ${BRAND}.\n\nPara verificar tu correo:\n${verificationUrl}\n\nEste enlace expirará en 24 horas.\n\nEl equipo de ${BRAND}`
     });
-
-    return { success: true, messageId: info.messageId };
+    return { success };
   } catch (error) {
     console.error('Error sending verification email:', error);
     return { success: false, error: error.message };
@@ -142,129 +127,170 @@ export const sendVerificationEmail = async (userEmail, userName, verificationTok
 
 export const sendWelcomeEmail = async (userEmail, userName) => {
   try {
-    const transporter = createTransporter();
     const magazineUrl = config.urls.frontend;
     const { name: BRAND } = await getBrand();
-
-    const htmlContent = `
-      <!DOCTYPE html><html><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">${BRAND}</div>
-          <div class="content">
-            <div style="text-align: center; font-size: 48px; margin: 20px 0;">🎉</div>
-            <h2>¡Bienvenid@ ${userName}!</h2>
-            <p>Tu cuenta ha sido verificada. Ya formas parte de la comunidad de ${BRAND}.</p>
-            <p>Puedes leer artículos, seguir a autoras y autores, y suscribirte para recibir recomendaciones.</p>
-            <div style="text-align: center;"><a href="${magazineUrl}" class="button">Visitar ${BRAND}</a></div>
-          </div>
-        </div>
-      </body></html>
-    `;
-
-    await transporter.sendMail({
-      from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
-      to: userEmail,
-      subject: `🎉 Bienvenid@ a ${BRAND}`,
-      html: htmlContent
+    const lead = `Tu cuenta ha sido verificada. Ya formas parte de la comunidad de ${BRAND}.`;
+    const more = 'Puedes leer artículos, seguir a autoras y autores, y recibir nuestras recomendaciones.';
+    await deliver({
+      kind: 'Welcome', to: userEmail, subject: `Te damos la bienvenida a ${BRAND}`,
+      content: heading(`Hola, ${userName}:`) + p(lead) + p(more) + buttons([{ label: 'Ir a la revista', url: magazineUrl }]),
+      text: `Hola, ${userName}:\n\n${lead}\n\n${more}\n\n${BRAND}: ${magazineUrl}`
     });
   } catch (error) {
     console.error('Error sending welcome email:', error);
   }
 };
 
-// A super admin signed this person up as an author («Autoras/es»): they
-// accept it the first time they sign in with this email. Returns whether the
-// email went out (the author is created either way).
-// A bilingual email (Spanish, then English) for an invitation: `copy` has
-// { es, en } × { hello, paragraphs }; EMAIL in a paragraph is replaced by the
-// address (bold in the HTML). Returns { html, text }.
-const EMAIL_MARK = '\u0000';
-const bilingualEmail = ({ copy, userEmail, BRAND, magazineUrl }) => {
-  // Names typed by a super admin: keep them as text in the HTML.
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const htmlSection = (lang) => `
-            <div lang="${lang}">
-              <h2>${esc(copy[lang].hello)}</h2>
-              ${copy[lang].paragraphs.map((p) => `<p>${esc(p).replace(EMAIL_MARK, `<strong>${esc(userEmail)}</strong>`)}</p>`).join('\n              ')}
-            </div>`;
-  const textSection = (lang) => [copy[lang].hello, '', ...copy[lang].paragraphs.flatMap((p) => [p.replace(EMAIL_MARK, userEmail), ''])];
-  const html = `
-      <!DOCTYPE html><html><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">${BRAND}</div>
-          <div class="content">
-            ${htmlSection('es')}
-            <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 28px 0 8px;">
-            <p style="margin: 0 0 4px; color: #888; font-size: 12px; letter-spacing: 1px; text-transform: uppercase;">English</p>
-            ${htmlSection('en')}
-            <div style="text-align: center;"><a href="${magazineUrl}" class="button">Ir a ${BRAND} · Go to ${BRAND}</a></div>
-          </div>
-        </div>
-      </body></html>
-    `;
-  // A plain-text version too (an HTML-only email is likelier to end up in spam).
-  const text = [...textSection('es'), '———', '', ...textSection('en'), `${BRAND}: ${magazineUrl}`].join('\n');
-  return { html, text };
-};
-
-// Sends an invitation email; false if it couldn't go out (or the server
-// refused the address). Replies go to the magazine.
-const sendInvitationEmail = async ({ kind, userEmail, subject, html, text, BRAND }) => {
-  const transporter = createTransporter();
-  const info = await transporter.sendMail({
-    from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
-    to: userEmail,
-    replyTo: process.env.CONTACT_EMAIL || process.env.EMAIL_USER,
-    subject,
-    text,
-    html
-  });
-  if (info?.rejected?.length) {
-    console.error(`${kind} invitation email rejected by the server:`, info.response);
-    return false;
+export const sendPasswordResetEmail = async (userEmail, userName, resetToken) => {
+  try {
+    const { name: BRAND } = await getBrand();
+    const resetUrl = `${config.urls.frontend}/reset-password?token=${resetToken}&email=${encodeURIComponent(userEmail)}`;
+    const success = await deliver({
+      kind: 'Password reset', to: userEmail, subject: `Restablece tu contraseña — ${BRAND}`,
+      content: heading(`Hola, ${userName}:`)
+        + p(`Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en ${BRAND}.`)
+        + buttons([{ label: 'Restablecer contraseña', url: resetUrl }])
+        + p('O copia este enlace en tu navegador:') + longLink(resetUrl)
+        + p('Este enlace expirará en 1 hora. Si no lo has pedido tú, puedes ignorar este correo: tu contraseña no cambia.', { small: true }),
+      text: `Hola, ${userName}:\n\nPara restablecer tu contraseña en ${BRAND}:\n${resetUrl}\n\nEste enlace expirará en 1 hora. Si no lo has pedido tú, ignora este correo.\n\nEl equipo de ${BRAND}`
+    });
+    return { success };
+  } catch (error) {
+    console.error('Error sending password reset email:', error);
+    return { success: false, error: error.message };
   }
-  console.log(`${kind} invitation email sent:`, info?.messageId, info?.response);
-  return true;
 };
 
-// Author invitation (author_invitation_controller), in Spanish and English.
-// alreadyTeam: a super admin already made them editor — nothing to accept,
-// they just sign in.
-export const sendAuthorInvitationEmail = async (userEmail, userName, inviterName, { alreadyTeam = false } = {}) => {
+// ─── Invitations ────────────────────────────────────────────────────────
+
+const EMAIL_MARK = '\u0000';
+const LANG_NAMES = { es: 'Castellano', en: 'English', eu: 'Euskara' };
+
+/**
+ * The body of an invitation, in Spanish and English — or in `langs`. `copy`:
+ * { es, en, eu } × { hello, paragraphs, after }; EMAIL in a paragraph is
+ * replaced by the address (bold in the HTML). `actions` (lang) → [{ label,
+ * url, quiet }], under each language's text; without them, a button to `url`.
+ * `introduce`: it's for somebody who may not know the magazine — what it is,
+ * after the first paragraph, and at the end how to support it by becoming a
+ * member (`free`: saying that what they're invited to doesn't need it).
+ * Returns { content, text }.
+ */
+const GO = { es: 'Ir a la revista', en: 'Go to the magazine', eu: 'Joan aldizkarira' };
+const OFFER = { es: 'Cómo responder', en: 'How to answer', eu: 'Nola erantzun' };
+const invitationBody = ({ copy, userEmail, BRAND, url, langs = ['es', 'en'], actions = (lang) => [{ label: GO[lang], url }], introduce = false, free = false }) => {
+  const rich = (t, options = {}) => p(esc(t).replace(EMAIL_MARK, `<strong>${esc(userEmail)}</strong>`), { ...options, html: true });
+  const plain = (t) => t.replace(EMAIL_MARK, userEmail);
+  const joinUrl = `${config.urls.frontend}/?join=1`;
+  const section = (lang) => {
+    const { hello, paragraphs: [first, ...rest], after = [] } = copy[lang];
+    const what = introduce ? about(lang, BRAND) : null;
+    const acts = actions(lang);
+    const offer = copy[lang].offer || OFFER[lang];
+    const support = what && [what.support.text, ...(free ? [what.support.optional] : [])];
+    return {
+      html: heading(hello) + rich(first)
+        + (what ? subtitle(what.title) + what.paragraphs.map((t) => p(t)).join('') + subtitle(offer) : '')
+        + rest.map((t) => rich(t)).join('')
+        + buttons(acts)
+        + after.map((t) => rich(t, { small: true })).join('')
+        + (what ? line() + subtitle(what.support.title) + support.map((t) => p(t)).join('') + buttons([{ label: what.support.button, url: `${joinUrl}&lang=${lang}`, quiet: true }]) : ''),
+      text: [
+        hello, '', plain(first), '',
+        ...(what ? [what.title.toUpperCase(), '', ...what.paragraphs.flatMap((t) => [t, '']), offer.toUpperCase(), ''] : []),
+        ...rest.flatMap((t) => [plain(t), '']),
+        ...acts.flatMap((a) => [`${a.label}: ${a.url}`, '']),
+        ...after.flatMap((t) => [plain(t), '']),
+        ...(what ? [what.support.title.toUpperCase(), '', ...support.flatMap((t) => [t, '']), `${what.support.button}: ${joinUrl}&lang=${lang}`, ''] : [])
+      ]
+    };
+  };
+  const parts = langs.map((lang) => ({ lang, ...section(lang) }));
+  return {
+    content: parts.map(({ lang, html }, i) => `${i ? line() + p(LANG_NAMES[lang], { small: true }) : ''}<div lang="${lang}">${html}</div>`).join(''),
+    text: [...parts.flatMap(({ text }, i) => [...(i ? ['———', ''] : []), ...text]), `${BRAND}: ${url}`].join('\n')
+  };
+};
+
+// The invitation to be an author of the magazine (author_invitation_controller),
+// in their language — or in Spanish and English when it isn't known. They
+// answer from here: `token` signs its two links, which open the page where
+// they say yes or no without an account (InvitationAnswer.jsx).
+//   alreadyTeam  a super admin already made them editor: they just come in
+//                (or say no all the same);
+//   publication  the title of what they're being asked to sign, if any.
+// Returns whether the email went out (the author is created either way).
+export const sendAuthorInvitationEmail = async (userEmail, userName, inviterName, { alreadyTeam = false, lang = null, token, publication = '' } = {}) => {
   try {
     const magazineUrl = config.urls.frontend;
     const { name: BRAND } = await getBrand();
     const EMAIL = EMAIL_MARK;
+    const by = inviterName;
     const copy = {
       es: {
+        subject: by ? `${by} te invita a participar en ${BRAND}` : `Te invitamos a participar en ${BRAND}`,
         hello: `Hola, ${userName}:`,
         paragraphs: [
-          `${inviterName ? `${inviterName} te ha dado de alta` : 'Te hemos dado de alta'} como autora o autor de ${BRAND}.`,
+          `${by ? `${by} te invita` : 'Te invitamos'} a participar como autora o autor en ${BRAND}.${publication ? ` Tu nombre saldría en «${publication}».` : ''}`,
           ...(alreadyTeam
-            ? [`Para entrar, inicia sesión en la revista con Google usando este email (${EMAIL}). Podrás editar tu perfil de autora o autor y publicar en la revista.`]
+            ? [`Ya puedes entrar con Google usando este correo (${EMAIL}), editar tu perfil y publicar.`]
             : [
-              `Para aceptarlo, inicia sesión en la revista con Google usando este email (${EMAIL}). Al aceptar podrás editar tu perfil de autora o autor y publicar en la revista.`,
-              'Si prefieres no formar parte, también podrás decirlo al iniciar sesión.'
-            ])
-        ]
+              'Si aceptas, tu nombre saldrá en lo que firmes, y podrás tener tu perfil y publicar en la revista.',
+              `Si más adelante quieres entrar en la revista, hazlo con Google y este correo (${EMAIL}). Para responder no te hace falta ninguna cuenta.`
+            ]),
+          'Si prefieres no participar, quitaremos tu nombre y no volveremos a usarlo.'
+        ],
+        offer: 'Qué te proponemos',
+        after: ['Mientras no respondas, puede que tu nombre salga ya en lo que hayáis preparado. Si no esperabas este correo, pulsa «No quiero participar» o respóndenos.'],
+        yes: 'Quiero participar', no: 'No quiero participar', enter: `Entrar en ${BRAND}`
       },
       en: {
+        subject: by ? `${by} invites you to take part in ${BRAND}` : `We invite you to take part in ${BRAND}`,
         hello: `Hi, ${userName},`,
         paragraphs: [
-          `${inviterName ? `${inviterName} has signed you up` : 'We have signed you up'} as an author of ${BRAND}.`,
+          `${by ? `${by} invites you` : 'We invite you'} to take part as an author in ${BRAND}.${publication ? ` Your name would appear on “${publication}”.` : ''}`,
           ...(alreadyTeam
-            ? [`To get in, sign in to the magazine with Google using this email (${EMAIL}). You will be able to edit your author profile and publish in the magazine.`]
+            ? [`You can already sign in with Google using this email (${EMAIL}), edit your profile and publish.`]
             : [
-              `To accept, sign in to the magazine with Google using this email (${EMAIL}). Once you accept, you will be able to edit your author profile and publish in the magazine.`,
-              'If you would rather not take part, you can also say so when you sign in.'
-            ])
-        ]
+              'If you accept, your name will appear on what you sign, and you can have your own profile and publish in the magazine.',
+              `If you later want to sign in to the magazine, do it with Google and this email (${EMAIL}). You don’t need any account to answer.`
+            ]),
+          'If you would rather not take part, we will take your name off and won’t use it again.'
+        ],
+        offer: 'What we’re offering you',
+        after: ['Until you answer, your name may already appear on what you have prepared together. If you weren’t expecting this email, press “I don’t want to take part” or reply to us.'],
+        yes: 'I want to take part', no: 'I don’t want to take part', enter: `Go to ${BRAND}`
+      },
+      eu: {
+        subject: by ? `${by}(e)k ${BRAND} aldizkarian parte hartzera gonbidatzen zaitu` : `${BRAND} aldizkarian parte hartzera gonbidatzen zaitugu`,
+        hello: `Kaixo, ${userName}:`,
+        paragraphs: [
+          `${by ? `${by}(e)k gonbidatzen zaitu` : 'Gonbidatzen zaitugu'} egile gisa parte hartzera ${BRAND} aldizkarian.${publication ? ` Zure izena «${publication}» argitalpenean agertuko litzateke.` : ''}`,
+          ...(alreadyTeam
+            ? [`Dagoeneko sar zaitezke Googlerekin helbide honekin (${EMAIL}), zure profila editatu eta argitaratzeko.`]
+            : [
+              'Onartzen baduzu, zure izena agertuko da sinatzen duzunean, eta zure profila izan eta aldizkarian argitaratu ahal izango duzu.',
+              `Aurrerago aldizkarian sartu nahi baduzu, egin Googlerekin eta helbide honekin (${EMAIL}). Erantzuteko ez duzu konturik behar.`
+            ]),
+          'Parte hartu nahi ez baduzu, zure izena kenduko dugu, eta ez dugu berriro erabiliko.'
+        ],
+        offer: 'Zer proposatzen dizugun',
+        after: ['Erantzuten ez duzun bitartean, baliteke zure izena dagoeneko agertzea elkarrekin prestatu duzuenean. Mezu honen zain ez bazeunden, sakatu «Ez dut parte hartu nahi» edo erantzun iezaguzu.'],
+        yes: 'Parte hartu nahi dut', no: 'Ez dut parte hartu nahi', enter: `Sartu ${BRAND}(e)n`
       }
     };
-    const { html, text } = bilingualEmail({ copy, userEmail, BRAND, magazineUrl });
-    return await sendInvitationEmail({
-      kind: 'Author', userEmail, html, text, BRAND,
-      subject: `${BRAND} te ha dado de alta como autora o autor · ${BRAND} has signed you up as an author`
+    const langs = copy[lang] ? [lang] : ['es', 'en'];
+    const answer = (l, a) => `${magazineUrl}/?author_invitation=${encodeURIComponent(token)}&answer=${a}&lang=${l}`;
+    const { content, text } = invitationBody({
+      copy, userEmail, BRAND, url: magazineUrl, langs, introduce: true, free: true,
+      actions: (l) => [
+        alreadyTeam ? { label: copy[l].enter, url: magazineUrl } : { label: copy[l].yes, url: answer(l, 'yes') },
+        { label: copy[l].no, url: answer(l, 'no'), quiet: true }
+      ]
+    });
+    return await deliver({
+      kind: 'Author invitation', to: userEmail, lang: langs[0], content, text,
+      subject: langs.map((l) => copy[l].subject).join(' · ')
     });
   } catch (error) {
     console.error('Error sending author invitation email:', error);
@@ -315,9 +341,9 @@ export const sendArtistInvitationEmail = async (userEmail, userName, inviterName
         ]
       }
     };
-    const { html, text } = bilingualEmail({ copy, userEmail, BRAND, magazineUrl });
-    return await sendInvitationEmail({
-      kind: 'Artist', userEmail, html, text, BRAND,
+    const { content, text } = invitationBody({ copy, userEmail, BRAND, url: magazineUrl, introduce: true });
+    return await deliver({
+      kind: 'Artist invitation', to: userEmail, content, text,
       subject: gallery
         ? `${BRAND} te ha preparado una galería · ${BRAND} has prepared a gallery for you`
         : `${BRAND} te invita a exponer en su Galería · ${BRAND} invites you to show your work in its Gallery`
@@ -392,9 +418,10 @@ export const sendWorkshopInvitationEmail = async ({ userEmail, userName, inviter
         ]
       }
     };
-    const { html, text } = bilingualEmail({ copy, userEmail, BRAND, magazineUrl: `${magazineUrl}/?workshop=${workshopId}` });
-    return await sendInvitationEmail({
-      kind: 'Workshop', userEmail, html, text, BRAND,
+    // Someone without an account may not know the magazine.
+    const { content, text } = invitationBody({ copy, userEmail, BRAND, url: `${magazineUrl}/?workshop=${workshopId}`, introduce: !hasAccount });
+    return await deliver({
+      kind: 'Workshop invitation', to: userEmail, content, text,
       subject: `Te invitan a un taller de ${BRAND} · You're invited to a ${BRAND} workshop`
     });
   } catch (error) {
@@ -403,84 +430,22 @@ export const sendWorkshopInvitationEmail = async ({ userEmail, userName, inviter
   }
 };
 
-export const sendPasswordResetEmail = async (userEmail, userName, resetToken) => {
-  try {
-    const transporter = createTransporter();
-    await transporter.verify();
+// ─── To the team ────────────────────────────────────────────────────────
 
-    const { name: BRAND } = await getBrand();
-    const frontendUrl = config.urls.frontend;
-    const resetUrl = `${frontendUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(userEmail)}`;
-
-    const htmlContent = `
-      <!DOCTYPE html><html><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">${BRAND}</div>
-          <div class="content">
-            <h2>¡Hola ${userName}!</h2>
-            <p>Hemos recibido una solicitud para restablecer la contraseña de tu cuenta en ${BRAND}.</p>
-            <div style="text-align: center;"><a href="${resetUrl}" class="button">Restablecer Contraseña</a></div>
-            <p>O copia este enlace en tu navegador:</p>
-            <p style="word-break: break-all; background-color: #f5f5f5; padding: 10px; border-radius: 5px;">${resetUrl}</p>
-            <div class="warning"><strong>⚠️ Importante:</strong> Este enlace expirará en 1 hora por motivos de seguridad.</div>
-            <div class="notice"><strong>🔒 Nota:</strong> Si no solicitaste restablecer tu contraseña, puedes ignorar este correo. Tu contraseña actual no se verá afectada.</div>
-          </div>
-        </div>
-      </body></html>
-    `;
-
-    const textContent = `Hola ${userName}!\n\nPara restablecer tu contraseña en ${BRAND}:\n${resetUrl}\n\nEste enlace expirará en 1 hora.\n\nSi no solicitaste esto, ignora este correo.\n\nSaludos,\nEl equipo de ${BRAND}`;
-
-    const info = await transporter.sendMail({
-      from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
-      to: userEmail,
-      subject: `🔑 Restablece tu contraseña — ${BRAND}`,
-      text: textContent,
-      html: htmlContent
-    });
-
-    return { success: true, messageId: info.messageId };
-  } catch (error) {
-    console.error('Error sending password reset email:', error);
-    return { success: false, error: error.message };
-  }
-};
+const lines = (text) => esc(text).replace(/\n/g, '<br>');
 
 export const sendContactToDevelopersEmail = async (senderName, senderEmail, message, subject = 'Nuevo mensaje de contacto') => {
   try {
-    const transporter = createTransporter();
-    await transporter.verify();
-
     const { name: BRAND } = await getBrand();
-
-    const htmlContent = `
-      <!DOCTYPE html><html><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">📧 Nuevo Mensaje de Contacto</div>
-          <div class="content">
-            <p>Has recibido un nuevo mensaje a través de ${BRAND}:</p>
-            <div style="background-color: #f0f0f0; padding: 15px; border-radius: 5px; margin: 20px 0;">
-              <strong>👤 De:</strong> ${senderName}<br>
-              <strong>📧 Email:</strong> ${senderEmail}
-            </div>
-            <div style="background-color: #f8f9fa; padding: 20px; border-left: 4px solid ${ACCENT_COLOR}; border-radius: 5px; margin: 20px 0;">
-              <strong>Mensaje:</strong><br><br>${message.replace(/\n/g, '<br>')}
-            </div>
-          </div>
-        </div>
-      </body></html>
-    `;
-
-    const info = await transporter.sendMail({
-      from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
-      to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER,
-      replyTo: senderEmail,
-      subject: subject,
-      text: `De: ${senderName}\nEmail: ${senderEmail}\n\n${message}`,
-      html: htmlContent
+    const success = await deliver({
+      kind: 'Contact', to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER, replyTo: senderEmail, subject,
+      content: heading('Nuevo mensaje de contacto')
+        + p(`Has recibido un mensaje a través de ${BRAND}.`)
+        + p(`<strong>De:</strong> ${esc(senderName)}<br><strong>Correo:</strong> ${esc(senderEmail)}`, { html: true })
+        + box(lines(message)),
+      text: `De: ${senderName}\nEmail: ${senderEmail}\n\n${message}`
     });
-
-    return { success: true, messageId: info.messageId };
+    return { success };
   } catch (error) {
     console.error('Error sending contact email:', error);
     return { success: false, error: error.message };
@@ -492,45 +457,19 @@ export const sendContactToDevelopersEmail = async (senderName, senderEmail, mess
 // team downloads it from Administración › Propuestas. Returns whether it went out.
 export const sendOpenSpaceProposalEmail = async ({ senderName, senderEmail, title, kindLabel, summary, text, fileName }) => {
   try {
-    const transporter = createTransporter();
     const magazineUrl = config.urls.frontend;
-    const { name: BRAND } = await getBrand();
-    // Everything here was typed by the sender: keep it as text in the HTML.
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const excerpt = text ? (text.length > 1500 ? `${text.slice(0, 1500)}…` : text) : '';
-
-    const htmlContent = `
-      <!DOCTYPE html><html><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">Espacio abierto</div>
-          <div class="content">
-            <p>Ha llegado una propuesta nueva para Espacio abierto:</p>
-            <div style="background-color: #f0f0f0; padding: 15px; border-radius: 5px; margin: 20px 0;">
-              <strong>De:</strong> ${esc(senderName)} (${esc(senderEmail)})<br>
-              <strong>Título:</strong> ${esc(title)}<br>
-              <strong>Tipo:</strong> ${esc(kindLabel)}
-              ${fileName ? `<br><strong>Archivo:</strong> ${esc(fileName)}` : ''}
-            </div>
-            <div style="background-color: #f8f9fa; padding: 20px; border-left: 4px solid ${ACCENT_COLOR}; border-radius: 5px; margin: 20px 0;">
-              <strong>Explicación:</strong><br><br>${esc(summary).replace(/\n/g, '<br>')}
-            </div>
-            ${excerpt ? `<div style="padding: 0 20px; margin: 20px 0; white-space: pre-wrap;"><strong>Texto:</strong><br><br>${esc(excerpt)}</div>` : ''}
-            <p>Léela entera${fileName ? ' y descarga el archivo' : ''} en Administración › Propuestas.</p>
-            <div style="text-align: center;"><a href="${magazineUrl}" class="button">Ir a ${BRAND}</a></div>
-          </div>
-        </div>
-      </body></html>
-    `;
-
-    await transporter.sendMail({
-      from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
-      to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER,
-      replyTo: senderEmail,
+    return await deliver({
+      kind: 'Open space proposal', to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER, replyTo: senderEmail,
       subject: `Espacio abierto: «${title}», de ${senderName}`,
-      text: `De: ${senderName} (${senderEmail})\nTítulo: ${title}\nTipo: ${kindLabel}${fileName ? `\nArchivo: ${fileName}` : ''}\n\nExplicación:\n${summary}${excerpt ? `\n\nTexto:\n${excerpt}` : ''}\n\nLéela en Administración › Propuestas: ${magazineUrl}`,
-      html: htmlContent
+      content: heading('Espacio abierto: una propuesta nueva')
+        + p(`<strong>De:</strong> ${esc(senderName)} (${esc(senderEmail)})<br><strong>Título:</strong> ${esc(title)}<br><strong>Tipo:</strong> ${esc(kindLabel)}${fileName ? `<br><strong>Archivo:</strong> ${esc(fileName)}` : ''}`, { html: true })
+        + box(`<strong>Explicación:</strong><br><br>${lines(summary)}`)
+        + (excerpt ? p(`<strong>Texto:</strong><br><br>${lines(excerpt)}`, { html: true }) : '')
+        + p(`Léela entera${fileName ? ' y descarga el archivo' : ''} en Administración › Propuestas.`)
+        + buttons([{ label: 'Ir a la revista', url: magazineUrl }]),
+      text: `De: ${senderName} (${senderEmail})\nTítulo: ${title}\nTipo: ${kindLabel}${fileName ? `\nArchivo: ${fileName}` : ''}\n\nExplicación:\n${summary}${excerpt ? `\n\nTexto:\n${excerpt}` : ''}\n\nLéela en Administración › Propuestas: ${magazineUrl}`
     });
-    return true;
   } catch (error) {
     console.error('Error sending open space proposal email:', error);
     return false;
@@ -541,45 +480,25 @@ export const sendOpenSpaceProposalEmail = async ({ senderName, senderEmail, titl
 // other notices to the team). Replies go to whoever proposed it.
 export const sendActivityProposalEmail = async ({ senderName, senderEmail, kindLabel, title, description, details }) => {
   try {
-    const transporter = createTransporter();
     const magazineUrl = config.urls.frontend;
-    const { name: BRAND } = await getBrand();
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const html = `
-      <!DOCTYPE html><html><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">Propón una actividad</div>
-          <div class="content">
-            <p>Ha llegado una propuesta nueva:</p>
-            <div style="background-color: #f0f0f0; padding: 15px; border-radius: 5px; margin: 20px 0;">
-              <strong>De:</strong> ${esc(senderName)} (${esc(senderEmail)})<br>
-              <strong>Tipo:</strong> ${esc(kindLabel)}<br>
-              <strong>Título:</strong> ${esc(title)}
-            </div>
-            <div style="background-color: #f8f9fa; padding: 20px; border-left: 4px solid ${ACCENT_COLOR}; border-radius: 5px; margin: 20px 0;">
-              ${esc(description).replace(/\n/g, '<br>')}
-            </div>
-            ${details ? `<p><strong>Detalles:</strong><br>${esc(details).replace(/\n/g, '<br>')}</p>` : ''}
-            <p>Apruébala o descártala en Distrito 02 › Propón una actividad (o en Administración › Propuestas). Al aprobarla, le escribimos para decirle que la estamos considerando.</p>
-            <div style="text-align: center;"><a href="${magazineUrl}" class="button">Ir a ${BRAND}</a></div>
-          </div>
-        </div>
-      </body></html>
-    `;
-    await transporter.sendMail({
-      from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
-      to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER,
-      replyTo: senderEmail,
+    return await deliver({
+      kind: 'Activity proposal', to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER, replyTo: senderEmail,
       subject: `Propuesta de ${kindLabel.toLowerCase()}: «${title}», de ${senderName}`,
-      text: `De: ${senderName} (${senderEmail})\nTipo: ${kindLabel}\nTítulo: ${title}\n\n${description}${details ? `\n\nDetalles:\n${details}` : ''}\n\nApruébala o descártala en Distrito 02 › Propón una actividad: ${magazineUrl}`,
-      html
+      content: heading('Propón una actividad: una propuesta nueva')
+        + p(`<strong>De:</strong> ${esc(senderName)} (${esc(senderEmail)})<br><strong>Tipo:</strong> ${esc(kindLabel)}<br><strong>Título:</strong> ${esc(title)}`, { html: true })
+        + box(lines(description))
+        + (details ? p(`<strong>Detalles:</strong><br>${lines(details)}`, { html: true }) : '')
+        + p('Apruébala o descártala en Distrito 02 › Propón una actividad (o en Administración › Propuestas). Al aprobarla, le escribimos para decirle que la estamos considerando.')
+        + buttons([{ label: 'Ir a la revista', url: magazineUrl }]),
+      text: `De: ${senderName} (${senderEmail})\nTipo: ${kindLabel}\nTítulo: ${title}\n\n${description}${details ? `\n\nDetalles:\n${details}` : ''}\n\nApruébala o descártala en Distrito 02 › Propón una actividad: ${magazineUrl}`
     });
-    return true;
   } catch (error) {
     console.error('Error sending activity proposal email:', error);
     return false;
   }
 };
+
+// ─── Answers and bookings, in the person's language ─────────────────────
 
 // «Propón una actividad»: the team approved the proposal — we've received it
 // and we're considering it. In the language the person wrote from (es | en |
@@ -588,7 +507,6 @@ export const sendActivityProposalConsideredEmail = async ({ userEmail, userName,
   try {
     const magazineUrl = config.urls.frontend;
     const { name: BRAND } = await getBrand();
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const KIND = {
       es: { workshop: 'tu propuesta de taller', call: 'tu propuesta de convocatoria' },
       en: { workshop: 'your workshop proposal', call: 'your open call proposal' },
@@ -624,20 +542,11 @@ export const sendActivityProposalConsideredEmail = async ({ userEmail, userName,
       }
     };
     const c = COPY[lang] || COPY.es;
-    const html = `
-      <!DOCTYPE html><html lang="${COPY[lang] ? lang : 'es'}"><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">${esc(BRAND)}</div>
-          <div class="content">
-            <h2>${esc(c.hello)}</h2>
-            ${c.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('\n            ')}
-            <div style="text-align: center;"><a href="${magazineUrl}" class="button">${esc(c.button)}</a></div>
-          </div>
-        </div>
-      </body></html>
-    `;
-    const text = [c.hello, '', ...c.paragraphs.flatMap((p) => [p, '']), `${BRAND}: ${magazineUrl}`].join('\n');
-    return await sendInvitationEmail({ kind: 'Activity proposal', userEmail, subject: c.subject, html, text, BRAND });
+    const text = [c.hello, '', ...c.paragraphs.flatMap((t) => [t, '']), `${BRAND}: ${magazineUrl}`].join('\n');
+    return await deliver({
+      kind: 'Activity proposal considered', to: userEmail, subject: c.subject, text, lang: COPY[lang] ? lang : 'es',
+      content: heading(c.hello) + c.paragraphs.map((t) => p(t)).join('') + buttons([{ label: c.button, url: magazineUrl }])
+    });
   } catch (error) {
     console.error('Error sending activity proposal considered email:', error);
     return false;
@@ -665,7 +574,6 @@ export const sendWorkshopPlaceEmail = async ({ kind, userEmail, userName, title,
     const { name: BRAND } = await getBrand();
     const L = ['es', 'en', 'eu'].includes(lang) ? lang : 'es';
     const LOCALE = { es: 'es-ES', en: 'en-GB', eu: 'eu-ES' }[L];
-    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const money = (Number(amountCents) / 100).toLocaleString(LOCALE, { style: 'currency', currency: String(currency || 'eur').toUpperCase() });
     const when = (d) => {
       if (!d) return '';
@@ -714,85 +622,66 @@ export const sendWorkshopPlaceEmail = async ({ kind, userEmail, userName, title,
     const c = COPY[L];
     const body = c[kind];
     if (!body) throw new Error(`unknown kind ${kind}`);
-    const html = `
-      <!DOCTYPE html><html lang="${L}"><head><style>${baseStyles}</style></head><body>
-        <div class="container">
-          <div class="header">${esc(BRAND)}</div>
-          <div class="content">
-            <h2>${esc(c.hello)}</h2>
-            ${body.p.map((p) => `<p>${esc(p)}</p>`).join('\n            ')}
-            ${workshopId && WITH_LINK.includes(kind) ? `<div style="text-align: center;"><a href="${link}" class="button">${esc(c.button)}</a></div>` : ''}
-            <p>${esc(c.thanks)}</p>
-          </div>
-        </div>
-      </body></html>
-    `;
-    const text = [c.hello, '', ...body.p.flatMap((p) => [p, '']), ...(workshopId && WITH_LINK.includes(kind) ? [`${c.button}: ${link}`, ''] : []), c.thanks, `${BRAND}: ${magazineUrl}`].join('\n');
-    return await sendInvitationEmail({ kind: `Workshop place (${kind})`, userEmail, subject: body.subject, html, text, BRAND });
+    const text = [c.hello, '', ...body.p.flatMap((t) => [t, '']), ...(workshopId && WITH_LINK.includes(kind) ? [`${c.button}: ${link}`, ''] : []), c.thanks, `${BRAND}: ${magazineUrl}`].join('\n');
+    return await deliver({
+      kind: `Workshop place (${kind})`, to: userEmail, subject: body.subject, text, lang: L,
+      content: heading(c.hello) + body.p.map((t) => p(t)).join('')
+        + (workshopId && WITH_LINK.includes(kind) ? buttons([{ label: c.button, url: link }]) : '')
+        + p(c.thanks)
+    });
   } catch (error) {
     console.error('Error sending workshop place email:', error);
     return false;
   }
 };
 
+// ─── «Recomendaciones» ──────────────────────────────────────────────────
+
 // unsubscribe: { unsubscribeUrl (a page of the magazine), oneClickUrl (the API,
 // for mail clients' own «unsubscribe» button) } — routers/user_api_router.js.
 export const sendNewsletterEmail = async (subscriberEmail, subscriberName, articles, introText, unsubscribe = {}) => {
   try {
-    const transporter = createTransporter();
     const magazineUrl = config.urls.frontend;
-    const brand = await getBrand();
-    const BRAND = brand.name;
-    const logoUrl = absolutizeLogoUrl(brand.logo_dark);
-
-    const articleCards = articles.map(article => {
-      const authors = article.authors?.map(a => a.name_user).join(', ') || article.author_name || '';
-      const excerpt = article.excerpt_article
+    const { name: BRAND } = await getBrand();
+    const FONT = 'font-family: Helvetica, Arial, sans-serif;';
+    const parts = articles.map((article) => ({
+      article,
+      url: `${magazineUrl}?article=${article.id_article}`,
+      authors: article.authors?.map((a) => a.name_user).join(', ') || article.author_name || '',
+      excerpt: article.excerpt_article
         ? article.excerpt_article.substring(0, 200) + (article.excerpt_article.length > 200 ? '...' : '')
-        : '';
-      return `
-        <div style="border:1px solid #e8e8e8; border-radius:10px; padding:24px; margin-bottom:20px; background:#fff;">
-          <p style="margin:0 0 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:#888;">${emailLabels(article)}</p>
-          <h2 style="margin:0 0 10px; font-size:20px; color:#111; font-family:Georgia,serif; line-height:1.3;">${article.title_article}</h2>
-          ${authors ? `<p style="margin:0 0 12px; font-size:13px; color:#666;">Por ${authors}</p>` : ''}
-          ${excerpt ? `<p style="margin:0 0 16px; font-size:15px; color:#444; line-height:1.6;">${excerpt}</p>` : ''}
-          <a href="${magazineUrl}?article=${article.id_article}" style="display:inline-block; padding:10px 22px; background:${BRAND_COLOR}; color:#fff; text-decoration:none; border-radius:6px; font-size:13px; font-weight:600;">Leer artículo</a>
-        </div>
-      `;
-    }).join('');
-
-    const htmlContent = `
-      <!DOCTYPE html><html><head><meta charset="UTF-8"></head>
-      <body style="font-family:Arial,sans-serif; background:#f5f5f5; margin:0; padding:0;">
-        <div style="max-width:620px; margin:0 auto; padding:32px 16px;">
-          <div style="text-align:center; margin-bottom:32px;">
-            <img src="${logoUrl}" alt="${BRAND}" style="height:60px; width:auto; display:inline-block; margin-bottom:8px;" />
-            <p style="margin:0; font-size:13px; color:#888; letter-spacing:2px; text-transform:uppercase;">Recomendaciones</p>
-          </div>
-          ${introText ? `<div style="background:#fff; border-left:4px solid #111; padding:18px 24px; margin-bottom:28px; border-radius:0 8px 8px 0;"><p style="margin:0; font-size:15px; color:#333; line-height:1.7;">${introText.replace(/\n/g, '<br>')}</p></div>` : ''}
-          ${articleCards}
-          <div style="text-align:center; margin-top:40px; padding-top:24px; border-top:1px solid #e0e0e0;">
-            <a href="${magazineUrl}" style="color:#111; font-size:13px;">Visitar ${BRAND}</a>
-          </div>
-          <p style="text-align:center; margin-top:16px; font-size:11px; color:#aaa;">Recibes este correo porque tienes cuenta en ${BRAND} y recibes sus recomendaciones.<br>${unsubscribe.unsubscribeUrl ? `<a href="${unsubscribe.unsubscribeUrl}" style="color:#888;">Darme de baja</a> (con un clic, sin iniciar sesión).` : 'Para darte de baja, entra en «Recomendaciones» en la revista.'}</p>
-        </div>
-      </body></html>
-    `;
-
-    const articleTitles = articles.map(a => a.title_article).join(', ');
-    await transporter.sendMail({
-      from: `"${BRAND}" <${process.env.EMAIL_USER}>`,
-      to: subscriberEmail,
+        : ''
+    }));
+    const cards = parts.map(({ article, url, authors, excerpt }) => `
+        <div style="margin-bottom: 20px; padding: 22px; border: 1px solid #dddddd; border-radius: 8px;">
+          <p style="margin: 0 0 6px; ${FONT} font-size: 12px; color: #777777;">${emailLabels(article, BRAND)}</p>
+          <h2 style="margin: 0 0 10px; ${FONT} font-size: 20px; line-height: 1.3; color: #1a1a1a;">${esc(article.title_article)}</h2>
+          ${authors ? `<p style="margin: 0 0 12px; ${FONT} font-size: 13px; color: #666666;">Por ${esc(authors)}</p>` : ''}
+          ${excerpt ? p(excerpt) : ''}
+          <a href="${esc(url)}" style="display: inline-block; padding: 10px 22px; border-radius: 6px; background-color: #1a1a1a; ${FONT} font-size: 14px; font-weight: bold; color: #ffffff; text-decoration: none;">Leer artículo</a>
+        </div>`).join('');
+    const why = `Recibes este correo porque tienes cuenta en ${BRAND} y recibes sus recomendaciones.`;
+    const articleTitles = articles.map((a) => a.title_article).join(', ');
+    const success = await deliver({
+      kind: 'Newsletter', to: subscriberEmail,
       subject: `Recomendaciones de ${BRAND}: ${articleTitles.substring(0, 60)}${articleTitles.length > 60 ? '...' : ''}`,
-      html: htmlContent,
+      content: heading('Recomendaciones') + (introText ? box(lines(introText)) : '') + cards,
+      foot: `<br>${esc(why)}<br>${unsubscribe.unsubscribeUrl
+        ? `<a href="${esc(unsubscribe.unsubscribeUrl)}" style="color: #ffffff;">Darme de baja</a> (con un clic, sin iniciar sesión).`
+        : 'Para darte de baja, entra en «Recomendaciones» en la revista.'}`,
+      text: [
+        `Recomendaciones de ${BRAND}`, '', ...(introText ? [introText, ''] : []),
+        ...parts.flatMap(({ article, url, authors, excerpt }) => [article.title_article, ...(authors ? [`Por ${authors}`] : []), ...(excerpt ? [excerpt] : []), url, '']),
+        why, ...(unsubscribe.unsubscribeUrl ? [`Darme de baja: ${unsubscribe.unsubscribeUrl}`] : [])
+      ].join('\n'),
       // Mail clients' own «unsubscribe» button (one click, RFC 8058).
-      ...(unsubscribe.oneClickUrl ? {
+      extra: unsubscribe.oneClickUrl ? {
         list: { unsubscribe: { url: unsubscribe.oneClickUrl, comment: 'Darme de baja' } },
         headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
-      } : {})
+      } : {}
     });
 
-    return { success: true };
+    return { success };
   } catch (error) {
     console.error(`Error sending newsletter to ${subscriberEmail}:`, error.message);
     return { success: false, error: error.message };

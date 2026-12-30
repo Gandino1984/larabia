@@ -888,6 +888,16 @@
 .is-cine .author-order {
   color: var(--cine-dim);
 }
+/* On a phone, what can be done with them goes under a long name. */
+@media (max-width: 599px) {
+  .is-cine .author-item-compact {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .is-cine .author-item-compact .author-name-compact {
+    max-width: calc(100% - 7rem);
+  }
+}
 .is-cine .author-avatar-tiny {
   width: 28px;
   height: 28px;
@@ -903,6 +913,122 @@
   color: var(--cine-soft);
   font-size: 0.8rem;
   font-weight: 400;
+}
+/* Who else to add (AuthorPicker.jsx), and the invitation by e-mail. */
+.is-cine .author-picker__search {
+  border-bottom-color: rgba(255, 255, 255, 0.45);
+}
+.is-cine .author-picker__search:focus-within {
+  border-bottom-color: var(--cine-ink);
+  box-shadow: 0 1px 0 0 var(--cine-ink);
+}
+.is-cine .author-picker__search svg,
+.is-cine .author-picker__plus {
+  color: var(--cine-soft);
+}
+.is-cine .author-picker__search input {
+  min-height: 46px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  color: var(--cine-ink);
+}
+.is-cine .author-picker__search input::placeholder {
+  color: #a3a3a3;
+}
+.is-cine .author-picker__search input::-webkit-search-cancel-button {
+  filter: invert(1) grayscale(1);
+}
+.is-cine .author-picker__list {
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+.is-cine .author-picker__person {
+  border-bottom-color: var(--cine-line);
+  color: var(--cine-ink);
+}
+.is-cine .author-picker__person:focus-visible,
+.is-cine .author-picker__invite:focus-visible {
+  outline: 2px solid var(--cine-ink);
+  outline-offset: -2px;
+}
+.is-cine .author-picker__note {
+  color: var(--cine-soft);
+}
+.is-cine .author-picker__invite,
+.is-cine .author-picker__title {
+  color: var(--cine-ink);
+}
+@media (hover: hover) {
+  .is-cine .author-picker__person:hover .author-picker__name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .is-cine .author-picker__person:hover .author-picker__plus {
+    color: var(--cine-ink);
+  }
+}
+.is-cine .author-invite-form__field label {
+  color: var(--cine-soft);
+  font-size: 0.88rem;
+  font-weight: 400;
+}
+.is-cine .author-invite-form__field input,
+.is-cine .author-invite-form__field select {
+  min-height: 46px;
+  padding: 0;
+  border: none;
+  border-bottom: var(--border-w, 1px) solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cine-ink);
+}
+.is-cine .author-invite-form__field select option {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+.is-cine .author-invite-form__field input:focus,
+.is-cine .author-invite-form__field select:focus-visible {
+  border-bottom-color: var(--cine-ink);
+  box-shadow: 0 1px 0 0 var(--cine-ink);
+}
+.is-cine .author-invite-form__field input[aria-invalid='true'] {
+  border-bottom-color: var(--cine-error);
+}
+.is-cine .author-invite-form__hint,
+.is-cine .author-invite-form__note {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--cine-soft);
+}
+.is-cine .author-invite-form__error {
+  color: var(--cine-error);
+}
+.is-cine .author-invite-modal__btn {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: transparent;
+  color: var(--cine-ink);
+}
+.is-cine .author-invite-modal__btn:hover:not(:disabled),
+.is-cine .author-invite-modal__btn:focus-visible {
+  border-color: var(--cine-ink);
+  background: var(--cine-ink);
+  color: #1a1a1a;
+}
+.is-cine .author-invite-modal__btn--primary {
+  border-color: var(--cine-accent);
+  background: var(--cine-accent);
+}
+.is-cine .author-invite-modal__btn--primary:hover:not(:disabled),
+.is-cine .author-invite-modal__btn--primary:focus-visible {
+  border-color: var(--cine-accent-strong);
+  background: var(--cine-accent-strong);
+  color: var(--cine-ink);
 }
 .is-cine .author-pending-compact {
   padding: 0;

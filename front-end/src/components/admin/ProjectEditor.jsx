@@ -414,7 +414,7 @@ export default function ProjectEditor({ project, onSaved, onClose, onEditPublica
                   <SectionsField project of={saved} value={form.sections} onChange={(sections) => change({ sections })} idPrefix="project-section" />
                 </Fold>
                 <Fold title={t('editor.authors.label')} summary={form.authors.map(nameOf).filter(Boolean).join(', ') || saved.author_name || '—'}>
-                  <AuthorsField id="project-add-author" value={form.authors} onChange={(authors) => change({ authors })} people={editors} known={known} />
+                  <AuthorsField id="project-add-author" publication={form.title_project} value={form.authors} onChange={(authors) => change({ authors })} people={editors} known={known} />
                 </Fold>
               </div>
 

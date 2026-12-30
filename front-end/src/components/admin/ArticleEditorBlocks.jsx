@@ -1934,6 +1934,7 @@ function ArticleEditorBlocks() {
         )}
         <AuthorsField
           id="pub-add-author"
+          publication={formData.title_article}
           value={formData.authors}
           onChange={(authors) => { setFormData(prev => ({ ...prev, authors })); clearFieldError('authors'); }}
           people={editors}

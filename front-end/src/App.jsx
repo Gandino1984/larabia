@@ -46,6 +46,7 @@ import CardDisplay from './components/notifications/CardDisplay';
 import LoadingScreen from './components/layout/LoadingScreen';
 import UserInfoCard from './components/user/UserInfoCard';
 import AuthorInvitationModal from './components/authors/AuthorInvitationModal';
+import InvitationAnswer, { invitationInUrl } from './components/authors/InvitationAnswer';
 import { useAuthor } from './app_context/AuthorContext';
 import './App.css';
 
@@ -68,6 +69,14 @@ function App() {
   const [isPreview] = useState(
     () => new URLSearchParams(window.location.search).get('preview') === '1'
   );
+
+  // From the e-mail to somebody invited to be an author: they answer on a
+  // page of its own, before the magazine (the URL is kept, to reload it).
+  const [invitationLink, setInvitationLink] = useState(invitationInUrl);
+  const closeInvitationLink = useCallback(() => {
+    window.history.replaceState({}, '', '/');
+    setInvitationLink(null);
+  }, []);
 
   // Signed out by the server (AuthContext.sessionNotice): say why, once,
   // when the page is on screen (not under the loading screen).
@@ -315,6 +324,15 @@ function App() {
   const authorCardChatHost = authorCardProfile && authorCardProfile.status_profile !== 'draft'
     ? { id_user: authorCardProfile.user_id, name_user: authorCardResolvedUser?.name_user || authorCardProfile.display_name }
     : null;
+
+  if (invitationLink) {
+    return (
+      <>
+        <CardDisplay />
+        <InvitationAnswer link={invitationLink} onClose={closeInvitationLink} />
+      </>
+    );
+  }
 
   return (
     <>

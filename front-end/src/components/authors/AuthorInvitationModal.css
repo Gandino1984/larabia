@@ -150,7 +150,7 @@
   color: #1a1a1a;
 }
 
-/* ---- InviteAuthorModal: the form ---- */
+/* ---- InviteAuthorForm: the form ---- */
 .author-invite-form {
   display: flex;
   flex-direction: column;
@@ -169,7 +169,8 @@
   font-size: 0.95rem;
 }
 
-.author-invite-form__field input {
+.author-invite-form__field input,
+.author-invite-form__field select {
   width: 100%;
   min-height: 46px;
   padding: 0.7rem 0.85rem;
@@ -181,7 +182,8 @@
   font-size: 1rem;
 }
 
-.author-invite-form__field input:focus {
+.author-invite-form__field input:focus,
+.author-invite-form__field select:focus {
   border-color: #1a1a1a;
   outline: none;
 }
@@ -203,6 +205,10 @@
   font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.45;
+}
+
+.author-invite-form__error p {
+  margin: 0 0 0.6rem;
 }
 
 .author-invite-form__note {

@@ -45,6 +45,10 @@
 //    hadn't accepted their own invitation yet; before 2026-12-29, anyone
 //    added); left by the server too. It opens that article in the creator —
 //    once published, its page.
+//  - author-answer:  super admins — someone they invited to be an author
+//    accepted, or doesn't want to take part (their name can't be used, and
+//    what it came off); left by the server (author_invitation_controller.js).
+//    It opens «Autoras/es».
 //  - gallery-comment / gallery-like:  readers' new comments on the artist's
 //    illustrations and likes on their illustrations and obras, one per
 //    illustration / obra (GalleryContext feed.activity; until the bell is
@@ -94,7 +98,7 @@ export const NotificationProvider = ({ children }) => {
   const { t } = useTranslation();
   const { currentUser, canHaveAuthorProfile, canCreateContent } = useAuth();
   const { authorProfiles, fetchAllProfiles } = useAuthor();
-  const { navigateToAuthorEditor, navigateToArticle, navigateToProjectDetail, navigateToWorkshopDetail, navigateToMyGallery, navigateToExhibition, navigateToAdmin, navigateToWorkshopEditor, navigateToActivityProposals, navigateToEditorForEdit, showInfo } = useUI();
+  const { navigateToAuthorEditor, navigateToAuthors, navigateToArticle, navigateToProjectDetail, navigateToWorkshopDetail, navigateToMyGallery, navigateToExhibition, navigateToAdmin, navigateToWorkshopEditor, navigateToActivityProposals, navigateToEditorForEdit, showInfo } = useUI();
   const {
     invitationFeed, respondToWorkshopInvitation, markInvitationResponsesSeen, setSelectedWorkshop,
     respondExtraSpot, markSpotAnswersSeen, markContestReviewsSeen, fetchWorkshopById
@@ -302,10 +306,11 @@ export const NotificationProvider = ({ children }) => {
       case 'chat': chat?.openChats(target.id); break;
       case 'membership': subscription?.openPortal?.(); break;
       case 'author-editor': navigateToAuthorEditor(); break;
+      case 'authors': navigateToAuthors(); break;
       case 'proposals': navigateToActivityProposals(); break;
       default: break;
     }
-  }, [fetchArticleById, fetchPendingInvitations, setSelectedArticle, navigateToEditorForEdit, showInfo, t, navigateToArticle, userHeaders, setSelectedProject, navigateToProjectDetail, fetchWorkshopById, navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyGallery, navigateToExhibition, navigateToAdmin, chat, subscription, navigateToAuthorEditor, navigateToActivityProposals]);
+  }, [fetchArticleById, fetchPendingInvitations, setSelectedArticle, navigateToEditorForEdit, showInfo, t, navigateToArticle, userHeaders, setSelectedProject, navigateToProjectDetail, fetchWorkshopById, navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyGallery, navigateToExhibition, navigateToAdmin, chat, subscription, navigateToAuthorEditor, navigateToAuthors, navigateToActivityProposals]);
 
   // Mark every current notification as seen (called when the user opens/closes
   // the bell). Only affects the time-based content notifications and the

@@ -4,8 +4,9 @@
 // they signed up stands (InviteAuthorModal). Pending: when its email went out
 // (or that it isn't recorded as sent), resend it, or correct the address
 // while the person hasn't signed in. Declined: their
-// profile can't be published and their publications are signed by the
-// magazine; invite them again.
+// profile can't be published, their name can't be used and their publications
+// are signed by the magazine; ask them once more (nothing changes until they
+// say yes).
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axiosInstance from '../../utils/axiosConfig';
@@ -74,11 +75,13 @@ function AuthorInvitationBox({ userId }) {
     try {
       const res = await axiosInstance.post(
         '/user/invite-author',
-        { name: invite.name_user, email: invite.email_user },
+        // They said no: it only sends the e-mail; they stay out until they accept.
+        { name: invite.name_user, email: invite.email_user, again: true },
         auth()
       );
       setInvite((prev) => ({ ...prev, ...res.data?.data }));
-      showSuccess(res.data?.success || t('authors.invitation.resent', 'Invitación enviada'));
+      if (res.data?.emailSent === false) showError(res.data.success);
+      else showSuccess(res.data?.success || t('authors.invitation.resent', 'Invitación enviada'));
     } catch (err) {
       showError(err.response?.data?.error || t('authors.invitation.resendError', 'No se pudo reenviar la invitación'));
     } finally {
@@ -101,11 +104,11 @@ function AuthorInvitationBox({ userId }) {
       <section className="author-invitation-box is-declined" aria-live="polite">
         <h2 className="author-invitation-box__title">{t('authors.invitation.declinedTitle', 'Rechazó la invitación')}</h2>
         <p className="author-invitation-box__text">
-          {t('authors.invitation.declinedText', { brand, defaultValue: 'Su perfil no se muestra en Autoras/es y no se puede publicar. Las publicaciones que firmaba pasaron a firmarse como «{{brand}}».' })}
+          {t('authors.invitation.declinedText', { brand, defaultValue: 'Su nombre no se puede usar en la revista: su perfil no se muestra y se quitó de lo que firmaba (lo que no firma nadie más sale como «{{brand}}»). Si vuelves a escribirle, nada cambia hasta que acepte.' })}
         </p>
         <div className="author-invitation-box__actions">
           <button type="button" className="author-invitation-box__btn" onClick={inviteAgain} disabled={busy}>
-            {t('authors.invitation.inviteAgain', 'Volver a invitar')}
+            {t('authors.invitation.inviteAgain', 'Volver a preguntarle por correo')}
           </button>
         </div>
       </section>
@@ -119,7 +122,7 @@ function AuthorInvitationBox({ userId }) {
         <p className="author-invitation-box__text">
           {invite.in_team
             ? t('authors.invitation.pendingTeamText', { email: invite.email_user, date: sentWhen, defaultValue: 'Enviada a {{email}} el {{date}}. Ya está en el equipo, pero aún no ha iniciado sesión: entrará con ese email de Google.' })
-            : t('authors.invitation.pendingText', { email: invite.email_user, date: sentWhen, defaultValue: 'Enviada a {{email}} el {{date}}. Aún no ha respondido: verá la invitación cuando inicie sesión con ese email.' })}
+            : t('authors.invitation.pendingText', { email: invite.email_user, date: sentWhen, defaultValue: 'Enviada a {{email}} el {{date}}. Aún no ha respondido: puede hacerlo desde el correo o al iniciar sesión con ese email.' })}
         </p>
       ) : (
         <p className="author-invitation-box__text author-invitation-box__text--unsent" role="status">
