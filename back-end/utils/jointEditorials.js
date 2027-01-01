@@ -15,7 +15,8 @@
 //   - The bell: when one is started, every other super admin gets a notice,
 //     that opens the Editorial page. It follows its title, and goes once they
 //     add their text or the joint editorial does.
-// In the API: `joint_editorial` — { id?, title?, translations? } or null.
+// In the API: `joint_editorial` — { id?, title?, translations?, instead_of? }
+// or null. Without `id`, a new one; `instead_of`: the one the text leaves for it.
 import sequelize from "../config/sequelize.js";
 import joint_editorial_model from "../models/joint_editorial_model.js";
 import magazine_article_model from "../models/magazine_article_model.js";
@@ -38,7 +39,7 @@ export function cleanJoint(sent) {
     const title = typeof sent.title === 'string' ? sent.title.trim() : undefined;
     if (title === '' || (!id && !title)) return { error: 'Ponle un título a la editorial conjunta', code: 'joint_title' };
     if (title?.length > TITLE_MAX) return { error: 'El título de la editorial conjunta no puede pasar de 150 caracteres', code: 'joint_title' };
-    return { value: { id, title, translations: sent.translations } };
+    return { value: { id, title, translations: sent.translations, instead_of: Number(sent.instead_of) || null } };
 }
 
 /** Its texts, the oldest first (drafts too). */
@@ -99,7 +100,7 @@ const forgetNotices = (jointId, userId = null) => quietly(() => user_notificatio
 // Where a text ends up: an id, a NEW one or none. (A new one sent again — the
 // answer was lost — is the one it got.)
 const NEW = 'new';
-const targetOf = (value, was) => (value === null ? null : value.id || was || NEW);
+const targetOf = (value, was) => (value === null ? null : value.id || (was !== value.instead_of && was) || NEW);
 
 /**
  * What setJoint would refuse, before writing anything: { error, code } or null.

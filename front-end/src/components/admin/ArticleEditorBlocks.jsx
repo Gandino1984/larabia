@@ -41,6 +41,7 @@ import useDraftAutosave from './useDraftAutosave';
 import MyPublications, { SEE_ALL } from './MyPublications';
 import { adminImageUrl } from './permissions/AdminKit';
 import RelatedPicker, { relatedOf } from './RelatedPicker';
+import JointPicker from './JointPicker';
 import ProjectEditor from './ProjectEditor';
 import SectionsField from './SectionsField';
 import AuthorsField from './AuthorsField';
@@ -886,6 +887,7 @@ function ArticleEditorBlocks() {
   };
 
   const lastJoint = useRef(null); // the one left on choosing «Un solo artículo»
+  const ownJoint = useRef(null); // …and their own, on choosing another's (JointPicker)
   const canNameJoint = (joint) => !joint.id || joint.starter === currentUser?.id_user;
 
   // What is stored of the publication, besides its cover and its blocks.
@@ -899,7 +901,11 @@ function ArticleEditorBlocks() {
     // Its title, only from whoever started it.
     joint_editorial: !goesToEditorial || !formData.joint_editorial ? null
       : canNameJoint(formData.joint_editorial)
-        ? { id: formData.joint_editorial.id, title: formData.joint_editorial.title.trim(), translations: formData.joint_editorial.translations, lang: mainLang }
+        ? {
+          id: formData.joint_editorial.id, title: formData.joint_editorial.title.trim(), translations: formData.joint_editorial.translations, lang: mainLang,
+          // A new one, not the one it was in.
+          ...(!formData.joint_editorial.id && formData.joint_editorial.instead_of && { instead_of: formData.joint_editorial.instead_of })
+        }
         : { id: formData.joint_editorial.id },
     status_article: undefined
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -948,6 +954,7 @@ function ArticleEditorBlocks() {
         setFormData(prev => (prev.joint_editorial && (prev.joint_editorial.id || null) === was
           ? { ...prev, joint_editorial: { ...prev.joint_editorial, id: started.id, starter: started.starter } } : prev));
         taken.joint_editorial = { ...sent.joint_editorial, id: started.id };
+        delete taken.joint_editorial.instead_of;
       }
       // Who signs it, as the server has it: whoever was just added has been
       // asked (invited_authors), and someone may have signed it or stopped
@@ -1334,6 +1341,8 @@ function ArticleEditorBlocks() {
 
   const handleEdit = (article) => {
     podcastUpload.cancel();
+    lastJoint.current = null;
+    ownJoint.current = null;
     setEditingArticle(article);
     setFormData({
       title_article: article.title_article,
@@ -1420,6 +1429,7 @@ function ArticleEditorBlocks() {
     setProjectMode('none');
     clearWizardProject();
     lastJoint.current = null;
+    ownJoint.current = null;
     setStep(1);
   };
 
@@ -1478,6 +1488,18 @@ function ArticleEditorBlocks() {
   const joint = goesToEditorial ? formData.joint_editorial : null;
   const jointLocked = (editingArticle?.status_article || 'draft') !== 'draft';
   const setJoint = (change) => setFormData(prev => ({ ...prev, joint_editorial: change(prev.joint_editorial) }));
+  const isOwnJoint = !!joint && canNameJoint(joint);
+  const pickOwnJoint = () => {
+    setJoint((now) => {
+      const own = ownJoint.current || { id: null, title: '', translations: {} };
+      return own.id ? own : { ...own, instead_of: now?.id || null };
+    });
+  };
+  const pickJoint = (picked) => {
+    if (isOwnJoint) ownJoint.current = joint;
+    setJoint(() => jointForm({ joint_editorial: picked }));
+    clearFieldError('joint_title');
+  };
   const jointChoice = goesToEditorial && (
     <>
       <h3 className="pub-step-subtitle" id="pub-joint-question">{t('editorial.joint.question', '¿La escribes solo tú o entre varias personas?')}</h3>
@@ -1494,10 +1516,15 @@ function ArticleEditorBlocks() {
       </div>
       <p className="cine-note" role="status">
         {!joint ? t('editorial.joint.singleDesc', 'Una editorial normal: un artículo y ya.')
-          : canNameJoint(joint) ? t('editorial.joint.jointDesc', 'Varios textos bajo un mismo título, como una serie. Cada super admin añade el suyo (uno por persona) desde la página Editorial, y cada texto sale en cuanto se publica.')
+          : canNameJoint(joint) ? t('editorial.joint.jointDesc', 'Varios textos bajo un mismo título, como una serie. Los demás super admins reciben un aviso y añaden el suyo (uno por persona); cada texto sale en cuanto se publica.')
           : t('editorial.joint.joined', { title: jointTitle(joint, i18n.language), defaultValue: 'Tu texto va en la editorial conjunta «{{title}}».' })}
+        {jointLocked && ` ${t('editorial.joint.locked', 'Pásala a borrador para cambiarlo.')}`}
       </p>
-      {joint && canNameJoint(joint) && (
+      {joint && !jointLocked && (
+        <JointPicker joint={joint} own={isOwnJoint ? joint : ownJoint.current} isOwn={isOwnJoint} articleId={editingArticle?.id_article || null}
+          signer={formData.authors[0] || currentUser?.id_user} userId={currentUser?.id_user} onOwn={pickOwnJoint} onPick={pickJoint} />
+      )}
+      {isOwnJoint && (
         <div className="cine-fields">
           <div className="form-group">
             <label htmlFor="pub-joint-title">{t('editorial.joint.titleLabel', 'Título de la editorial conjunta')}</label>
