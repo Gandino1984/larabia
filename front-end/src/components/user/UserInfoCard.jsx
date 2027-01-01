@@ -225,19 +225,18 @@ const UserInfoCard = ({ user, imageUrl: photoUrl, bioText, chatHost, onClose, is
                     return t('user.role.reader', 'Lector/a');
                   })()}
                 </p>
-                {/* Their level: «Cuota de 5 € al mes · 5 talleres al mes»
-                    (or complimentary: every workshop). */}
-                {isOwner && subscription?.mine?.active && (
+                {/* A paying member's level: «Cuota de 5 € al mes · 5 talleres al
+                    mes». One who pays no fee is a member like any other: the
+                    badge says it all. */}
+                {isOwner && subscription?.mine?.active && subscription.mine.paid && LEVEL_EUROS[subscription.mine.plan] && (
                   <p className="user-subscription-level">
-                    {subscription.mine.paid && LEVEL_EUROS[subscription.mine.plan]
-                      ? t('subscription.levelLine', {
-                        price: LEVEL_EUROS[subscription.mine.plan],
-                        benefit: subscription.mine.workshops === null
-                          ? t('subscription.level.all', 'Todos los talleres').toLowerCase()
-                          : t('subscription.level.count', { count: subscription.mine.workshops, defaultValue: '{{count}} talleres al mes' }),
-                        defaultValue: 'Cuota de {{price}} al mes · {{benefit}}'
-                      })
-                      : t('subscription.levelComplimentary', 'Socio/a de cortesía · todos los talleres')}
+                    {t('subscription.levelLine', {
+                      price: LEVEL_EUROS[subscription.mine.plan],
+                      benefit: subscription.mine.workshops === null
+                        ? t('subscription.level.all', 'Todos los talleres').toLowerCase()
+                        : t('subscription.level.count', { count: subscription.mine.workshops, defaultValue: '{{count}} talleres al mes' }),
+                      defaultValue: 'Cuota de {{price}} al mes · {{benefit}}'
+                    })}
                   </p>
                 )}
                 {isOwner && subscription?.mine?.status && (

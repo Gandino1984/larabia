@@ -552,7 +552,6 @@
   "subscription.level.count": "{{count}} talleres al mes",
   "subscription.level.all": "Todos los talleres",
   "subscription.levelLine": "Cuota de {{price}} al mes · {{benefit}}",
-  "subscription.levelComplimentary": "Socio/a de cortesía · todos los talleres",
   "subscription.continue": "Continuar al pago",
   "subscription.redirecting": "Abriendo el pago…",
   "subscription.securePrefix": "Pago seguro con",

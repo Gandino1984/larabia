@@ -552,7 +552,6 @@
   "subscription.level.count": "{{count}} tailer hilean",
   "subscription.level.all": "Tailer guztiak",
   "subscription.levelLine": "Kuota: {{price}} hilean · {{benefit}}",
-  "subscription.levelComplimentary": "Doako bazkidea · tailer guztiak",
   "subscription.continue": "Jarraitu ordainketara",
   "subscription.redirecting": "Ordainketa irekitzen…",
   "subscription.securePrefix": "Ordainketa segurua:",

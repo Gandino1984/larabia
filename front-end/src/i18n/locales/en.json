@@ -552,7 +552,6 @@
   "subscription.level.count": "{{count}} workshops a month",
   "subscription.level.all": "All workshops",
   "subscription.levelLine": "{{price}} a month · {{benefit}}",
-  "subscription.levelComplimentary": "Complimentary member · all workshops",
   "subscription.continue": "Continue to payment",
   "subscription.redirecting": "Opening payment…",
   "subscription.securePrefix": "Secure payment with",
