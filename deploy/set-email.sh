@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ADDRESS="${1:-larabia.aso@gmail.com}"
+ADDRESS="${1:-larabiamag.info@gmail.com}"
 [ -f .env ] || { echo "No hay .env en $(pwd)"; exit 1; }
 [ -t 0 ] || { echo "Ejecútalo desde un terminal: ssh -t vpsgerman '~/larabia/deploy/set-email.sh'"; exit 1; }
 [[ "$ADDRESS" =~ ^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+$ ]] || { echo "Eso no es un correo: $ADDRESS"; exit 1; }

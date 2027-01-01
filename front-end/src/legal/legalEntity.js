@@ -6,7 +6,7 @@
 // Change it here and only here. The CIF is provisional: update it when the
 // definitive one arrives.
 //
-// Until `address` and `email` are filled in, LEGAL_READY is false and the
+// Until `address`, `email` and `legalEmail` are filled in, LEGAL_READY is false and the
 // links to the legal pages (footer, «Hazte socio/a», sign-in) stay hidden;
 // the pages themselves still open from their links (?legal=aviso|privacidad|cuota|talleres).
 export const LEGAL_ENTITY = {
@@ -16,10 +16,13 @@ export const LEGAL_ENTITY = {
   // Domicilio social (street, number, postcode, town): written the same way in
   // the three languages (user, 2026-12-22).
   address: 'Matiko 17, 48007 Bilbao (Bizkaia)',
-  // An e-mail address of the association that someone reads: the legal pages
-  // give it for questions, data-protection requests and refunds. The same
-  // account the magazine's e-mails go out from (deploy/set-email.sh).
-  email: 'larabia.aso@gmail.com',
+  // The magazine's address for readers and members: questions about the fee or
+  // a workshop place, refunds. The same account its e-mails go out from
+  // (deploy/set-email.sh).
+  email: 'larabiamag.info@gmail.com',
+  // The association's address for legal matters: the legal notice and
+  // everything about personal data (privacy policy).
+  legalEmail: 'larabia.aso@gmail.com',
   // e.g. «Registro General de Asociaciones del País Vasco, n.º AS/B/…» (optional).
   registry: '',
   site: 'larabiamag.com',
@@ -29,9 +32,9 @@ export const LEGAL_ENTITY = {
   // Where the server runs (privacy policy).
   hosting: 'OVHcloud',
   // Last change to the legal texts (shown on the pages).
-  updated: '2026-12-30'
+  updated: '2027-01-01'
 };
 
 export const LEGAL_DOCS = ['aviso', 'privacidad', 'cuota', 'talleres'];
 
-export const LEGAL_READY = !!(LEGAL_ENTITY.address && LEGAL_ENTITY.email);
+export const LEGAL_READY = !!(LEGAL_ENTITY.address && LEGAL_ENTITY.email && LEGAL_ENTITY.legalEmail);

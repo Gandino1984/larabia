@@ -5,7 +5,8 @@
 // socia/o and Condiciones de los talleres (paid places: no refund if they
 // can't come; a refund if La Rabia cancels or changes the date — the
 // association's decisions, 2026-12-20; back-end workshop_refunds.js). Shown by components/legal/LegalPage.jsx; {name}, {nif}, {address},
-// {email}, {registry}, {site}, {fee}, {hosting} come from legalEntity.js.
+// {email} (the magazine: fees, workshops), {legalEmail} (legal matters and
+// personal data), {registry}, {site}, {fee}, {hosting} come from legalEntity.js.
 //
 // Each document: { title, intro?, sections: [{ h, p?: [...], ul?: [...] }] }.
 // A list item or paragraph written as { text, needs: 'registry' } only shows
@@ -27,7 +28,7 @@ export const LEGAL_TEXTS = {
             'Titular: {name}, asociación sin ánimo de lucro.',
             'NIF: {nif}{nifNote}.',
             'Domicilio social: {address}.',
-            'Correo electrónico: {email}.',
+            'Correo electrónico: {email}. Para cuestiones legales: {legalEmail}.',
             { text: 'Inscripción: {registry}.', needs: 'registry' }
           ]
         },
@@ -72,7 +73,7 @@ export const LEGAL_TEXTS = {
       sections: [
         {
           h: 'Responsable',
-          p: ['{name}, NIF {nif}, con domicilio en {address}. Para cualquier cuestión sobre tus datos: {email}.']
+          p: ['{name}, NIF {nif}, con domicilio en {address}. Para cualquier cuestión sobre tus datos: {legalEmail}.']
         },
         {
           h: 'Qué datos tratamos y para qué',
@@ -120,7 +121,7 @@ export const LEGAL_TEXTS = {
         {
           h: 'Tus derechos',
           p: [
-            'Puedes pedir acceder a tus datos, corregirlos, borrarlos, oponerte a su tratamiento, limitarlo o llevártelos (portabilidad), y retirar tu consentimiento cuando quieras, escribiendo a {email}.',
+            'Puedes pedir acceder a tus datos, corregirlos, borrarlos, oponerte a su tratamiento, limitarlo o llevártelos (portabilidad), y retirar tu consentimiento cuando quieras, escribiendo a {legalEmail}.',
             'Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).'
           ]
         },
@@ -267,7 +268,7 @@ export const LEGAL_TEXTS = {
             'Owner: {name}, a non-profit association.',
             'Tax ID (NIF): {nif}{nifNote}.',
             'Registered address: {address}.',
-            'E-mail: {email}.',
+            'E-mail: {email}. For legal matters: {legalEmail}.',
             { text: 'Registration: {registry}.', needs: 'registry' }
           ]
         },
@@ -312,7 +313,7 @@ export const LEGAL_TEXTS = {
       sections: [
         {
           h: 'Controller',
-          p: ['{name}, tax ID {nif}, registered at {address}. For anything about your data: {email}.']
+          p: ['{name}, tax ID {nif}, registered at {address}. For anything about your data: {legalEmail}.']
         },
         {
           h: 'What data we process and why',
@@ -360,7 +361,7 @@ export const LEGAL_TEXTS = {
         {
           h: 'Your rights',
           p: [
-            'You can ask to access your data, correct it, delete it, object to its processing, restrict it or take it with you (portability), and withdraw your consent at any time, by writing to {email}.',
+            'You can ask to access your data, correct it, delete it, object to its processing, restrict it or take it with you (portability), and withdraw your consent at any time, by writing to {legalEmail}.',
             'If you think we haven’t handled your data properly, you can complain to the Spanish Data Protection Agency (www.aepd.es).'
           ]
         },
@@ -507,7 +508,7 @@ export const LEGAL_TEXTS = {
             'Titularra: {name}, irabazi-asmorik gabeko elkartea.',
             'IFZ: {nif}{nifNote}.',
             'Egoitza soziala: {address}.',
-            'Helbide elektronikoa: {email}.',
+            'Helbide elektronikoa: {email}. Lege-gaietarako: {legalEmail}.',
             { text: 'Inskripzioa: {registry}.', needs: 'registry' }
           ]
         },
@@ -552,7 +553,7 @@ export const LEGAL_TEXTS = {
       sections: [
         {
           h: 'Arduraduna',
-          p: ['{name}, IFZ {nif}, egoitza: {address}. Zure datuei buruzko edozertarako: {email}.']
+          p: ['{name}, IFZ {nif}, egoitza: {address}. Zure datuei buruzko edozertarako: {legalEmail}.']
         },
         {
           h: 'Zer datu tratatzen ditugun eta zertarako',
@@ -600,7 +601,7 @@ export const LEGAL_TEXTS = {
         {
           h: 'Zure eskubideak',
           p: [
-            'Zure datuak eskuratzeko, zuzentzeko, ezabatzeko, haien tratamenduaren aurka egiteko, mugatzeko edo eramateko (eramangarritasuna) eska dezakezu, baita zure baimena nahi duzunean kentzeko ere, {email} helbidera idatzita.',
+            'Zure datuak eskuratzeko, zuzentzeko, ezabatzeko, haien tratamenduaren aurka egiteko, mugatzeko edo eramateko (eramangarritasuna) eska dezakezu, baita zure baimena nahi duzunean kentzeko ere, {legalEmail} helbidera idatzita.',
             'Zure datuak ondo tratatu ez ditugula uste baduzu, erreklamazioa aurkez dezakezu Datuak Babesteko Espainiako Agentzian (www.aepd.es).'
           ]
         },
