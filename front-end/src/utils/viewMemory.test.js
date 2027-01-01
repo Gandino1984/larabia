@@ -128,6 +128,7 @@ describe('a page after another', () => {
     m.cleanAddress();
     expect(history.state.larabia.place.article).toBe(3);
     expect([isPageLink('?article=3'), isPageLink('?join=1')]).toEqual([true, false]);
+    expect([isLink('?contacto'), isPageLink('?contacto')]).toEqual([true, false]);
   });
 
   it('before leaving, windows first and then pages, the last one to open first', async () => {

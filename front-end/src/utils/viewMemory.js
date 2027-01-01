@@ -24,7 +24,7 @@
 const KEY = 'larabia';
 const SCROLL_KEY = 'larabia_scroll';
 // Links that say themselves where to go (App.jsx).
-const LINKS = ['article', 'exhibition', 'workshop', 'legal', 'author_invitation', 'newsletter_unsubscribe', 'join'];
+const LINKS = ['article', 'exhibition', 'workshop', 'legal', 'author_invitation', 'newsletter_unsubscribe', 'join', 'contacto'];
 // Of them, the ones that open a page: it takes the landing page's place in
 // the history («back» leaves the magazine, for where the link was).
 const PAGE_LINKS = ['article', 'exhibition', 'workshop', 'legal'];

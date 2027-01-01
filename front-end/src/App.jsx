@@ -53,7 +53,7 @@ import { useAuthor } from './app_context/AuthorContext';
 import './App.css';
 
 function App() {
-  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showEditorial, showPodcasts, showLegal, navigateToLegal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, showInfo, authorCardUser, closeAuthorCard } = useUI();
+  const { showHome, showArticleDetail, showArticlesList, showProjectsList, showGallery, showExhibition, showMyGallery, galleryView, showEditor, showLogin, showAuthors, showAuthorEditor, showAuthorProfile, showAuthorPublications, showProjectDetail, showOpenMic, showActivityProposals, showMicroPerfiles, showTalleres, showWorkshopDetail, showWorkshopEditor, showAbout, showEditorial, showPodcasts, showLegal, navigateToLegal, openContactModal, showAdmin, isFullscreen, navigateToArticle, navigateToTalleres, navigateToWorkshopDetail, navigateToExhibition, showSuccess, showError, showInfo, authorCardUser, closeAuthorCard } = useUI();
   const { fetchArticleById, featuredLoaded } = useMagazine();
   const { authorProfiles, fetchAllProfiles, authorPhotoOf } = useAuthor();
   const { currentUser, setUser, loading: authLoading, sessionNotice, clearSessionNotice } = useAuth();
@@ -121,6 +121,18 @@ function App() {
     if (!doc || !LEGAL_DOCS.includes(doc)) return;
     cleanAddress();
     navigateToLegal(doc);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading]);
+
+  // The contact form's own link (?contacto — Stripe's page, e-mails…): its
+  // window, over the landing page; no sign-in needed.
+  const contactHandled = useRef(false);
+  useEffect(() => {
+    if (contactHandled.current || authLoading) return;
+    contactHandled.current = true;
+    if (!new URLSearchParams(window.location.search).has('contacto')) return;
+    cleanAddress();
+    openContactModal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);
 
