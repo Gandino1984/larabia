@@ -13,7 +13,7 @@ import { useCallVoting, CallVoteButton, CallVoteEnd } from '../workshops/CallVot
 import CommentsModal from './CommentsModal';
 import RelatedArticles from './RelatedArticles';
 import JointTexts from '../editorial/JointTexts';
-import { isEditorial, jointTitle } from '../../utils/editorials';
+import { isEditorial } from '../../utils/editorials';
 import OptionsReveal from './OptionsReveal';
 import PodcastSeries from '../podcast/PodcastSeries';
 import { podcastLine } from '../podcast/podcastData';
@@ -321,12 +321,6 @@ function ArticleDetail({ previewMode = false }) {
             {selectedArticle.project_title && (
               <span className="article-project-label">
                 {t('article.projectLabel', { title: articleProjectTitle(selectedArticle, readLang), defaultValue: 'Proyecto: {{title}}' })}
-              </span>
-            )}
-            {/* One of the texts of a joint editorial. */}
-            {selectedArticle.joint_editorial && (
-              <span className="article-project-label">
-                {t('editorial.joint.label', { title: jointTitle(selectedArticle.joint_editorial, readLang), defaultValue: 'Editorial conjunta: {{title}}' })}
               </span>
             )}
             {callVoting.state ? (

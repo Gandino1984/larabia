@@ -12,10 +12,16 @@
 //   - The title is changed by whoever started it — or, when their text isn't
 //     in it any more, by whoever wrote the oldest one left.
 //   - With no texts left, it goes.
+//   - The bell: when one is started, every other super admin gets a notice,
+//     that opens the Editorial page. It follows its title, and goes once they
+//     add their text or the joint editorial does.
 // In the API: `joint_editorial` — { id?, title?, translations? } or null.
 import sequelize from "../config/sequelize.js";
 import joint_editorial_model from "../models/joint_editorial_model.js";
 import magazine_article_model from "../models/magazine_article_model.js";
+import user_model from "../models/user_model.js";
+import user_notification_model from "../models/user_notification_model.js";
+import { superAdmins } from "./review.js";
 import { isEditorial } from "./editorialReview.js";
 import { normalizeTranslations, cleanLang } from "./translations.js";
 
@@ -53,6 +59,43 @@ export async function hasTextIn(jointId, userId, exceptId = null) {
     return (await textsIn(jointId)).some((a) => a.author_id === Number(userId) && a.id_article !== Number(exceptId));
 }
 
+// ─── The bell (the other super admins') ─────────────────────────────────
+// None of these fails the request.
+
+const noticeKey = (jointId) => `joint-editorial-${jointId}`;
+const noticeOf = async (joint) => {
+    const starter = await user_model.findByPk(joint.created_by, { attributes: ['id_user', 'name_user'] });
+    return {
+        title: { k: 'notifications.jointEditorial.title', o: { title: joint.title_joint } },
+        message: { k: 'notifications.jointEditorial.message', o: { name: starter?.name_user || '' } },
+        target: { kind: 'editorial' }
+    };
+};
+const quietly = (work) => work().catch((err) => console.warn('[joint editorials] bell notices:', err.message));
+
+/** It has just been started (by whoever signs its first text; `actorId` may
+ *  have written it on their behalf). */
+export const tellOthers = (joint, actorId = null) => quietly(async () => {
+    const others = (await superAdmins()).filter(({ id_user }) => id_user !== joint.created_by && id_user !== Number(actorId));
+    if (!others.length) return;
+    const payload_notification = await noticeOf(joint);
+    await user_notification_model.bulkCreate(others.map(({ id_user }) => ({
+        user_id: id_user,
+        notif_key: noticeKey(joint.id_joint),
+        type_notification: 'joint-editorial',
+        payload_notification,
+        event_at: new Date()
+    })), { ignoreDuplicates: true });
+});
+/** It has another title: so do the notices, read or not. */
+const renameNotices = (joint) => quietly(async () => {
+    await user_notification_model.update({ payload_notification: await noticeOf(joint) }, { where: { notif_key: noticeKey(joint.id_joint) } });
+});
+/** Gone: everybody's, or only `userId`'s. */
+const forgetNotices = (jointId, userId = null) => quietly(() => user_notification_model.destroy({
+    where: { notif_key: noticeKey(jointId), ...(userId && { user_id: userId }) }
+}));
+
 // Where a text ends up: an id, a NEW one or none. (A new one sent again — the
 // answer was lost — is the one it got.)
 const NEW = 'new';
@@ -77,12 +120,15 @@ export async function jointRefusal(value, signer, current = null) {
 export async function forgetEmptyJoint(jointId) {
     if (!jointId) return;
     try {
-        await sequelize.transaction(async (transaction) => {
+        const gone = await sequelize.transaction(async (transaction) => {
             const joint = await joint_editorial_model.findByPk(jointId, { transaction, lock: transaction.LOCK.UPDATE });
             if (joint && !(await magazine_article_model.count({ where: { joint_editorial_id: jointId }, transaction }))) {
                 await joint.destroy({ transaction });
+                return true;
             }
+            return !joint;
         });
+        if (gone) await forgetNotices(jointId);
     } catch (err) {
         console.warn('[joint editorials] clean-up:', err.message);
     }
@@ -121,18 +167,23 @@ export async function setJoint(article, wanted, userId, { movable = true } = {})
             if (!value.title) return GONE;
             const started = await joint_editorial_model.create({ ...fields, created_by: article.author_id }, { transaction });
             await article.update({ joint_editorial_id: started.id_joint }, { transaction });
-            return {};
+            return { started };
         }
         const texts = await textsIn(id, { transaction });
         if (id !== was) {
             if (texts.some((a) => a.author_id === article.author_id && a.id_article !== article.id_article)) return TAKEN;
             await article.update({ joint_editorial_id: id }, { transaction });
         }
+        const title = joint.title_joint;
         if (Object.keys(fields).length && starterOf(joint, texts) === Number(userId)) await joint.update(fields, { transaction });
-        return {};
+        return { joined: id !== was, renamed: joint.title_joint !== title && joint };
     });
-    if (!result.error && was && was !== article.joint_editorial_id) await forgetEmptyJoint(was);
-    return result;
+    if (result.error) return result;
+    if (was && was !== article.joint_editorial_id) await forgetEmptyJoint(was);
+    if (result.started) await tellOthers(result.started, userId);
+    if (result.joined) await forgetNotices(id, article.author_id);
+    if (result.renamed) await renameNotices(result.renamed);
+    return {};
 }
 
 /** What the texts carry of theirs: Map id → { id, title, lang, translations, starter }. */

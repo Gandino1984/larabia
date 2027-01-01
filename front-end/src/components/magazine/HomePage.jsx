@@ -10,7 +10,7 @@ import SectionPreviews from './SectionPreviews';
 import ScrollHint from '../common/ScrollHint';
 import RollText from '../common/RollText';
 import SubscriberMark from '../common/SubscriberMark';
-import { articleLabels, categoryLabel } from '../../utils/articleFilters';
+import { articleLabelName, articleLabels, categoryLabel } from '../../utils/articleFilters';
 import { inSection, sameKey } from '../../utils/sections';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import { localDate } from '../../utils/locale';
@@ -359,7 +359,7 @@ function HomePage({ ready = true }) {
   // The story's tags, translated…
   const heroLabels = isExhibition ? [] : articleLabels(currentArticle)
     .filter((label) => !HERO_SECTIONS.some((key) => sameKey(key, label)))
-    .map((label) => categoryLabel(label, t));
+    .map((label) => articleLabelName(currentArticle, label, t));
   // …and the sections of HERO_SECTIONS it's in (older stories: as their
   // category), named as in the header menu.
   const heroSections = currentArticle && !isExhibition

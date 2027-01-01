@@ -49,6 +49,9 @@
 //    accepted, or doesn't want to take part (their name can't be used, and
 //    what it came off); left by the server (author_invitation_controller.js).
 //    It opens «Autoras/es».
+//  - joint-editorial:  super admins — another one has started a joint
+//    editorial, where they can add their text; left by the server (back-end
+//    utils/jointEditorials.js), until they add it. It opens «Editorial».
 //  - gallery-comment / gallery-like:  readers' new comments on the artist's
 //    illustrations and likes on their illustrations and obras, one per
 //    illustration / obra (GalleryContext feed.activity; until the bell is
@@ -98,7 +101,7 @@ export const NotificationProvider = ({ children }) => {
   const { t } = useTranslation();
   const { currentUser, canHaveAuthorProfile, canCreateContent } = useAuth();
   const { authorProfiles, fetchAllProfiles } = useAuthor();
-  const { navigateToAuthorEditor, navigateToAuthors, navigateToArticle, navigateToProjectDetail, navigateToWorkshopDetail, navigateToMyGallery, navigateToExhibition, navigateToAdmin, navigateToWorkshopEditor, navigateToActivityProposals, navigateToEditorForEdit, showInfo } = useUI();
+  const { navigateToAuthorEditor, navigateToAuthors, navigateToArticle, navigateToProjectDetail, navigateToWorkshopDetail, navigateToMyGallery, navigateToExhibition, navigateToAdmin, navigateToWorkshopEditor, navigateToActivityProposals, navigateToEditorForEdit, navigateToEditorial, showInfo } = useUI();
   const {
     invitationFeed, respondToWorkshopInvitation, markInvitationResponsesSeen, setSelectedWorkshop,
     respondExtraSpot, markSpotAnswersSeen, markContestReviewsSeen, fetchWorkshopById
@@ -308,6 +311,7 @@ export const NotificationProvider = ({ children }) => {
       case 'author-editor': navigateToAuthorEditor(); break;
       case 'authors': navigateToAuthors(); break;
       case 'proposals': navigateToActivityProposals(); break;
+      case 'editorial': navigateToEditorial(); break;
       default: break;
     }
   }, [fetchArticleById, fetchPendingInvitations, setSelectedArticle, navigateToEditorForEdit, showInfo, t, navigateToArticle, userHeaders, setSelectedProject, navigateToProjectDetail, fetchWorkshopById, navigateToWorkshopDetail, navigateToWorkshopEditor, navigateToMyGallery, navigateToExhibition, navigateToAdmin, chat, subscription, navigateToAuthorEditor, navigateToAuthors, navigateToActivityProposals]);

@@ -36,7 +36,7 @@ function EditorialPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const { currentUser, isSuperAdmin } = useAuth();
-  const { navigateToArticle, navigateToEditorialEditor, navigateToEditorForEdit } = useUI();
+  const { navigateToArticle, navigateToEditorialEditor, navigateToEditorForEdit, editorialVisit } = useUI();
   const { setSelectedArticle, fetchArticleById } = useMagazine();
   const [editorials, setEditorials] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,7 +51,7 @@ function EditorialPage() {
       .catch(() => { if (alive) setEditorials([]); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [currentUser?.id_user]);
+  }, [currentUser?.id_user, editorialVisit]); // opened again from the bell: what's new is there
 
   const entries = useMemo(() => editorialEntries(editorials), [editorials]);
   // Joint ones with nothing published yet: only the super admins get them.
@@ -94,7 +94,6 @@ function EditorialPage() {
     return (
       <section key={entry.key} className={`editorial-joint ${isLatest ? 'is-latest' : ''}`} aria-labelledby={`editorial-${entry.key}`}>
         <p className="editorial-lead__kicker">
-          {isLatest && <span>{t('editorial.latest', 'Última editorial')}</span>}
           <span>{t('editorial.joint.name', 'Editorial conjunta')}</span>
           {entry.date && (
             <span className="editorial-lead__date">
@@ -172,15 +171,14 @@ function EditorialPage() {
                 </button>
               )}
               <div className="editorial-lead__body">
-                <p className="editorial-lead__kicker">
-                  <span>{t('editorial.latest', 'Última editorial')}</span>
-                  {lead.date_published && (
+                {lead.date_published && (
+                  <p className="editorial-lead__kicker">
                     <span className="editorial-lead__date">
                       <Calendar size={14} aria-hidden="true" />
                       {localDate(lead.date_published, { day: 'numeric', month: 'long', year: 'numeric' })}
                     </span>
-                  )}
-                </p>
+                  </p>
+                )}
                 <h2 className="editorial-lead__title">{articleTitle(lead, lang)}</h2>
                 {articleSubtitle(lead, lang) && <p className="editorial-lead__subtitle">{articleSubtitle(lead, lang)}</p>}
                 {articleExcerpt(lead, lang) && <p className="editorial-lead__excerpt">{articleExcerpt(lead, lang)}</p>}

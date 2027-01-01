@@ -93,7 +93,7 @@ function MyPublications({
           <span className="adm-item__over pub-states">
             <PublicationState of={a} />
             {a.project_title && <span>{t('filters.project', 'Proyecto')}: {a.project_title}</span>}
-            {a.joint_editorial && <span>{t('editorial.joint.label', { title: jointTitle(a.joint_editorial, i18n.language), defaultValue: 'Editorial conjunta: {{title}}' })}</span>}
+            {a.joint_editorial && <span>«{jointTitle(a.joint_editorial, i18n.language)}»</span>}
           </span>
         </span>
         <span className="adm-row__actions">

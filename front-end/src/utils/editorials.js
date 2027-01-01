@@ -29,7 +29,7 @@ const isOut = (a) => a.status_article === 'published';
 /**
  * The editorials as they're read, newest first: single ones and joint ones,
  * each joint one once, where its latest text puts it — { key, joint, texts
- * (published, in the order they came out), waiting (not published yet: only a
+ * (published, the newest first too), waiting (not published yet: only a
  * super admin's list brings them), date }. A single one: one text, no joint.
  */
 export function editorialEntries(list) {
@@ -43,8 +43,8 @@ export function editorialEntries(list) {
     entries.set(key, entry);
   }
   return [...entries.values()].map((entry) => {
-    const texts = entry.texts.sort((a, b) => (when(a) - when(b)) || (a.id_article - b.id_article));
-    return { ...entry, texts, date: texts.length ? texts[texts.length - 1].date_published : null };
+    const texts = entry.texts.sort((a, b) => (when(b) - when(a)) || (b.id_article - a.id_article));
+    return { ...entry, texts, date: texts.length ? texts[0].date_published : null };
   }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 }
 

@@ -38,6 +38,7 @@ export const UIProvider = ({ children }) => {
   const [showAbout, setShowAbout] = useState(false);
   // «Editorial» (Más › Editorial): the magazine's editorials, for everyone.
   const [showEditorial, setShowEditorial] = useState(false);
+  const [editorialVisit, setEditorialVisit] = useState(0); // asked for again while open: it reloads
   // «Podcasts» (Más › Podcasts): the series and the rest, for everyone.
   const [showPodcasts, setShowPodcasts] = useState(false);
   // The legal pages (components/legal/LegalPage.jsx): 'aviso' | 'privacidad' | 'cuota'.
@@ -644,6 +645,7 @@ export const UIProvider = ({ children }) => {
   };
 
   const navigateToEditorial = () => {
+    setEditorialVisit((n) => n + 1);
     setPreviousView('home');
     resetAllViews();
     setShowEditorial(true);
@@ -813,6 +815,7 @@ export const UIProvider = ({ children }) => {
     showAbout,
     navigateToAbout,
     showEditorial,
+    editorialVisit,
     navigateToEditorial,
     navigateToEditorialEditor,
     showPodcasts,

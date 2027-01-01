@@ -426,13 +426,13 @@ async function getRelated(id_article, roleCtx = EMPTY_ROLE_CTX) {
 }
 
 // The published texts of the joint editorial an article belongs to, itself
-// included, in the order they came out — for whoever may read it: at its foot.
+// included, the newest first — for whoever may read it: at its foot.
 async function getJointTexts(id_article, roleCtx = EMPTY_ROLE_CTX) {
     const article = id_article && await magazine_article_model.findByPk(id_article);
     if (!article || !(await canReadArticle(article, roleCtx))) return { error: "Artículo no disponible" };
     if (!article.joint_editorial_id) return { data: [] };
     const where = { [Op.and]: [await buildVisibilityWhere(roleCtx), { status_article: 'published', joint_editorial_id: article.joint_editorial_id }] };
-    return { data: await withDetails(await magazine_article_model.findAll({ where, order: [['date_published', 'ASC'], ['id_article', 'ASC']] })) };
+    return { data: await withDetails(await magazine_article_model.findAll({ where, order: [['date_published', 'DESC'], ['id_article', 'DESC']] })) };
 }
 
 async function getByCategory(category, roleCtx = EMPTY_ROLE_CTX) {

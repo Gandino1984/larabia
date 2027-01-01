@@ -194,7 +194,7 @@ function SectionPreviews() {
         // A joint one is a single card: it opens its latest text, with the
         // others at its foot.
         ? editorialEntries(editorials).map(({ key, joint, texts }) => {
-            const a = texts[texts.length - 1];
+            const a = texts[0];
             return {
               key: `editorial-${key}`,
               kind: 'editorial',
@@ -222,7 +222,9 @@ function SectionPreviews() {
       // Where each card comes from (Barrio); a workshop's, contest's or
       // editorial's kind badge would only repeat it.
       const items = [...projectItems, ...articleItems, ...editorialItems, ...workshopItems, ...exhibitionItems].map((item) => {
-        const section = sec.sectionOf ? sectionName(sec.sectionOf(item.kind, item.raw)) : null;
+        const section = !sec.sectionOf ? null
+          : item.kind === 'editorial' && item.raw.joint_editorial ? t('editorial.joint.name', 'Editorial conjunta')
+          : sectionName(sec.sectionOf(item.kind, item.raw));
         return section ? { ...item, section, hideKind: ['workshop', 'contest', 'editorial'].includes(item.kind) } : item;
       });
       return { id: sec.id, title: t(sec.titleKey), items };

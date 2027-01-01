@@ -129,8 +129,13 @@ export function articleLabels(article) {
   const all = [...(category && plainCategory(category) !== 'general' ? [category] : []), ...storedTags(article)];
   return all.filter((value, i) => all.findIndex((v) => plainCategory(v) === plainCategory(value)) === i);
 }
-/** The same, as readers see them in their language. */
-export const articleLabelNames = (article, t) => articleLabels(article).map((value) => categoryLabel(value, t));
+/** One of them, as readers see it in their language: an editorial that's one
+ *  of the texts of a joint one says so (utils/editorials.js). */
+export const articleLabelName = (article, value, t) => (article?.joint_editorial && plainCategory(value) === 'editorial'
+  ? t('editorial.joint.name', 'Editorial conjunta')
+  : categoryLabel(value, t));
+/** All of them. */
+export const articleLabelNames = (article, t) => articleLabels(article).map((value) => articleLabelName(article, value, t));
 
 /** For the creator: the article's tags (an older one's category, if it's a tag now)… */
 export const startingTags = (article) => articleLabels(article)
