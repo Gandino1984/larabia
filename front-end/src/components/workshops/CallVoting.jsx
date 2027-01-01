@@ -29,6 +29,7 @@ import { useMagazine } from '../../app_context/MagazineContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import { formatDay } from '../../utils/contests';
 import { resolveCover } from './workshopForm';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import '../openmic/OpenSpaceProposalModal.css';
 import './CallVoting.css';
 import { workshopTitle, workshopDescription } from '../../utils/contentLang';
@@ -265,6 +266,7 @@ export function CallResultsModal({ callId, onClose }) {
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState('public');
 
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => {
     let alive = true;
     axiosInstance.get(`/magazine-workshop/calls/${callId}/results`, { headers: currentUser?.id_user ? { 'x-user-id': currentUser.id_user } : {} })

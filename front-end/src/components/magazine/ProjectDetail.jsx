@@ -23,7 +23,7 @@ function ProjectDetail() {
   const { t, i18n } = useTranslation();
   // Title and description in the header's language (or the original).
   const lang = i18n.language;
-  const { navigateBackFromProject, navigateToProjectEdit, navigateToNewEpisode } = useUI();
+  const { navigateToProjectEdit, navigateToNewEpisode } = useUI();
   const { selectedProject } = useMagazine();
   const { currentUser, canCreateContent, isSuperAdmin } = useAuth();
   const { isSubscribed, toggleSubscribe } = useEngagement();

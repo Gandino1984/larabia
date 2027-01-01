@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
 import { useAuthor } from '../../app_context/AuthorContext';
-import { ArrowLeft, Upload, Images } from 'lucide-react';
+import { Upload, Images } from 'lucide-react';
+import BackButton from '../common/BackButton';
+import { replaceNext } from '../../utils/viewMemory';
 import AuthorInvitationBox from './AuthorInvitationBox';
 import './AuthorProfileEditor.css';
 import { userPhotoUrl } from '../../utils/userPhoto';
@@ -16,7 +18,7 @@ const isCreator = (u) => [u?.is_editor, u?.is_admin, u?.is_super_admin, u?.is_ar
 function AuthorProfileEditor() {
   const { t } = useTranslation();
   const { currentUser, canHaveAuthorProfile, isSuperAdmin } = useAuth();
-  const { navigateBack, showSuccess, showError, superAdminEditingProfile, setSuperAdminEditingProfile } = useUI();
+  const { navigateBack, goBack, showSuccess, showError, superAdminEditingProfile } = useUI();
   const { myProfile, fetchMyProfile, createProfile, updateProfile, uploadProfileImage, fetchAllProfilesAdmin } = useAuthor();
 
   // When super admin edits another author's profile, use that profile instead of myProfile
@@ -59,6 +61,7 @@ function AuthorProfileEditor() {
   useEffect(() => {
     if (!canHaveAuthorProfile) {
       showError(t('authors.editor.onlyEditors', 'Solo el equipo de la revista y las y los artistas de la Galería pueden tener perfil de autor/a'));
+      replaceNext();
       navigateBack();
       return;
     }
@@ -140,8 +143,7 @@ function AuthorProfileEditor() {
         await uploadProfileImage(targetUser.id_user, selectedImageFile);
         setUploadingImage(false);
       }
-      setSuperAdminEditingProfile(null);
-      navigateBack();
+      goBack();
     }
   };
 
@@ -171,9 +173,7 @@ function AuthorProfileEditor() {
     <div className="author-profile-editor">
       <div className="editor-container">
         <header className="editor-header">
-          <button onClick={navigateBack} className="btn-back-nav" title={t('common.buttons.back', 'Volver')}>
-            <ArrowLeft size={24} />
-          </button>
+          <BackButton label className="profile-editor-back" />
           <div className="editor-header-content">
             <h1>
               {isSuperAdmin && superAdminEditingProfile
@@ -359,7 +359,7 @@ function AuthorProfileEditor() {
             <button type="submit" className="btn-save" disabled={uploadingImage}>
               {uploadingImage ? t('authors.editor.uploadingImage', 'Subiendo imagen...') : (targetProfile ? t('authors.editor.save', 'Guardar cambios') : t('authors.card.createProfile', 'Crear perfil'))}
             </button>
-            <button type="button" onClick={navigateBack} className="btn-cancel">
+            <button type="button" onClick={goBack} className="btn-cancel">
               {t('common.buttons.cancel', 'Cancelar')}
             </button>
           </div>

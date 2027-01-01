@@ -64,11 +64,17 @@
 .article-detail-top-controls {
   position: absolute;
   top: 1rem;
+  left: 1rem;
   right: 1rem;
   display: flex;
   gap: 0.75rem;
   align-items: center;
+  justify-content: space-between;
   z-index: 10;
+  pointer-events: none; /* the cover between them */
+}
+.article-detail-top-controls > * {
+  pointer-events: auto;
 }
 
 /* Badges - Static indicators (no hover effects) */
@@ -114,7 +120,7 @@
   transform: scale(0.95);
 }
 
-/* ---- ⋯ options (engagement, share, edit, delete) + close button ----
+/* ---- ⋯ options (engagement, share, edit, delete) ----
    Same reveal as the article cards (OptionsReveal; base styles in
    ArticleCard.css), but the buttons look like the reader's top controls:
    50px dark circles that turn white on hover, widening into a pill that
@@ -124,8 +130,7 @@
 .engagement-options.article-detail-options {
   --slide-step: 58px; /* 50px button + 8px gap */
 }
-.engagement-options.article-detail-options .engagement-btn,
-.article-detail-close-btn {
+.engagement-options.article-detail-options .engagement-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -143,8 +148,7 @@
   backdrop-filter: blur(8px);
 }
 .engagement-options.article-detail-options .engagement-options-toggle:hover,
-.engagement-options.article-detail-options.is-open .engagement-options-items .engagement-btn:hover,
-.article-detail-close-btn:hover {
+.engagement-options.article-detail-options.is-open .engagement-options-items .engagement-btn:hover {
   background: rgba(255, 255, 255, 0.95);
   color: #000000;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
@@ -166,33 +170,14 @@
 }
 
 /* Labels: hidden at rest (ArticleCard.css), slide out on hover for every
-   button — the actions (rule in ArticleCard.css), the ⋯ button and close. */
-.article-detail-options .engagement-btn-label,
-.article-detail-close-btn .engagement-btn-label {
+   button — the actions (rule in ArticleCard.css) and the ⋯ button. */
+.article-detail-options .engagement-btn-label {
   font-size: 0.85rem;
 }
-.article-detail-options .engagement-options-toggle:hover .engagement-btn-label,
-.article-detail-close-btn:hover .engagement-btn-label,
-.article-detail-close-btn:focus-visible .engagement-btn-label {
+.article-detail-options .engagement-options-toggle:hover .engagement-btn-label {
   max-width: 120px;
   margin-left: 6px;
   opacity: 1;
-}
-
-/* Close: the X turns a quarter on hover (the button itself no longer rotates,
-   so its label stays upright). */
-.article-detail-close-btn {
-  transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
-}
-.article-detail-close-btn svg {
-  flex-shrink: 0;
-  transition: transform 0.3s ease;
-}
-.article-detail-close-btn:hover svg {
-  transform: rotate(90deg);
-}
-.article-detail-close-btn:active {
-  transform: scale(0.95);
 }
 
 .article-detail-options .engagement-options-toggle svg {
@@ -245,14 +230,12 @@
   .article-detail-options .engagement-options-items {
     gap: 6px;
   }
-  .engagement-options.article-detail-options .engagement-btn,
-  .article-detail-close-btn {
+  .engagement-options.article-detail-options .engagement-btn {
     min-width: 42px;
     height: 42px;
     padding: 0 10px;
   }
-  .article-detail-options .engagement-btn svg,
-  .article-detail-close-btn svg {
+  .article-detail-options .engagement-btn svg {
     width: 20px;
     height: 20px;
   }
@@ -491,6 +474,16 @@
 .article-detail-container--comic .article-detail-header {
   padding-left: 2rem;
   padding-right: 2rem;
+}
+
+/* No cover: the text starts below the two buttons, not under them. */
+.article-detail-container--bare .article-detail-header::before {
+  content: '';
+  display: block;
+  height: 42px;
+}
+@media (min-width: 769px) {
+  .article-detail-container--bare .article-detail-header::before { height: 36px; }
 }
 
 .article-detail-cover {
@@ -901,11 +894,6 @@
     right: 1.25rem;
   }
 
-  .back-button {
-    gap: 0.5rem;
-    font-size: 1rem;
-  }
-
   .article-detail-cover {
     max-height: 350px;
   }
@@ -964,10 +952,6 @@
     height: 56px;
     top: 11.5rem;
     right: 1.5rem;
-  }
-
-  .back-button {
-    font-size: 1.05rem;
   }
 
   .article-detail-cover {
@@ -1167,10 +1151,6 @@
     height: 44px;
     top: 8.5rem;
     right: 0.75rem;
-  }
-
-  .back-button {
-    font-size: 0.9rem;
   }
 
   .article-detail-cover {

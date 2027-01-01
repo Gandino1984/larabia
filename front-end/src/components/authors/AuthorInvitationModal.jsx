@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { X, PenLine } from 'lucide-react';
 import { useAuthorInvitation } from '../../app_context/AuthorInvitationContext';
 import { useMetadata } from '../../app_context/MetadataContext';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './AuthorInvitationModal.css';
 
 function AuthorInvitationModal() {
@@ -19,6 +20,7 @@ function AuthorInvitationModal() {
   const [confirmingDecline, setConfirmingDecline] = useState(false);
   const open = !!invitation && modalOpen;
 
+  useBackCloses(() => later(), open); // the browser's «back»
   useEffect(() => {
     if (!open) { setConfirmingDecline(false); return undefined; }
     const onKey = (e) => { if (e.key === 'Escape') later(); };

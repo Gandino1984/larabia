@@ -10,12 +10,14 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, UserPlus } from 'lucide-react';
 import InviteAuthorForm from './InviteAuthorForm';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './AuthorInvitationModal.css';
 
 // onInvited(response, typedName): the server's { data, emailSent, success }.
 function InviteAuthorModal({ onClose, onInvited }) {
   const { t } = useTranslation();
 
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);

@@ -17,6 +17,7 @@ import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import '../contact/ContactModal.css';
 
 const MAX = 2000;
@@ -43,6 +44,7 @@ function ReportProblemModal({ onClose }) {
   const [status, setStatus] = useState(null); // null | 'sent' | 'error'
   const [error, setError] = useState('');
 
+  useBackCloses(onClose); // the browser's «back»
   const view = (VIEWS.find(([flag]) => ui[flag]) || [null, 'home'])[1];
   // What was open, by its title and id.
   const open = view === 'article' && selectedArticle ? `${selectedArticle.title_article} (#${selectedArticle.id_article})`

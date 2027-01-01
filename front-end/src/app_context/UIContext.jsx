@@ -1,6 +1,7 @@
 // magazine-front/src/app_context/UIContext.jsx
 import { createContext, useContext, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { entryNow, hasPageBehind, leaveSteps, replaceNext, whatBeforeLeaving } from '../utils/viewMemory';
 
 const UIContext = createContext();
 
@@ -177,6 +178,7 @@ export const UIProvider = ({ children }) => {
     setShowLegal(false);
     setShowAdmin(false);
     setShowWorkshopEditor(false);
+    setIsFullscreen(false); // a comic's
   };
 
   const navigateToHome = () => {
@@ -236,7 +238,7 @@ export const UIProvider = ({ children }) => {
     setArticlesSection(to.articlesSection || null);
     setAdminTab(to.adminTab || 'home');
     setLegalDoc(to.legalDoc || 'aviso');
-    setGalleryView((v) => ({ ...v, ...to.gallery }));
+    setGalleryView((v) => ({ ...v, chat: false, conversationId: null, focusPiece: null, focusWork: null, focusComments: false, card: null, ...to.gallery }));
     setSelectedAuthorId(to.author || null);
     setSelectedAuthorProfile(profile);
     setSuperAdminEditingProfile(editingProfile);
@@ -612,6 +614,26 @@ export const UIProvider = ({ children }) => {
     else navigateToGallery();
   };
 
+  // «Volver», wherever it is: the page before, like the browser's «back».
+  // With none behind (a link, a new tab), the page this one belongs to.
+  const goBack = async () => {
+    if (hasPageBehind()) { window.history.back(); return; }
+    const instead = whatBeforeLeaving();
+    if (instead && !(await instead())) return;
+    replaceNext();
+    if (showProjectDetail) navigateBackFromProject();
+    else if (showWorkshopDetail) navigateBackFromWorkshop();
+    else if (showExhibition) navigateBackFromExhibition();
+    else if (showArticleDetail || showAuthorProfile || showAuthorPublications || showAuthorEditor) navigateBack();
+    else navigateToHome();
+  };
+  // Closing an editor, once it has asked: to the page it was opened from, as
+  // it was left. `view`: where it returns; `navigate`: how, if it isn't behind.
+  const closeTo = (view, navigate) => {
+    if (hasPageBehind() && entryNow().from?.view === view) leaveSteps(-1);
+    else navigate();
+  };
+
   const navigateToAbout = () => {
     setPreviousView('home');
     resetAllViews();
@@ -731,6 +753,8 @@ export const UIProvider = ({ children }) => {
     navigateToHome,
     place,
     returnToPlace,
+    goBack,
+    closeTo,
     editorReopened,
     setEditorReopened,
     navigateToArticle,
@@ -759,7 +783,6 @@ export const UIProvider = ({ children }) => {
     navigateToAuthorProfile,
     navigateToAuthorPublications,
     navigateToProjectDetail,
-    navigateBackFromProject,
     showOpenMic,
     navigateToOpenMic,
     showActivityProposals,
@@ -799,9 +822,6 @@ export const UIProvider = ({ children }) => {
     navigateToLegal,
     showAdmin,
     navigateToAdmin,
-    workshopFromAdmin,
-    navigateBackFromWorkshop,
-    navigateBackFromExhibition,
     navigateBack,
 
     // Card notifications

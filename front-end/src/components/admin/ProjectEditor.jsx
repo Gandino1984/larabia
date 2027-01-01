@@ -29,6 +29,7 @@ import { CoverFrame, Fold, GrowingText } from './CineKit';
 import { PublicationState } from './MyPublications';
 import SectionsField from './SectionsField';
 import { Thumb, adminImageUrl } from './permissions/AdminKit';
+import useBackGuard from '../../hooks/useBackGuard';
 import './ArticleEditorBlocks.css';
 import './CreatorCine.css';
 import './permissions/AdminCine.css';
@@ -273,6 +274,8 @@ export default function ProjectEditor({ project, onSaved, onClose, onEditPublica
 
   // ---- Leaving ----
   const mayLeave = () => !dirty || window.confirm(t('project.editor.confirmLeave', 'Tienes cambios sin guardar en el proyecto. ¿Salir igualmente?'));
+  // The browser's «back»: the same as closing it.
+  useBackGuard(() => () => { if (!saving && mayLeave()) onClose(); });
 
   const kind = [projectTypeLabel(form.type_project, t), projectFormatLabel(form.format_project, t)].filter(Boolean).join(' · ');
   const saveAndReview = t('editorial.editor.saveAndReview', 'Guardar y volver a revisión');

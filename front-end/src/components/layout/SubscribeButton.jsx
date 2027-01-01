@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
 import { useSubscription } from '../../app_context/SubscriptionContext';
+import { cleanAddress } from '../../utils/viewMemory';
 import SubscribeModal from './SubscribeModal';
 import './SubscribeButton.css';
 
@@ -60,7 +61,7 @@ function SubscribeButton({ ready = true }) {
     if (!joinAsked || !ready || authLoading || !configReady) return;
     const params = new URLSearchParams(window.location.search);
     if (params.has('join')) {
-      window.history.replaceState({}, '', '/');
+      cleanAddress();
       if (!currentUser && ['es', 'en', 'eu'].includes(params.get('lang'))) changeLanguage(params.get('lang'));
     }
     if (!currentUser && canJoin) {

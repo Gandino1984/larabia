@@ -11,6 +11,7 @@ import { X, Send, Paperclip, CheckCircle2 } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useAuth } from '../../app_context/AuthContext';
 import { PROPOSAL_KINDS, PROPOSAL_LIMITS, PROPOSAL_FILE_ACCEPT, proposalKindLabel } from '../../utils/proposals';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './OpenSpaceProposalModal.css';
 
 const EXTENSIONS = PROPOSAL_FILE_ACCEPT.split(',');
@@ -27,6 +28,7 @@ function OpenSpaceProposalModal({ onClose, onSent }) {
   const titleRef = useRef(null);
   const fileRef = useRef(null);
 
+  useBackCloses(() => { if (!busy) onClose(); }); // the browser's «back»
   useEffect(() => {
     titleRef.current?.focus();
     const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose(); };

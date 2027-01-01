@@ -7,7 +7,7 @@ import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useAuthor } from '../../app_context/AuthorContext';
 import { useEngagement } from '../../app_context/EngagementContext';
-import { Calendar, Eye, X, Trash2, Minimize, Edit, ArrowLeft, Share2, ThumbsUp, Bookmark, MessageCircle, Globe, Instagram } from 'lucide-react';
+import { Calendar, Eye, X, Trash2, Minimize, Edit, Share2, ThumbsUp, Bookmark, MessageCircle, Globe, Instagram } from 'lucide-react';
 import HScrollViewer from './HScrollViewer';
 import { useCallVoting, CallVoteButton, CallVoteEnd } from '../workshops/CallVoting';
 import CommentsModal from './CommentsModal';
@@ -18,6 +18,9 @@ import { podcastLine } from '../podcast/podcastData';
 import AuthorChip from '../common/AuthorChip';
 import LoadFailBoundary from '../common/LoadFailBoundary';
 import LangSwitch from '../common/LangSwitch';
+import BackButton from '../common/BackButton';
+import { useBackCloses } from '../../hooks/useBackGuard';
+import { replaceNext } from '../../utils/viewMemory';
 import { articleLabelNames } from '../../utils/articleFilters';
 import { localDate } from '../../utils/locale';
 import {
@@ -35,11 +38,12 @@ const normalize = (s) => s?.toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 function ArticleDetail({ previewMode = false }) {
   const { t, i18n } = useTranslation();
   const { selectedArticle, setSelectedArticle, deleteArticle, fetchBlocksByArticleId, trackArticleView } = useMagazine();
-  const { navigateBack, showSuccess, showError, navigateToHome, navigateToEditorForEdit, isFullscreen, setIsFullscreen, getCurrentLocale, navigateToAuthorProfile } = useUI();
+  const { goBack, showSuccess, showError, navigateToHome, navigateToEditorForEdit, isFullscreen, setIsFullscreen, getCurrentLocale, navigateToAuthorProfile } = useUI();
   const { canCreateContent, isArticleAuthor, isSuperAdmin, canDeleteArticle } = useAuth();
   const { authorProfiles, fetchAllProfiles } = useAuthor();
   const { isLiked, isFavorited, toggleLike, toggleFavorite } = useEngagement();
   const [showComments, setShowComments] = useState(false);
+  const [brokenCover, setBrokenCover] = useState(null); // a cover whose file doesn't load
   // A work published from a convocatoria: its vote, next to the title and at the end.
   const callVoting = useCallVoting(selectedArticle?.call_id_article || null);
 
@@ -93,6 +97,9 @@ function ArticleDetail({ previewMode = false }) {
     loadBlocks();
   }, [selectedArticle?.id_article]);
 
+  // The browser's «back» leaves the full screen first.
+  useBackCloses(() => setIsFullscreen(false), isFullscreen);
+
   const handleDeleteClick = async () => {
     if (!selectedArticle) return;
 
@@ -103,6 +110,7 @@ function ArticleDetail({ previewMode = false }) {
     const result = await deleteArticle(selectedArticle.id_article);
     if (!result.error) {
       showSuccess(t('messages.success.articleDeleted'));
+      replaceNext(); // «back» doesn't lead to it
       navigateToHome();
     } else {
       showError(result.error || t('messages.error.deleteArticle'));
@@ -126,7 +134,7 @@ function ArticleDetail({ previewMode = false }) {
     return (
       <div className="article-detail-error">
         <p>{t('article.detail.notFound')}</p>
-        <button onClick={navigateBack} className="btn-back-nav" title={t('common.buttons.back')}><ArrowLeft size={24} /></button>
+        <BackButton label />
       </div>
     );
   }
@@ -247,7 +255,7 @@ function ArticleDetail({ previewMode = false }) {
           {!previewMode && (
             <button
               className="fullscreen-close-btn"
-              onClick={navigateBack}
+              onClick={() => { setIsFullscreen(false); goBack(); }}
               title={t('article.detail.closeArticle')}
               aria-label={t('article.detail.closeArticle')}
             >
@@ -262,6 +270,9 @@ function ArticleDetail({ previewMode = false }) {
     );
   }
 
+  const coverUrl = getCoverImageUrl();
+  const hasCover = Boolean(coverUrl) && coverUrl !== brokenCover;
+
   // Editorials (Más › Editorial) lay their header out a little differently.
   const isEditorialArticle = normalize(selectedArticle.category_article) === 'editorial';
   const publishedDate = selectedArticle.date_published ? (
@@ -273,34 +284,24 @@ function ArticleDetail({ previewMode = false }) {
 
   return (
     <div className={`article-detail ${isComicArticle ? 'article-detail--comic' : ''} ${isMicroPerfil ? 'article-detail--microperfil' : ''}`}>
-      <article className={`article-detail-container ${isComicArticle ? 'article-detail-container--comic' : ''}`}>
-        {/* Top right controls: a ⋯ button grouping the engagement actions,
-            share and (authors/admins) edit + delete — same reveal as the article
-            cards — plus the close button. Every button shows its word on hover.
-            All hidden in preview (draft isn't public; use the preview banner). */}
+      <article className={`article-detail-container ${isComicArticle ? 'article-detail-container--comic' : ''} ${!previewMode && !hasCover ? 'article-detail-container--bare' : ''}`}>
+        {/* On the cover: «Volver» on the left and, on the right, a ⋯ button
+            grouping the engagement actions, share and (authors/admins) edit +
+            delete — same reveal as the article cards; each shows its word on
+            hover. Hidden in preview (a draft isn't public; use the preview banner). */}
         {!previewMode && (
           <div className="article-detail-top-controls">
+            <BackButton className="back-button--image" size={24} />
             <OptionsReveal actions={detailActions} align="end" className="article-detail-options" />
-            <button
-              className="article-detail-close-btn"
-              onClick={navigateBack}
-              title={t('article.detail.closeArticle')}
-              aria-label={t('article.detail.closeArticle')}
-            >
-              <X size={24} />
-              <span className="engagement-btn-label">{t('engagement.label.close', 'Cerrar')}</span>
-            </button>
           </div>
         )}
 
-        {getCoverImageUrl() && (
+        {hasCover && (
           <div className="article-detail-cover">
             <img
-              src={getCoverImageUrl()}
+              src={coverUrl}
               alt={articleTitle(selectedArticle, readLang)}
-              onError={(e) => {
-                e.target.style.display = 'none';
-              }}
+              onError={() => setBrokenCover(coverUrl)}
             />
           </div>
         )}

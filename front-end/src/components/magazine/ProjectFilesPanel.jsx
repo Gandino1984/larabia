@@ -12,6 +12,7 @@ import { X, Download, FileText, Image as ImageIcon, Music, Video, Loader, Packag
 import { useTranslation } from 'react-i18next';
 import axiosInstance from '../../utils/axiosConfig';
 import { useAuth } from '../../app_context/AuthContext';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './ProjectFilesPanel.css';
 
 const TYPE_META = {
@@ -39,6 +40,7 @@ function ProjectFilesPanel({ projectId, projectTitle, userId, onClose }) {
   // it the manifest returns 401 and the axios interceptor would log out + reload.
   const authHeaders = userId ? { 'x-user-id': userId } : {};
 
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => {
     let active = true;
     axiosInstance

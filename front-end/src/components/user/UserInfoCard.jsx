@@ -11,6 +11,7 @@ import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
 import { useChat } from '../../app_context/ChatContext';
 import ChatButton from '../chat/ChatButton';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import '../common/SubscriberMark.css';
 import PhotoChooser from './PhotoChooser';
 import { userPhotoUrl } from '../../utils/userPhoto';
@@ -33,6 +34,7 @@ const UserInfoCard = ({ user, imageUrl: photoUrl, bioText, chatHost, onClose, is
   // else's from the public status endpoint.
   const subscription = useSubscription();
   const [otherIsSubscriber, setOtherIsSubscriber] = useState(false);
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => {
     if (isOwner || !user?.id_user) return undefined;
     let cancelled = false;

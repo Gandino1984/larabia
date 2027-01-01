@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { X, Send } from 'lucide-react';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import { workshopPrice, formatPrice } from '../../utils/price';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './WorkshopSpotDialog.css';
 import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
@@ -21,6 +22,7 @@ function WorkshopSpotDialog({ workshop, onClose }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
+  useBackCloses(() => { if (!busy) onClose(); }); // the browser's «back»
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
     document.addEventListener('keydown', onKey);

@@ -16,6 +16,7 @@ import { useAuthor } from '../../app_context/AuthorContext';
 import { useUI } from '../../app_context/UIContext';
 import { userPhotoUrl } from '../../utils/userPhoto';
 import { uploadProfileImage as uploadAccountImage } from '../../utils/imageUploadService';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import '../openmic/OpenSpaceProposalModal.css';
 import './PhotoChooser.css';
 
@@ -41,6 +42,7 @@ function PhotoChooser({ onClose }) {
       onClose();
     }
   }, [showError, t, onClose, currentUser?.id_user]);
+  useBackCloses(() => { if (!busy) onClose(); }); // the browser's «back»
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {

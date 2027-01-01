@@ -37,6 +37,7 @@ It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.on
 - **Sections:** the top-bar buttons (Articles, Projects, Workshops, More › Fiction, International…). Any article or project can also appear in other sections, if a super admin approves it.
 - **The cards in slider view** (Articles, the sections and each project's page; `components/magazine/ArticlesCarousel.css`): whole cards per view — three from 1280px, two below, and one laid sideways on a phone in landscape — all as tall as the one with the most text, so nothing is cut; the others make up the height with their cover. The title always shows whole.
 - **Reloading** leaves each page where it was: the same section, the same article, with its «Volver» and how far down the reader was; the creator and the editors too, on their step ([how it works](#how-the-main-pieces-work)).
+- The browser's **back and forward** (and the phone's gesture) go through the magazine's pages, each at the height it was left. «Volver» does the same and looks the same all over the site: a round arrow that says where it leads («Back to Articles»).
 - **Projects page:** «Projects» in the top bar opens the page of every published project, newest first, with a search bar (title, description or author, ignoring case and accents); each card shows its authors and how many publications it has.
 - **Publications** can belong to a **project** (a series, a zine, a book…) or stand on their own. Articles and projects can have a **subtitle** (optional, up to 100 characters, translatable): a line under the title on the page, in the hero and on the cards. Each one is one of these types:
   - an **article** (text, images and embeds, built from blocks);
@@ -335,11 +336,13 @@ A type of publication of its own since 2026-12-29 («Podcast», on the creator's
 - Images are processed in the browser. The server only stores the drawing and normalises the audio with ffmpeg.
 - All magazine audio, comics included, goes through this pipeline (any size, stored as AAC).
 
-**Reloading keeps the place** (`front-end/src/utils/viewMemory.js`, 2027-01-01):
+**Reloading, back and forward keep the place** (`front-end/src/utils/viewMemory.js`, 2027-01-01):
 
 - The magazine has no routes: the address is always `/`. The open page (its name and the ids of what it shows, never the content) is kept in the tab's history entry (`history.state.larabia`), and reloading or coming back from another site opens it again (`hooks/useViewMemory.js`): it's asked for again with the permissions of now, along with what the pages behind it show, so «Volver» works.
 - What belongs to one page is kept by that page with `useKeptPart(name, value)` and read as it opens with `partAtLoad(name)`: the lists' page, search and filters; the workshops' tab; the creator's publication and step; the workshop editor's workshop and step. Closing the page forgets it. How far down the reader was goes in `sessionStorage`.
-- A new visit (another tab, typing the address) starts at the landing page, and the magazine's links (`?article=`, `?workshop=`…) win over the memory. Signed out meanwhile, or what it showed is gone: the matching list opens. A new page of the interface is added to `views` in `app_context/UIContext.jsx`.
+- A new visit (another tab, typing the address) starts at the landing page, and the magazine's links (`?article=`, `?workshop=`…) win over the memory. Signed out meanwhile, or what it showed is gone: the matching list opens. A new page of the interface is added to `views` in `app_context/UIContext.jsx`, and its name to `utils/pageNames.js` (`pages.*` in the three languages): it's shown in «Back to …» and in the browser's tab.
+- Each page opened is an entry of the history (`n`, how many are behind it; `from`, the one before), and back and forward open it again as it was. «Volver» (`components/common/BackButton.jsx`, `goBack()`) is the browser's back when there's a page behind; when there isn't (a link opened in another tab) it leads to the page it belongs to. Pages that are done with (signing in, the editors) aren't left behind.
+- What's in the way goes first (`hooks/useBackGuard.js`): back closes the window on top (`useBackCloses`, in every new window), leaves full screen or, in an editor, goes to the previous step and, before leaving, saves or asks.
 
 **Old JS chunks:** each front-end build renames its chunks. nginx serves `/assets/` from the current build and falls back to a volume that keeps previous builds for 30 days, so tabs opened before a deploy keep working.
 

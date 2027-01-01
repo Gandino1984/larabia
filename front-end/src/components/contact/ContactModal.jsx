@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, Send, AlertCircle, CheckCircle } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './ContactModal.css';
 
 const ContactModal = ({ onClose }) => {
@@ -20,6 +21,7 @@ const ContactModal = ({ onClose }) => {
   const maxLength = 5000;
   const remainingChars = maxLength - formData.message.length;
 
+  useBackCloses(onClose); // the browser's «back»
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({

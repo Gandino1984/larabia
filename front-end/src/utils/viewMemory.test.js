@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { allowedView, isLink, pagesBehind, withoutMissing } from './viewMemory';
+import { allowedView, isLink, isPageLink, pageAbove, pageKey, pagesBehind, samePage, stepTo, withoutMissing } from './viewMemory';
 
 // A tab: its history entry, its address and its sessionStorage.
 const tab = ({ state = null, search = '', y = null, type = null } = {}) => {
   const kept = new Map(y === null ? [] : [['larabia_scroll', String(y)]]);
-  const history = { state, replaceState: (next) => { history.state = next; } };
+  const entries = [state];
+  const history = {
+    entries,
+    get state() { return entries.at(-1); },
+    replaceState: (next) => { entries[entries.length - 1] = next; },
+    pushState: (next) => { entries.push(next); }
+  };
   globalThis.window = {
     history, location: { search }, scrollY: 0,
     performance: { getEntriesByType: () => (type ? [{ type }] : []) },
@@ -81,6 +87,97 @@ describe('the page kept with the tab', () => {
     const m = await load();
     expect(m.placeAtLoad()).toBe(null);
     expect(() => { m.keepPlace({ view: 'home' }); m.keepScroll(); }).not.toThrow();
+  });
+});
+
+describe('a page after another', () => {
+  beforeEach(() => { delete globalThis.window; });
+
+  it('each is an entry, that knows how many are behind and which', async () => {
+    const { history } = tab();
+    const m = await load();
+    m.keepPlace({ view: 'articlesList' });
+    m.keepPart('articles', { page: 2 });
+    expect(m.hasPageBehind()).toBe(false);
+    m.pushPlace({ view: 'articleDetail', article: 8 }, { view: 'articlesList', key: 'articlesList:', title: '' });
+    expect(m.hasPageBehind()).toBe(true);
+    expect(history.entries.map((e) => e.larabia.n || 0)).toEqual([0, 1]);
+    expect(history.entries[0].larabia.parts).toEqual({ articles: { page: 2 } });
+    expect(m.entryNow()).toMatchObject({ n: 1, from: { view: 'articlesList' } });
+    expect(m.entryNow().parts).toBeUndefined();
+  });
+
+  it('going back, its page reads what it had: its parts and how far down', async () => {
+    const { history } = tab();
+    const m = await load();
+    m.keepPlace({ view: 'articlesList' });
+    m.keepPart('articles', { page: 2 });
+    m.keepScroll(0, 640.6);
+    m.pushPlace({ view: 'about' });
+    m.keepScroll(1, 90);
+    m.openEntry(m.entryOf(history.entries[0]));
+    expect([m.partAtLoad('articles'), m.scrollAtLoad()]).toEqual([{ page: 2 }, 641]);
+    m.openEntry(m.entryOf(history.entries[1]));
+    expect([m.partAtLoad('articles'), m.scrollAtLoad()]).toEqual([null, 90]);
+  });
+
+  it('a link, once followed, leaves the address but not the entry', async () => {
+    const { history } = tab({ search: '?article=3', type: 'navigate' });
+    const m = await load();
+    m.keepPlace({ view: 'articleDetail', article: 3 });
+    m.cleanAddress();
+    expect(history.state.larabia.place.article).toBe(3);
+    expect([isPageLink('?article=3'), isPageLink('?join=1')]).toEqual([true, false]);
+  });
+
+  it('before leaving, windows first and then pages, the last one to open first', async () => {
+    tab();
+    const m = await load();
+    expect(m.whatBeforeLeaving()).toBe(null);
+    let dirty = true;
+    const window1 = m.addGuard(() => 'window 1', { onTop: true });
+    const window2 = m.addGuard(() => 'window 2', { onTop: true });
+    m.addGuard(() => (dirty ? 'ask' : null));
+    expect(m.whatBeforeLeaving()).toBe('window 2');
+    window2();
+    expect(m.whatBeforeLeaving()).toBe('window 1');
+    window1();
+    expect(m.whatBeforeLeaving()).toBe('ask');
+    dirty = false;
+    expect(m.whatBeforeLeaving()).toBe(null);
+  });
+});
+
+describe('stepTo', () => {
+  const list = { view: 'articlesList' };
+  const article = (id) => ({ view: 'articleDetail', article: id, previousView: 'articlesList' });
+  it('another page is a new one; the same, no', () => {
+    expect(stepTo(null, list)).toBe('keep');
+    expect(stepTo(list, article(1))).toBe('push');
+    expect(stepTo(article(1), article(2))).toBe('push');
+    expect(stepTo(article(1), { ...article(1), previousView: 'home' })).toBe('keep');
+    expect(stepTo({ view: 'articlesList', articlesSection: null }, { view: 'articlesList', articlesSection: 'internacional' })).toBe('push');
+    expect(stepTo({ view: 'admin', adminTab: 'users' }, { view: 'admin', adminTab: 'hero' })).toBe('push');
+  });
+  it('an article on its way is still that page', () => {
+    expect(samePage(article(null), article(4))).toBe(true);
+    expect(pageKey({ view: 'exhibition', gallery: { exhibitionId: 7 } })).toBe('exhibition:7');
+  });
+  it('an editor or the sign-in page, once over, are not left behind', () => {
+    const editor = { view: 'editor', editorReturnTo: 'home' };
+    expect(stepTo(editor, list, { key: 'home:' })).toBe('replace');
+    expect(stepTo(editor, { view: 'home' }, { key: 'home:' })).toBe('return');
+    expect(stepTo({ view: 'login' }, { view: 'home' }, null)).toBe('replace');
+  });
+  it('but what is looked at from an editor comes back to it', () => {
+    expect(stepTo({ view: 'editor' }, { ...article(1), previousView: 'editor' })).toBe('push');
+    expect(stepTo({ view: 'myGallery' }, { view: 'exhibition', gallery: { exhibitionId: 7, from: 'mine' } })).toBe('push');
+  });
+  it('the page each one belongs to', () => {
+    expect(pageAbove(article(1))).toBe('articlesList');
+    expect(pageAbove({ view: 'exhibition', gallery: {} })).toBe('gallery');
+    expect(pageAbove({ view: 'workshopDetail', previousView: 'home' })).toBe('talleres');
+    expect(pageAbove({ view: 'about' })).toBe('home');
   });
 });
 

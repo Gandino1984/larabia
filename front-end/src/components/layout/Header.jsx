@@ -14,7 +14,7 @@ import { usePendingReview } from '../../app_context/PendingReviewContext';
 import { useNotifications } from '../../app_context/NotificationContext';
 import { useNavActions } from '../../app_context/navActions';
 import { navLabel, navCycleLabel, canSeeNavItem } from '../../app_context/navConfig';
-import { User, LogOut, Menu, X, Trash2, Plus, FolderPlus, Search, ChevronDown, Globe, Shield, Bell, ArrowLeft, Edit } from 'lucide-react';
+import { User, LogOut, Menu, X, Trash2, Plus, FolderPlus, Search, ChevronDown, Globe, Shield, Bell, Edit } from 'lucide-react';
 import UserInfoCard from '../user/UserInfoCard';
 import NavGroupDropdown from './NavGroupDropdown';
 
@@ -31,6 +31,9 @@ import ReportProblemModal from './ReportProblemModal';
 import NewsletterModal from '../newsletter/NewsletterModal';
 import RecommendationsModal from '../admin/RecommendationsModal';
 import SubscriberMark from '../common/SubscriberMark';
+import BackButton from '../common/BackButton';
+import { useBackCloses } from '../../hooks/useBackGuard';
+import { replaceNext } from '../../utils/viewMemory';
 import './Header.css';
 import { userPhotoUrl, personPhotoUrl } from '../../utils/userPhoto';
 
@@ -64,7 +67,7 @@ function Header({ ready = true }) {
   const { currentUser, canCreateContent, isEditor, isAdmin, isSuperAdmin, logout } = useAuth();
   const { totalAttention } = usePendingReview();
   const { notifications, count: notifCount, markAllSeen, dismiss: dismissNotification, clearAll: clearNotifications } = useNotifications();
-  const { showArticleDetail, showAuthors, showHome, showProjectDetail, showWorkshopDetail, showArticlesList, showTalleres, showProjectsList, showGallery, showExhibition, navigateToGallery, navigateToHome, navigateToArticlesList, navigateToLogin, navigateBack, navigateBackFromProject, navigateBackFromWorkshop, navigateBackFromExhibition, navigateToTalleres, navigateToEditor, navigateToAuthors, navigateToProjectDetail, navigateToOpenMic, navigateToAdmin, navigateToEditorial, showSuccess, showError, navigateToArticle, currentLanguage, changeLanguage, showContactModal, openContactModal, closeContactModal, showNewsletterModal, openNewsletterModal, closeNewsletterModal, showRecommendationsModal, closeRecommendationsModal, navigateToAuthorProfile, showReportModal, closeReportModal } = useUI();
+  const { showArticleDetail, showAuthors, showHome, showProjectDetail, showWorkshopDetail, showArticlesList, showTalleres, showProjectsList, showGallery, showExhibition, navigateToGallery, navigateToHome, navigateToArticlesList, navigateToLogin, navigateToTalleres, navigateToEditor, navigateToAuthors, navigateToProjectDetail, navigateToOpenMic, navigateToAdmin, navigateToEditorial, showSuccess, showError, navigateToArticle, currentLanguage, changeLanguage, showContactModal, openContactModal, closeContactModal, showNewsletterModal, openNewsletterModal, closeNewsletterModal, showRecommendationsModal, closeRecommendationsModal, navigateToAuthorProfile, showReportModal, closeReportModal } = useUI();
   const { selectedArticle, deleteArticle, allArticles, projects, fetchProjects, setSelectedProject, setSelectedArticle, setFilters } = useMagazine();
   const { setAuthorSearch, authorProfiles, fetchAllProfiles } = useAuthor();
   const { metadata, resolveLogoUrl } = useMetadata();
@@ -253,21 +256,13 @@ function Header({ ready = true }) {
     setIsMobileMenuOpen(!isMobileMenuOpen);
   };
 
-  const handleBackClick = () => {
-    navigateBack();
-  };
-
-  // Back button that lives inside the header bar (shown on every inner page
-  // where the header is visible). Each view has its own notion of "back", so we
-  // route to the right one here. Hidden on home (nothing to go back to).
+  // «Volver» (BackButton), on every page but the landing one.
   const showHeaderBack = !showHome;
-  const handleHeaderBack = () => {
-    if (showProjectDetail) { navigateBackFromProject(); return; }
-    if (showWorkshopDetail) { navigateBackFromWorkshop(); return; }
-    if (showArticlesList || showTalleres || showProjectsList || showGallery) { navigateToHome(); return; }
-    if (showExhibition) { navigateBackFromExhibition(); return; }
-    navigateBack();
-  };
+  // The browser's «back», with something of the bar open: it closes that.
+  useBackCloses(() => {
+    if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+    else { markAllSeen(); setShowNotifications(false); }
+  }, isMobileMenuOpen || showNotifications);
 
   const handleDeleteClick = async () => {
     if (!selectedArticle) return;
@@ -279,6 +274,7 @@ function Header({ ready = true }) {
     const result = await deleteArticle(selectedArticle.id_article);
     if (!result.error) {
       showSuccess(t('messages.success.articleDeleted'));
+      replaceNext(); // «back» doesn't lead to it
       navigateToHome();
     } else {
       showError(result.error || t('messages.error.deleteArticle'));
@@ -528,14 +524,7 @@ function Header({ ready = true }) {
           {/* Back button — grouped with the logo so it doesn't disrupt the
               header-bar's space-between layout on inner pages. */}
           {showHeaderBack && (
-            <button
-              className="header-back-btn"
-              onClick={(e) => { e.stopPropagation(); handleHeaderBack(); }}
-              title={t('common.buttons.back')}
-              aria-label={t('common.buttons.back')}
-            >
-              <ArrowLeft size={20} />
-            </button>
+            <BackButton className="header-back" />
           )}
           <div className="header-logo" onClick={handleLogoClick}>
             <AnimatedLogo

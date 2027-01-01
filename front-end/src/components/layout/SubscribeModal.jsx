@@ -11,6 +11,7 @@ import StripeLogo from '../common/StripeLogo';
 import BrandLogo from '../common/BrandLogo';
 import { useSubscription } from '../../app_context/SubscriptionContext';
 import LegalConsent from '../legal/LegalConsent';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './SubscribeButton.css';
 
 // Where the logo goes in the translated title.
@@ -26,6 +27,7 @@ function SubscribeModal({ onClose }) {
   const plans = enabled ? LEVELS.filter((p) => prices[p]) : LEVELS;
   const [plan, setPlan] = useState(plans.includes('m5') ? 'm5' : plans[0]);
 
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);

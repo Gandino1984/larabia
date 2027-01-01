@@ -13,6 +13,7 @@
 // (a members-only workshop just says so).
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import axiosInstance from '../utils/axiosConfig';
+import { cleanAddress } from '../utils/viewMemory';
 import { useAuth } from './AuthContext';
 import { useUI } from './UIContext';
 import { useTranslation } from 'react-i18next';
@@ -121,7 +122,7 @@ export const SubscriptionProvider = ({ children }) => {
     const params = new URLSearchParams(window.location.search);
     params.delete('subscription');
     const query = params.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+    cleanAddress(`${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
   }, []);
 
   const startCheckout = useCallback(async (plan) => {

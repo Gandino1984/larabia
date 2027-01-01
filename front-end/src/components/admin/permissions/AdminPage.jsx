@@ -24,6 +24,7 @@ import AdminNavTab from './AdminNavTab';
 import AdminWorkshopsTab from './AdminWorkshopsTab';
 import AdminGalleryTab from './AdminGalleryTab';
 import AdminReportsTab from './AdminReportsTab';
+import useBackGuard, { useBackCloses } from '../../../hooks/useBackGuard';
 import './AdminCine.css';
 
 const SECTIONS = {
@@ -64,12 +65,18 @@ function AdminPage() {
     reports: newReports
   };
 
-  const go = useCallback((key) => {
-    if (unsaved.current && !window.confirm(t('admin.page.leaveUnsaved', 'Hay cambios sin guardar. ¿Salir sin guardarlos?'))) return;
+  const mayLeave = useCallback(() => {
+    if (unsaved.current && !window.confirm(t('admin.page.leaveUnsaved', 'Hay cambios sin guardar. ¿Salir sin guardarlos?'))) return false;
     unsaved.current = false;
+    return true;
+  }, [t]);
+  useBackGuard(() => (unsaved.current ? mayLeave : null));
+  useBackCloses(() => setMenuOpen(false), menuOpen);
+  const go = useCallback((key) => {
+    if (!mayLeave()) return;
     setMenuOpen(false);
     navigateToAdmin(key);
-  }, [navigateToAdmin, t]);
+  }, [navigateToAdmin, mayLeave]);
 
   // Another section: from its top, and its name read out.
   const shown = useRef(section);

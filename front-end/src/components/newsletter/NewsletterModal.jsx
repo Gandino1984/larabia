@@ -6,6 +6,7 @@ import { X, Bell, BellOff, CheckCircle, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
 import axiosInstance from '../../utils/axiosConfig';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './NewsletterModal.css';
 
 const NewsletterModal = ({ onClose }) => {
@@ -18,6 +19,7 @@ const NewsletterModal = ({ onClose }) => {
 
   const isSubscribed = !!currentUser?.receives_newsletter;
 
+  useBackCloses(onClose); // the browser's «back»
   const handleToggle = async () => {
     if (!currentUser) return;
 

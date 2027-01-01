@@ -13,6 +13,7 @@ import { X, Palette } from 'lucide-react';
 import { useGallery } from '../../app_context/GalleryContext';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import '../authors/AuthorInvitationModal.css';
 
 function GalleryInvitationModal() {
@@ -22,6 +23,7 @@ function GalleryInvitationModal() {
   const { currentUser } = useAuth();
   const open = !!invitation && inviteModalOpen;
 
+  useBackCloses(() => later(), open); // the browser's «back»
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') later(); };

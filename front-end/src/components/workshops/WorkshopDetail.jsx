@@ -8,12 +8,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localDate } from '../../utils/locale';
-import { ArrowLeft, Calendar, MapPin, Users, Send, Pencil, Undo2, Paperclip, BookOpen, Hourglass, CheckCircle2, XCircle, CreditCard, Flame } from 'lucide-react';
+import { Calendar, MapPin, Users, Send, Pencil, Undo2, Paperclip, BookOpen, Hourglass, CheckCircle2, XCircle, CreditCard, Flame } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import AuthorChip from '../common/AuthorChip';
+import BackButton from '../common/BackButton';
+import { replaceNext } from '../../utils/viewMemory';
 import WorkshopMap from '../maps/WorkshopMap';
 import { useWorkshopAccess, canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import WorkshopOptions from './WorkshopOptions';
@@ -83,7 +85,7 @@ function EntryReview({ entry, section, onOpen }) {
 
 function WorkshopDetail() {
   const { t, i18n } = useTranslation();
-  const { navigateToTalleres, navigateToArticle, workshopFromAdmin, navigateBackFromWorkshop, showSuccess, showError } = useUI();
+  const { navigateToTalleres, navigateToArticle, showSuccess, showError } = useUI();
   const { fetchArticleById } = useMagazine();
   const sectionCatalog = useSectionCatalog();
   // A contest: the entry form (sending the work = taking part).
@@ -115,6 +117,7 @@ function WorkshopDetail() {
     fetchWorkshopById(id).then((res) => {
       // Not allowed to open it (signed out): back to the list, to sign in.
       if (res?.code) {
+        replaceNext();
         navigateToTalleres();
         guard(res.code === 'subscription_required' ? 'subscribe' : 'login');
         return;
@@ -144,14 +147,8 @@ function WorkshopDetail() {
   // null (can book) | 'login_required' | 'subscription_required' | 'blocked'
   const bookingCode = !currentUser ? 'login_required' : (w?.booking_code || null);
 
-  // Back to the workshops list (the header's arrow does the same, but this one
-  // is in plain sight).
-  const backButton = (
-    <button type="button" className="workshop-back-btn" onClick={navigateBackFromWorkshop}>
-      <ArrowLeft size={18} />
-      <span>{workshopFromAdmin ? t('admin.page.back', 'Volver a Administración') : t('workshops.backToList', 'Volver a talleres y convocatorias')}</span>
-    </button>
-  );
+  // «Volver», in plain sight (the bar's arrow does the same).
+  const backButton = <BackButton label className="workshop-back" />;
 
   if (!w) {
     return (
@@ -291,7 +288,7 @@ function WorkshopDetail() {
             align="end"
             className="project-options"
             shareClassName="workshop-share-btn workshop-share-btn--page"
-            onDeleted={navigateToTalleres}
+            onDeleted={() => { replaceNext(); navigateToTalleres(); }}
           />
         </div>
         {cover && (

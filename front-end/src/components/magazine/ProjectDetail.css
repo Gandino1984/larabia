@@ -10,10 +10,6 @@
   min-height: calc(100vh - 150px);
 }
 
-.project-detail-page > .btn-back-nav {
-  margin-bottom: 2rem;
-}
-
 /* Header */
 .project-detail-header {
   display: flex;

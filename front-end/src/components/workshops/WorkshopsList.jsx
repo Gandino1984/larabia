@@ -490,7 +490,7 @@ function WorkshopsList() {
                 {filtersActive && (
                   <button
                     type="button"
-                    className="workshop-back-btn"
+                    className="workshop-clear-btn"
                     onClick={() => setFilters(prev => ({ ...EMPTY_WORKSHOP_FILTERS, sort: prev.sort, when: prev.when }))}
                   >
                     {t('filters.clear', 'Limpiar filtros')}

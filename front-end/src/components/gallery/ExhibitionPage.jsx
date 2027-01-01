@@ -16,9 +16,10 @@
 // looked at from Admin or «Mi galería», whose way out is back there.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Images, Share2, EyeOff, Pencil } from 'lucide-react';
+import { Images, Share2, EyeOff, Pencil } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useUI } from '../../app_context/UIContext';
+import BackButton from '../common/BackButton';
 import { useAuth } from '../../app_context/AuthContext';
 import { useAuthor } from '../../app_context/AuthorContext';
 import ChatButton from '../chat/ChatButton';
@@ -72,7 +73,7 @@ function HungWork({ work, onOpen, children }) {
 
 function ExhibitionPage() {
   const { t } = useTranslation();
-  const { galleryView, navigateBackFromExhibition, navigateToMyGallery, navigateToAuthorProfile, showSuccess, showError } = useUI();
+  const { galleryView, navigateToMyGallery, navigateToAuthorProfile, showSuccess, showError } = useUI();
   const { currentUser, isSuperAdmin } = useAuth();
   const { authorProfiles } = useAuthor();
   // From a card of the Galería it opens with what the card knew; the works, once
@@ -215,15 +216,7 @@ function ExhibitionPage() {
     />
   );
 
-  const backLabel = galleryView.from === 'admin' ? t('admin.page.back', 'Volver a Administración')
-    : galleryView.from === 'mine' ? t('gallery.exhibition.backToMine', 'Volver a la edición')
-    : t('gallery.back', 'Volver a la galería');
-
-  const back = (
-    <button type="button" className="gallery-back" onClick={navigateBackFromExhibition}>
-      <ArrowLeft size={18} aria-hidden="true" /> {backLabel}
-    </button>
-  );
+  const back = <BackButton label dark className="gallery-back" />;
 
   if (!exhibition || (missing && !loaded)) {
     return (

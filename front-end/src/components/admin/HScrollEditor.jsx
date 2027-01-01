@@ -7,6 +7,7 @@ import { isPieceComplete, parseSoundscape } from '../../paisaje/integration/soun
 import { AUDIO_ACCEPT, isAcceptedAudio } from '../../utils/audioUpload';
 import LoadFailBoundary from '../common/LoadFailBoundary';
 import { blockKey } from '../../utils/articleBlocks';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './HScrollEditor.css';
 
 // Paisaje sonoro panels (engine by Cristian Vergara): editor loaded on demand.
@@ -29,6 +30,13 @@ function HScrollEditor({ panels, onPanelsChange, onUploadPanel, onUploadAudio, a
   const [audioStopPanel, setAudioStopPanel] = useState(null);
   const [audioMode, setAudioMode] = useState('once');
   const [showIframeModal, setShowIframeModal] = useState(false);
+  // The browser's «back» closes the window that's open.
+  useBackCloses(() => {
+    setShowPanelTypeModal(false);
+    setShowInteractiveModal(false);
+    setShowIframeModal(false);
+    setPaisajeModal(null);
+  }, !!(showPanelTypeModal || showInteractiveModal || showIframeModal || paisajeModal));
   const [iframeHtml, setIframeHtml] = useState('');
   const [iframeAspectRatio, setIframeAspectRatio] = useState('16:9');
 

@@ -14,7 +14,7 @@ import './SignInvitationBar.css';
 export default function SignInvitationBar() {
   const { t } = useTranslation();
   const { selectedArticle, pendingInvitations, answerSignInvitation } = useMagazine();
-  const { showArticleDetail, navigateBack, navigateToEditorForEdit } = useUI();
+  const { showArticleDetail, goBack, navigateToEditorForEdit } = useUI();
   const [busy, setBusy] = useState(false);
   const [signed, setSigned] = useState(null); // the one just signed here
 
@@ -30,7 +30,7 @@ export default function SignInvitationBar() {
     if (!result?.success) return;
     if (accept) setSigned(id);
     // A draft they said no to isn't theirs to read any more.
-    else if (selectedArticle.status_article !== 'published') navigateBack();
+    else if (selectedArticle.status_article !== 'published') goBack();
   };
 
   return (

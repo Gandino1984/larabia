@@ -8,7 +8,7 @@ import { useAuth } from './app_context/AuthContext';
 import { useWorkshop } from './app_context/WorkshopContext';
 import { usePreloader } from './hooks/usePreloader';
 import useViewMemory, { useScrollMemory } from './hooks/useViewMemory';
-import { placeAtLoad } from './utils/viewMemory';
+import { cleanAddress, placeAtLoad } from './utils/viewMemory';
 import axiosInstance from './utils/axiosConfig';
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
@@ -62,8 +62,9 @@ function App() {
   const [isPreview] = useState(
     () => new URLSearchParams(window.location.search).get('preview') === '1' || !!placeAtLoad()?.preview
   );
-  // A reload stays on the page that was open (not the landing page).
-  const restoring = useViewMemory({ preview: isPreview });
+  // A reload stays on the page that was open (not the landing page), and the
+  // browser's «back» goes from page to page.
+  const { restoring, turn } = useViewMemory({ preview: isPreview });
   const [opensHome] = useState(!restoring);
   const { isLoading: preloading, progress } = usePreloader({ home: opensHome });
   const isLoading = preloading || restoring;
@@ -80,7 +81,7 @@ function App() {
   // page of its own, before the magazine (the URL is kept, to reload it).
   const [invitationLink, setInvitationLink] = useState(invitationInUrl);
   const closeInvitationLink = useCallback(() => {
-    window.history.replaceState({}, '', '/');
+    cleanAddress();
     setInvitationLink(null);
   }, []);
 
@@ -103,7 +104,7 @@ function App() {
   // articles would load). Waiting lets authors/super admins preview drafts.
   useEffect(() => {
     if (pendingArticleId == null || authLoading) return;
-    window.history.replaceState({}, '', '/');
+    cleanAddress();
     fetchArticleById(pendingArticleId).then(result => {
       if (result?.success) navigateToArticle();
     });
@@ -118,7 +119,7 @@ function App() {
     legalHandled.current = true;
     const doc = new URLSearchParams(window.location.search).get('legal');
     if (!doc || !LEGAL_DOCS.includes(doc)) return;
-    window.history.replaceState({}, '', '/');
+    cleanAddress();
     navigateToLegal(doc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);
@@ -131,7 +132,7 @@ function App() {
     const token = new URLSearchParams(window.location.search).get('newsletter_unsubscribe');
     if (!token) return;
     unsubscribeHandled.current = true;
-    window.history.replaceState({}, '', '/');
+    cleanAddress();
     axiosInstance.post(`/user/newsletter/unsubscribe/${encodeURIComponent(token)}`)
       .then((res) => {
         if (currentUser && res.data?.data?.id_user === currentUser.id_user) {
@@ -153,7 +154,7 @@ function App() {
     const id = parseInt(params.get('exhibition'), 10);
     if (!id) return;
     sharedExhibitionHandled.current = true;
-    window.history.replaceState({}, '', '/');
+    cleanAddress();
     navigateToExhibition(id, {
       piece: parseInt(params.get('piece'), 10) || null,
       work: parseInt(params.get('work'), 10) || null
@@ -180,7 +181,7 @@ function App() {
   useEffect(() => {
     if (pendingWorkshopId == null || authLoading) return;
     if (new URLSearchParams(window.location.search).has('workshop')) {
-      window.history.replaceState({}, '', '/');
+      cleanAddress();
     }
     if (!currentUser) {
       if (!showedSharedWorkshop.current) {
@@ -232,7 +233,7 @@ function App() {
   // True once the loading screen is gone and content is visible — used to
   // sequence the entrance animations (header → create button → hero).
   const appReady = showContent && !showLoadingScreen;
-  useScrollMemory(showContent && !restoring);
+  useScrollMemory(showContent && !restoring, turn);
 
   const renderMainContent = () => {
     if (restoring) return null; // on its way to the page that was open
@@ -268,7 +269,8 @@ function App() {
   };
 
   // A key that changes whenever the active top-level view changes, so the page
-  // entrance animation replays on every navigation.
+  // entrance animation replays on every navigation. With `turn`: a page opened
+  // from the history starts again, from what was kept of it.
   const viewKey = (
     (showLogin && 'login') ||
     (showEditor && 'editor') ||
@@ -372,7 +374,7 @@ function App() {
         {!isPreview && <SubscribeButton ready={appReady} />}
         {!isPreview && <CardDisplay />}
         <main className="main-content">
-          <AnimatedView key={viewKey}>
+          <AnimatedView key={`${viewKey}-${turn}`}>
             {renderMainContent()}
           </AnimatedView>
         </main>

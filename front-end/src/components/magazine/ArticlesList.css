@@ -548,11 +548,6 @@
   .articles-list-page .carousel-arrow { display: none; }
 }
 
-/* Back button pinned top-left of the page */
-.articles-list-page > .btn-back-nav {
-  margin: 0 0 1rem;
-}
-
 /* "Mis publicaciones" (editors+): beside the title row's view toggle. */
 .header-title-row {
   flex-wrap: wrap;

@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../app_context/AuthContext';
 import { useUI } from '../../app_context/UIContext';
+import BackButton from '../common/BackButton';
 import GoogleSignIn from '../google-auth/GoogleSignIn';
 import LegalConsent from '../legal/LegalConsent';
 import './LoginPage.css';
@@ -57,9 +58,7 @@ function LoginPage() {
         </div>
 
         <div className="login-footer">
-          <button className="back-link" onClick={navigateToHome}>
-            {t('common.buttons.backToHome')}
-          </button>
+          <BackButton label />
         </div>
       </div>
 

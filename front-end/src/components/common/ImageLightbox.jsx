@@ -8,12 +8,14 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './ImageLightbox.css';
 
 function ImageLightbox({ src, alt = '', caption, onClose }) {
   const { t } = useTranslation();
   const closeRef = useRef(null);
 
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);

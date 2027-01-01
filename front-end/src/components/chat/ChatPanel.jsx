@@ -15,6 +15,7 @@ import { useUI } from '../../app_context/UIContext';
 import { useChat } from '../../app_context/ChatContext';
 import { useAuthorPhoto } from '../../app_context/AuthorContext';
 import { localDate } from '../../utils/locale';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './Chat.css';
 
 const MESSAGE_MAX = 2000;
@@ -229,6 +230,7 @@ function ChatPanel() {
   const id = panel?.id || null;
   const current = id ? chat.conversations.find((c) => c.id_conversation === id) : null;
 
+  useBackCloses(() => chat.closeChats(), !!panel); // the browser's «back»
   useEffect(() => {
     if (!panel) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') chat.closeChats(); };

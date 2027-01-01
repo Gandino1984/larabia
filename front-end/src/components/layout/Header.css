@@ -109,35 +109,16 @@
   background-clip: padding-box, border-box;
 }
 
-/* Back button inside the header bar (inner pages). Sized to sit compactly next
-   to the logo; inherits the header's light/dark text like the other controls. */
-.header-back-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: none;
-  color: var(--color-header-text, #ffffff);
-  cursor: pointer;
-  padding: 0.4rem;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  min-width: 40px;
+/* «Volver» in the bar (BackButton): next to the logo, in the bar's ink. */
+.header-back {
+  --back-ink: var(--color-header-text, #ffffff);
+  --back-paper: #111111;
   flex-shrink: 0;
   margin-right: 0.4rem;
-  transition: all 0.25s ease;
 }
-.header-back-btn:hover {
-  background: #000000;
-  color: #ffffff;
-}
-.header-bar.active .header-back-btn {
-  color: var(--color-header-text-active, #000000);
-  background: rgba(0, 0, 0, 0.06);
-}
-.header-bar.active .header-back-btn:hover {
-  background: #000000;
-  color: #ffffff;
+.header-bar.active .header-back {
+  --back-ink: var(--color-header-text-active, #000000);
+  --back-paper: #ffffff;
 }
 
 /* Logo */

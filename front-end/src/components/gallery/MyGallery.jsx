@@ -33,6 +33,7 @@ import TranslateBar from '../common/TranslateBar';
 import GalleryPiece, { AddWorks, IMAGE_TYPES, PlacedText } from './GalleryPiece';
 import { EXHIBITION, changesOf, langsFilled, missingTexts, textIn, textsOf, withText } from './galleryTexts';
 import { pieceTitle, workImageUrl, workTitle } from './galleryUtils';
+import useBackGuard from '../../hooks/useBackGuard';
 import '../admin/ArticleEditorBlocks.css';
 import '../admin/CreatorCine.css';
 import '../admin/permissions/AdminCine.css';
@@ -51,7 +52,7 @@ const movedTo = (list, from, to) => {
 
 export default function MyGallery() {
   const { t } = useTranslation();
-  const { galleryView, navigateToGallery, navigateToExhibition, navigateToAdmin, navigateToAuthorEditor, showSuccess, showError, showInfo } = useUI();
+  const { galleryView, closeTo, navigateToGallery, navigateToExhibition, navigateToAdmin, navigateToAuthorEditor, showSuccess, showError, showInfo } = useUI();
   const { currentUser, isSuperAdmin, isPresident } = useAuth();
   const { isArtist, feed, markReviewsSeen, openInviteModal } = useGallery();
   const chat = useChat();
@@ -435,13 +436,15 @@ export default function MyGallery() {
   };
 
   // ---- Leaving ----
-  const leave = async (go) => {
-    if (uploads.length && !window.confirm(t('gallery.mine.confirmLeaveUploads', 'Aún se están subiendo ilustraciones. ¿Salir igualmente?'))) return;
+  const mayLeave = async () => {
+    if (uploads.length && !window.confirm(t('gallery.mine.confirmLeaveUploads', 'Aún se están subiendo ilustraciones. ¿Salir igualmente?'))) return false;
     const lost = dirty && !(savesItself && await saveTexts());
-    if (lost && !window.confirm(t('gallery.mine.confirmLeave', 'Tienes textos sin guardar en tu galería. ¿Salir igualmente?'))) return;
-    go();
+    if (lost && !window.confirm(t('gallery.mine.confirmLeave', 'Tienes textos sin guardar en tu galería. ¿Salir igualmente?'))) return false;
+    return true;
   };
-  const back = () => (forUser ? navigateToAdmin('gallery') : navigateToGallery());
+  const leave = async (go) => { if (await mayLeave()) go(); };
+  useBackGuard(() => (uploads.length || dirty ? mayLeave : null));
+  const back = () => (forUser ? closeTo('admin', () => navigateToAdmin('gallery')) : closeTo('gallery', navigateToGallery));
   const close = (
     <button type="button" className="pub-editor-close" onClick={() => leave(back)} title={t('common.buttons.close')} aria-label={t('common.buttons.close')}>
       <X size={24} aria-hidden="true" />

@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { workImageUrl, workTitle, workDescription, workSize, protectedImage } from './galleryUtils';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './Gallery.css';
 
 const SWIPE = 45; // px, more across than up or down
@@ -23,6 +24,7 @@ function WorkViewer({ works, index, onIndex, onClose, actions, paused = false })
   const box = useRef(null);
   const go = useCallback((d) => onIndex((index + d + works.length) % works.length), [index, works.length, onIndex]);
 
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => {
     const onKey = (e) => {
       if (paused || e.target.closest?.('input, textarea, select')) return;

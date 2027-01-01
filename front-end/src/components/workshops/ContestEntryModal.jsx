@@ -13,6 +13,7 @@ import { X, Send, Paperclip, CheckCircle2 } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useAuth } from '../../app_context/AuthContext';
 import { ENTRY_LIMITS, ENTRY_FILE_ACCEPT } from '../../utils/contestEntries';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import '../openmic/OpenSpaceProposalModal.css';
 import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 
@@ -38,6 +39,7 @@ function ContestEntryModal({ contest, entry = null, onClose, onSent }) {
   const [sent, setSent] = useState(null);
   const titleRef = useRef(null);
 
+  useBackCloses(() => { if (!busy) onClose(); }); // the browser's «back»
   useEffect(() => {
     titleRef.current?.focus();
     const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose(); };

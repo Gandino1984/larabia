@@ -27,6 +27,8 @@ import { useAuth } from '../../app_context/AuthContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import axiosInstance from '../../utils/axiosConfig';
 import useKeptPart from '../../hooks/useKeptPart';
+import useBackGuard, { useViewBefore } from '../../hooks/useBackGuard';
+import BackButton from '../common/BackButton';
 import { useAuthorPhoto } from '../../app_context/AuthorContext';
 import { canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import LocationPicker from '../maps/LocationPicker';
@@ -84,7 +86,7 @@ function WorkshopEditor() {
   // Talleristas' photos: their author profile's first (as in «Autoras/es»).
   const photoOf = useAuthorPhoto();
   const {
-    workshopEditor, navigateToTalleres, navigateToWorkshopDetail, navigateToAdmin, showSuccess, showError, showInfo
+    workshopEditor, closeTo, navigateToTalleres, navigateToWorkshopDetail, navigateToAdmin, showSuccess, showError, showInfo
   } = useUI();
   const { currentUser, isSuperAdmin, isAdmin, canCreateContent, canPublishDirectly } = useAuth();
   const {
@@ -352,13 +354,23 @@ function WorkshopEditor() {
       && (editing || (workshops || []).find((w) => w.id_workshop === workshopEditor?.workshop?.id_workshop));
     if (page) {
       setSelectedWorkshop(page);
-      navigateToWorkshopDetail();
+      closeTo('workshopDetail', navigateToWorkshopDetail);
     } else if (back === 'admin') {
-      navigateToAdmin('workshops');
+      closeTo('admin', () => navigateToAdmin('workshops'));
     } else {
-      navigateToTalleres();
+      closeTo('talleres', navigateToTalleres);
     }
   };
+
+  // The browser's «back», from inside out: the step before, «Mis talleres»
+  // or the workshop it came from, and then out — asking first.
+  const { before: viewBefore, goBack: toViewBefore } = useViewBefore(view, setView);
+  useBackGuard(() => {
+    if (view === 'wizard' && step > 1) return () => { goPrev(); };
+    if (view === 'wizard' && viewBefore.current === 'mine') return toViewBefore;
+    if (view === 'mine' && viewBefore.current === 'wizard' && (editingId || dirty)) return toViewBefore;
+    return dirty ? confirmLeave : null;
+  });
 
   const startNew = () => {
     if (!confirmLeave()) return;
@@ -430,7 +442,7 @@ function WorkshopEditor() {
       <div className="unauthorized-message">
         <h2>{t('editor.unauthorized.title')}</h2>
         <p>{t('workshops.editor.unauthorized', 'Solo el equipo de la revista puede editar talleres.')}</p>
-        <button onClick={navigateToTalleres} className="btn-back-nav btn-back"><ChevronLeft size={20} />{t('workshops.backToList', 'Volver a talleres')}</button>
+        <BackButton label />
       </div>
     );
   }

@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { X, Palette } from 'lucide-react';
 import axiosInstance from '../../utils/axiosConfig';
 import { useAuth } from '../../app_context/AuthContext';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import '../authors/AuthorInvitationModal.css';
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -31,6 +32,7 @@ function InviteArtistModal({ onClose, onInvited, withGallery = false }) {
   const [busy, setBusy] = useState(false);
   const nameRef = useRef(null);
 
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => {
     nameRef.current?.focus();
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };

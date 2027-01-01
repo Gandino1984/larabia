@@ -13,6 +13,7 @@ import { useSpring, animated, to } from '@react-spring/web';
 import { X, Trash2, Send, User } from 'lucide-react';
 import { useAuth } from '../../app_context/AuthContext';
 import { useEngagement } from '../../app_context/EngagementContext';
+import { useBackCloses } from '../../hooks/useBackGuard';
 import './CommentsModal.css';
 import SubscriberMark from '../common/SubscriberMark';
 import { userPhotoUrl } from '../../utils/userPhoto';
@@ -64,6 +65,7 @@ function CommentsModal({ articleId, source, subtitle, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api.key]);
 
+  useBackCloses(onClose); // the browser's «back»
   useEffect(() => { load(); }, [load]);
 
   // Clear any running timers on unmount.

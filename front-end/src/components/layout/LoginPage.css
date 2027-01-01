@@ -110,26 +110,6 @@
   text-align: center;
 }
 
-.back-link {
-  background: none;
-  border: none;
-  color: #667eea;
-  cursor: pointer;
-  font-size: 0.9rem;
-  text-decoration: underline;
-  padding: 0.5rem;
-  min-height: 44px;
-}
-
-.back-link:hover:not(:disabled) {
-  color: #764ba2;
-}
-
-.back-link:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* Google Auth Section */
 .google-auth-section {
   margin-bottom: 1.5rem;

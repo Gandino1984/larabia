@@ -6,7 +6,7 @@ import { useAuth } from '../../app_context/AuthContext';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useUI } from '../../app_context/UIContext';
 import {
-  Plus, Save, ArrowLeft, FileText, Image as ImageIcon, Video,
+  Plus, Save, FileText, Image as ImageIcon, Video,
   X, User, Eye, Check, ChevronLeft, ChevronRight, Send, Undo2, Layers, Library, AlertCircle, AudioWaveform, Mic, ExternalLink, Newspaper, UserCheck, Languages
 } from 'lucide-react';
 import TextBlock from './blocks/TextBlock';
@@ -33,6 +33,8 @@ import TagPicker from '../common/TagPicker';
 // failed with 401 (2026-12-28).
 import axiosInstance from '../../utils/axiosConfig';
 import useKeptPart from '../../hooks/useKeptPart';
+import useBackGuard, { useViewBefore } from '../../hooks/useBackGuard';
+import BackButton from '../common/BackButton';
 import { blockFields, blockKey, isBlockComplete } from '../../utils/articleBlocks';
 import { isTranscriptPublished, parsePodcast } from '../podcast/podcastData';
 import useDraftAutosave from './useDraftAutosave';
@@ -100,7 +102,7 @@ function ArticleEditorBlocks() {
     showSuccess, showError, showInfo, navigateToHome, navigateToArticlesList, navigateToArticle, showEditor,
     openEditorToEdit, setOpenEditorToEdit, editorInitialView, editorReturnTo,
     editorProjectToEdit, setEditorProjectToEdit, returnToProjectDetail,
-    editorPreset, setEditorPreset, navigateToEditorial, navigateToPodcasts, editorReopened, setEditorReopened
+    editorPreset, setEditorPreset, navigateToEditorial, navigateToPodcasts, editorReopened, setEditorReopened, closeTo
   } = useUI();
   const { t } = useTranslation();
 
@@ -351,7 +353,7 @@ function ArticleEditorBlocks() {
         console.error('Error reloading the project:', error);
       }
       resetForm();
-      returnToProjectDetail();
+      closeTo('projectDetail', returnToProjectDetail);
       return;
     }
     setProjectOpen(null);
@@ -1152,12 +1154,24 @@ function ArticleEditorBlocks() {
   const handleClose = async () => {
     if (!(await mayLeave(t('editor.wizard.confirmClose', 'Tienes cambios sin guardar. ¿Cerrar el editor igualmente?')))) return;
     resetForm();
-    if (editorReturnTo === 'articlesList') navigateToArticlesList();
-    else if (editorReturnTo === 'project') returnToProjectDetail();
-    else if (editorReturnTo === 'editorial') navigateToEditorial();
-    else if (editorReturnTo === 'podcasts') navigateToPodcasts();
-    else navigateToHome();
+    if (editorReturnTo === 'articlesList') closeTo('articlesList', navigateToArticlesList);
+    else if (editorReturnTo === 'project') closeTo('projectDetail', returnToProjectDetail);
+    else if (editorReturnTo === 'editorial') closeTo('editorial', navigateToEditorial);
+    else if (editorReturnTo === 'podcasts') closeTo('podcasts', navigateToPodcasts);
+    else closeTo('home', navigateToHome);
   };
+
+  // The browser's «back», from inside out: the step before, the list or the
+  // publication it came from, and then out — saving or asking first.
+  const { before: viewBefore, goBack: toViewBefore } = useViewBefore(view, setView);
+  useBackGuard(() => {
+    if (projectOpen) return null; // ProjectEditor says
+    if (view === 'wizard' && step > 1) return () => { goPrev(); };
+    if (view === 'wizard' && viewBefore.current === 'mine') return toViewBefore;
+    if (view === 'mine' && viewBefore.current === 'wizard' && (editingArticle || hasUnsavedNewWork())) return toViewBefore;
+    if (!draft.unsaved() && !podcastUpload.job) return null;
+    return () => mayLeave(t('editor.wizard.confirmClose', 'Tienes cambios sin guardar. ¿Cerrar el editor igualmente?'));
+  });
 
   // "Nueva publicación" from "Mis publicaciones".
   const startNewPublication = async () => {
@@ -1387,7 +1401,7 @@ function ArticleEditorBlocks() {
         <h2>{t('editor.unauthorized.title')}</h2>
         <p>{t('editor.unauthorized.message')}</p>
         <p>{t('editor.unauthorized.contact')}</p>
-        <button onClick={navigateToHome} className="btn-back-nav btn-back"><ArrowLeft size={20} />{t('common.buttons.backToHome')}</button>
+        <BackButton label />
       </div>
     );
   }
