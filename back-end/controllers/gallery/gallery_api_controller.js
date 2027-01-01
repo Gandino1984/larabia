@@ -952,10 +952,10 @@ const invitationOf = (u, gallery = null) => ({
 
 // Sends the email (telling them about the gallery prepared for them, if there
 // is one) and records when it went out (only if it did).
-async function sendInvitation(user, inviter) {
+async function sendInvitation(user) {
     const ex = await exhibitionOfArtist(user.id_user);
     const prepared = !!(ex?.prepared_by && ex.offered_at);
-    const sent = await sendArtistInvitationEmail(user.email_user, user.name_user, inviter?.name_user, { gallery: prepared });
+    const sent = await sendArtistInvitationEmail(user.email_user, user.name_user, { gallery: prepared });
     if (sent) await user.update({ artist_invite_email_sent_at: new Date() });
     return sent;
 }
@@ -1034,7 +1034,7 @@ async function invite(req, res) {
                 success: 'Galería creada: prepárala y envíale la invitación cuando esté lista'
             });
         }
-        const emailSent = await sendInvitation(user, admin);
+        const emailSent = await sendInvitation(user);
         res.json({
             error: null,
             data: invitationOf(user, await galleryOf(user.id_user)),
@@ -1096,8 +1096,7 @@ async function resend(req, res) {
             await user.update({ email_user: email });
         }
         await user.update({ artist_invited_at: new Date() });
-        const inviter = user.artist_invited_by ? await user_model.findByPk(user.artist_invited_by) : admin;
-        if (!(await sendInvitation(user, inviter || admin))) {
+        if (!(await sendInvitation(user))) {
             return res.status(502).json({ error: 'El email de invitación no se pudo enviar', data: invitationOf(user, await galleryOf(user.id_user)) });
         }
         res.json({ error: null, data: invitationOf(user, await galleryOf(user.id_user)), success: `Invitación enviada a ${user.email_user}` });
@@ -1118,8 +1117,7 @@ async function sendUnsent(req, res) {
         const sent = [];
         const failed = [];
         for (const user of users) {
-            const inviter = user.artist_invited_by ? await user_model.findByPk(user.artist_invited_by) : admin;
-            (await sendInvitation(user, inviter || admin) ? sent : failed).push(invitationOf(user));
+            (await sendInvitation(user) ? sent : failed).push(invitationOf(user));
         }
         res.json({
             error: null,
@@ -1239,7 +1237,7 @@ async function offer(req, res) {
             });
         }
         await ex.update({ offered_at: new Date() });
-        const emailSent = await sendInvitation(user, admin);
+        const emailSent = await sendInvitation(user);
         await reply(req, res, emailSent
             ? `Invitación enviada a ${user.email_user}`
             : `Invitación guardada, pero el email no se pudo enviar a ${user.email_user}`);

@@ -591,7 +591,7 @@ const inviteParticipant = (req, res) => manage(req, res, async (id, userId, mana
     // (2026-12-25); they get an e-mail too.
     const superAdmin = roleSnapshot(manager).isSuperAdmin;
     const result = await magazineWorkshopController.inviteUser(id, userId, manager.id_user, { anyone: superAdmin });
-    if (!result.error && superAdmin) await emailInvitee(id, userId, manager);
+    if (!result.error && superAdmin) await emailInvitee(id, userId);
     return result;
 });
 
@@ -600,7 +600,7 @@ const inviteParticipant = (req, res) => manage(req, res, async (id, userId, mana
 // bell); invited by e-mail (`always`), everyone. What it says depends on the
 // workshop and on them: free → sign in and accept; a socio/a → accept; not
 // one → pay the place or become a socio/a (2026-12-25). After the answer.
-async function emailInvitee(workshopId, userId, inviter, { always = false } = {}) {
+async function emailInvitee(workshopId, userId, { always = false } = {}) {
     const [workshop, invitee] = await Promise.all([
         magazine_workshop_model.findByPk(workshopId),
         user_model.findByPk(userId)
@@ -615,7 +615,6 @@ async function emailInvitee(workshopId, userId, inviter, { always = false } = {}
     later(() => sendWorkshopInvitationEmail({
         userEmail: invitee.email_user,
         userName: invitee.name_user,
-        inviterName: inviter.name_user,
         title: workshop.title_workshop,
         date: workshop.date_workshop,
         place: workshop.location_workshop,
@@ -667,7 +666,7 @@ async function inviteByEmail(req, res) {
         const result = await magazineWorkshopController.inviteUser(id_workshop, user.id_user, manager.id_user, { anyone: true });
         if (result.error) return res.status(400).json(result);
         // The e-mail, always: that's how they learn of it.
-        const emailed = await emailInvitee(id_workshop, user.id_user, manager, { always: true });
+        const emailed = await emailInvitee(id_workshop, user.id_user, { always: true });
         res.json({ ...result, emailed, success: emailed ? `Invitación enviada a ${email}` : result.success });
     } catch (err) {
         console.error("-> workshop api inviteByEmail() - Error =", err);

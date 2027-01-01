@@ -22,10 +22,10 @@ const name = 'Prueba';
 const inTwoWeeks = new Date(Date.now() + 14 * 864e5);
 
 const SAMPLES = {
-    author: () => mail.sendAuthorInvitationEmail(to, name, 'German Andino', { lang, token: 'prueba', publication: 'Título de la publicación' }),
-    artist: () => mail.sendArtistInvitationEmail(to, name, 'German Andino'),
-    gallery: () => mail.sendArtistInvitationEmail(to, name, 'German Andino', { gallery: true }),
-    workshop: () => mail.sendWorkshopInvitationEmail({ userEmail: to, userName: name, inviterName: 'German Andino', title: 'Taller de prueba', date: inTwoWeeks, place: 'Uribarri', workshopId: 0, mode: 'free' }),
+    author: () => mail.sendAuthorInvitationEmail(to, name, { lang, token: 'prueba', publication: 'Título de la publicación' }),
+    artist: () => mail.sendArtistInvitationEmail(to, name),
+    gallery: () => mail.sendArtistInvitationEmail(to, name, { gallery: true }),
+    workshop: () => mail.sendWorkshopInvitationEmail({ userEmail: to, userName: name, title: 'Taller de prueba', date: inTwoWeeks, place: 'Uribarri', workshopId: 0, mode: 'free' }),
     considered: () => mail.sendActivityProposalConsideredEmail({ userEmail: to, userName: name, title: 'Propuesta de prueba', kind: 'workshop', lang }),
     newsletter: () => mail.sendNewsletterEmail(to, name, [{ id_article: 0, title_article: 'Artículo de prueba', tags_article: ['barrio', 'memoria'], author_name: 'Autora de prueba', excerpt_article: 'Así se ve la entradilla de un artículo recomendado.' }], 'Un texto de presentación, como el que escribe el equipo.'),
     contact: () => null // to the team's own address: see below

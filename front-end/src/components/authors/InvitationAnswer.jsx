@@ -85,7 +85,6 @@ export default function InvitationAnswer({ link, onClose }) {
   const ask = (what) => { setError(''); setAsking(what); setStage('ask'); };
 
   const titles = (invitation?.signs || []).map((p) => p.title).filter(Boolean);
-  const inviter = invitation?.inviter;
   const theirs = !!currentUser && currentUser.email_user === invitation?.email;
   const yes = stage === 'ask' ? asking === 'yes' : invitation?.status === 'accepted';
 
@@ -128,16 +127,13 @@ export default function InvitationAnswer({ link, onClose }) {
           : t('answerPage.noTitle', '¿Prefieres no participar?'))}
         <p className="invitation-answer__text">
           {yes
-            ? inviter
-              ? t('answerPage.yesTextBy', { name: inviter, defaultValue: '{{name}} te invita como autora o autor. Si aceptas, tu nombre saldrá en lo que firmes, y podrás tener tu perfil y publicar en la revista.' })
-              : t('answerPage.yesText', 'Te invitamos como autora o autor. Si aceptas, tu nombre saldrá en lo que firmes, y podrás tener tu perfil y publicar en la revista.')
+            ? t('answerPage.yesText', 'Te invitamos como autora o autor. Si aceptas, tu nombre saldrá en lo que firmes, y podrás tener tu perfil y publicar en la revista.')
             : titles.length > 0
               ? t('answerPage.noTextTitles', 'Quitaremos tu nombre de estas publicaciones y no volveremos a usarlo:')
               : t('answerPage.noText', 'No usaremos tu nombre en la revista.')}
         </p>
         {yes && titles.length > 0 && <p className="invitation-answer__text">{t('answerPage.yesTitles', 'Tu nombre está en:')}</p>}
         {signList}
-        {!yes && inviter && <p className="invitation-answer__text">{t('answerPage.noTell', { name: inviter, defaultValue: 'Avisaremos a {{name}} para que lo sepa.' })}</p>}
         {error && <p className="invitation-answer__error" role="alert">{error}</p>}
         <div className="invitation-answer__actions">
           <button type="button" className="invitation-answer__btn is-main" onClick={answer} disabled={busy}>
@@ -180,9 +176,7 @@ export default function InvitationAnswer({ link, onClose }) {
       <>
         {heading(t('answerPage.declinedTitle', 'De acuerdo: no usaremos tu nombre'))}
         <p className="invitation-answer__text">
-          {inviter
-            ? t('answerPage.declinedTextBy', { name: inviter, defaultValue: 'Lo hemos quitado de la revista y se lo hemos dicho a {{name}}. No tienes que hacer nada más.' })
-            : t('answerPage.declinedText', 'Lo hemos quitado de la revista. No tienes que hacer nada más.')}
+          {t('answerPage.declinedText', 'Lo hemos quitado de la revista. No tienes que hacer nada más.')}
         </p>
         <div className="invitation-answer__actions">{toMagazine(true)}</div>
         <button type="button" className="invitation-answer__change" onClick={() => ask('yes')}>

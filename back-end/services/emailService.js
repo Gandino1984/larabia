@@ -162,6 +162,8 @@ export const sendPasswordResetEmail = async (userEmail, userName, resetToken) =>
 };
 
 // ─── Invitations ────────────────────────────────────────────────────────
+// They come from the magazine («Te invitamos…»): none of them names the super
+// admin who sent it (user, 2027-01-01).
 
 const EMAIL_MARK = '\u0000';
 const LANG_NAMES = { es: 'Castellano', en: 'English', eu: 'Euskara' };
@@ -220,18 +222,17 @@ const invitationBody = ({ copy, userEmail, BRAND, url, langs = ['es', 'en'], act
 //                (or say no all the same);
 //   publication  the title of what they're being asked to sign, if any.
 // Returns whether the email went out (the author is created either way).
-export const sendAuthorInvitationEmail = async (userEmail, userName, inviterName, { alreadyTeam = false, lang = null, token, publication = '' } = {}) => {
+export const sendAuthorInvitationEmail = async (userEmail, userName, { alreadyTeam = false, lang = null, token, publication = '' } = {}) => {
   try {
     const magazineUrl = config.urls.frontend;
     const { name: BRAND } = await getBrand();
     const EMAIL = EMAIL_MARK;
-    const by = inviterName;
     const copy = {
       es: {
-        subject: by ? `${by} te invita a participar en ${BRAND}` : `Te invitamos a participar en ${BRAND}`,
+        subject: `Te invitamos a participar en ${BRAND}`,
         hello: `Hola, ${userName}:`,
         paragraphs: [
-          `${by ? `${by} te invita` : 'Te invitamos'} a participar como autora o autor en ${BRAND}.${publication ? ` Tu nombre saldría en «${publication}».` : ''}`,
+          `Te invitamos a participar como autora o autor en ${BRAND}.${publication ? ` Tu nombre saldría en «${publication}».` : ''}`,
           ...(alreadyTeam
             ? [`Ya puedes entrar con Google usando este correo (${EMAIL}), editar tu perfil y publicar.`]
             : [
@@ -245,10 +246,10 @@ export const sendAuthorInvitationEmail = async (userEmail, userName, inviterName
         yes: 'Quiero participar', no: 'No quiero participar', enter: `Entrar en ${BRAND}`
       },
       en: {
-        subject: by ? `${by} invites you to take part in ${BRAND}` : `We invite you to take part in ${BRAND}`,
+        subject: `We invite you to take part in ${BRAND}`,
         hello: `Hi, ${userName},`,
         paragraphs: [
-          `${by ? `${by} invites you` : 'We invite you'} to take part as an author in ${BRAND}.${publication ? ` Your name would appear on “${publication}”.` : ''}`,
+          `We invite you to take part as an author in ${BRAND}.${publication ? ` Your name would appear on “${publication}”.` : ''}`,
           ...(alreadyTeam
             ? [`You can already sign in with Google using this email (${EMAIL}), edit your profile and publish.`]
             : [
@@ -262,10 +263,10 @@ export const sendAuthorInvitationEmail = async (userEmail, userName, inviterName
         yes: 'I want to take part', no: 'I don’t want to take part', enter: `Go to ${BRAND}`
       },
       eu: {
-        subject: by ? `${by}(e)k ${BRAND} aldizkarian parte hartzera gonbidatzen zaitu` : `${BRAND} aldizkarian parte hartzera gonbidatzen zaitugu`,
+        subject: `${BRAND} aldizkarian parte hartzera gonbidatzen zaitugu`,
         hello: `Kaixo, ${userName}:`,
         paragraphs: [
-          `${by ? `${by}(e)k gonbidatzen zaitu` : 'Gonbidatzen zaitugu'} egile gisa parte hartzera ${BRAND} aldizkarian.${publication ? ` Zure izena «${publication}» argitalpenean agertuko litzateke.` : ''}`,
+          `Gonbidatzen zaitugu egile gisa parte hartzera ${BRAND} aldizkarian.${publication ? ` Zure izena «${publication}» argitalpenean agertuko litzateke.` : ''}`,
           ...(alreadyTeam
             ? [`Dagoeneko sar zaitezke Googlerekin helbide honekin (${EMAIL}), zure profila editatu eta argitaratzeko.`]
             : [
@@ -301,7 +302,7 @@ export const sendAuthorInvitationEmail = async (userEmail, userName, inviterName
 // Visual artist invitation for the Galería (gallery_api_controller), in
 // Spanish and English.
 // gallery: a super admin has prepared a gallery for them (theirs once they accept).
-export const sendArtistInvitationEmail = async (userEmail, userName, inviterName, { gallery = false } = {}) => {
+export const sendArtistInvitationEmail = async (userEmail, userName, { gallery = false } = {}) => {
   try {
     const magazineUrl = config.urls.frontend;
     const { name: BRAND } = await getBrand();
@@ -310,7 +311,7 @@ export const sendArtistInvitationEmail = async (userEmail, userName, inviterName
       es: {
         hello: `Hola, ${userName}:`,
         paragraphs: [
-          `${inviterName ? `${inviterName} te ha preparado` : 'Te hemos preparado'} una galería en ${BRAND}, para que expongas tu obra como artista visual.`,
+          `Te hemos preparado una galería en ${BRAND}, para que expongas tu obra como artista visual.`,
           `Para aceptarla, inicia sesión en la revista con Google usando este email (${EMAIL}). Al aceptarla pasarás a gestionarla tú: su título, su texto y sus obras (hasta cinco, con hasta diez ilustraciones cada una).`,
           'No se verá en la revista hasta que la aceptes. Si prefieres no participar, podrás decirlo al iniciar sesión, y la borraremos.'
         ]
@@ -318,7 +319,7 @@ export const sendArtistInvitationEmail = async (userEmail, userName, inviterName
       en: {
         hello: `Hi, ${userName},`,
         paragraphs: [
-          `${inviterName ? `${inviterName} has prepared` : 'We have prepared'} a gallery for you in ${BRAND}, to show your work as a visual artist.`,
+          `We have prepared a gallery for you in ${BRAND}, to show your work as a visual artist.`,
           `To accept it, sign in to the magazine with Google using this email (${EMAIL}). Once you accept it, you will manage it yourself: its title, its text and its works (up to five, each with up to ten illustrations).`,
           'It will not be shown in the magazine until you accept it. If you would rather not take part, you can say so when you sign in, and we will delete it.'
         ]
@@ -327,7 +328,7 @@ export const sendArtistInvitationEmail = async (userEmail, userName, inviterName
       es: {
         hello: `Hola, ${userName}:`,
         paragraphs: [
-          `${inviterName ? `${inviterName} te ha invitado` : 'Te hemos invitado'} a exponer tu obra en la Galería de ${BRAND}, como artista visual.`,
+          `Te invitamos a exponer tu obra en la Galería de ${BRAND}, como artista visual.`,
           `Para aceptarlo, inicia sesión en la revista con Google usando este email (${EMAIL}). Al aceptar podrás montar tu exposición: un título, un texto breve y hasta cinco obras, con hasta diez ilustraciones cada una.`,
           'Si prefieres no participar, también podrás decirlo al iniciar sesión.'
         ]
@@ -335,7 +336,7 @@ export const sendArtistInvitationEmail = async (userEmail, userName, inviterName
       en: {
         hello: `Hi, ${userName},`,
         paragraphs: [
-          `${inviterName ? `${inviterName} has invited you` : 'We have invited you'} to show your work in the ${BRAND} Gallery, as a visual artist.`,
+          `We invite you to show your work in the ${BRAND} Gallery, as a visual artist.`,
           `To accept, sign in to the magazine with Google using this email (${EMAIL}). Once you accept, you will be able to set up your exhibition: a title, a short text and up to five works, each with up to ten illustrations.`,
           'If you would rather not take part, you can also say so when you sign in.'
         ]
@@ -359,7 +360,7 @@ export const sendArtistInvitationEmail = async (userEmail, userName, inviterName
 // they sign in with Google with this email, become a socio/a and accept it
 // on the workshop's page; their place is held until they answer. Spanish and
 // English. Returns whether it went out.
-export const sendWorkshopInvitationEmail = async ({ userEmail, userName, inviterName, title, date = null, place = null, workshopId, hasAccount = false, mode = 'join', price = 0 }) => {
+export const sendWorkshopInvitationEmail = async ({ userEmail, userName, title, date = null, place = null, workshopId, hasAccount = false, mode = 'join', price = 0 }) => {
   // mode (magazine_workshop_api_controller.js emailInvitee): 'free' — a free
   // workshop, sign in and accept; 'member' — a socio/a, accept; 'pay' — not
   // one: pay the place or become a socio/a; 'join' — not one, the place
@@ -402,7 +403,7 @@ export const sendWorkshopInvitationEmail = async ({ userEmail, userName, inviter
       es: {
         hello: `Hola, ${userName}:`,
         paragraphs: [
-          `${inviterName || 'La Rabia'} te invita al taller «${title}» de ${BRAND}${details('es-ES') ? ` (${details('es-ES')})` : ''}. Tu plaza está guardada hasta que respondas.`,
+          `Te invitamos al taller «${title}» de ${BRAND}${details('es-ES') ? ` (${details('es-ES')})` : ''}. Tu plaza está guardada hasta que respondas.`,
           ...(mode === 'pay' || mode === 'join' ? [`Las plazas de este taller son para socias y socios de ${BRAND}.`] : []),
           `Para aceptarla: 1) ${es.signIn}; 2) ${step(es)}`,
           'Si no puedes venir, también puedes rechazarla allí: la plaza quedará libre para otra persona.'
@@ -411,7 +412,7 @@ export const sendWorkshopInvitationEmail = async ({ userEmail, userName, inviter
       en: {
         hello: `Hi, ${userName},`,
         paragraphs: [
-          `${inviterName || 'La Rabia'} invites you to the workshop «${title}» of ${BRAND}${details('en-GB') ? ` (${details('en-GB')})` : ''}. Your place is held until you answer.`,
+          `We invite you to the workshop «${title}» of ${BRAND}${details('en-GB') ? ` (${details('en-GB')})` : ''}. Your place is held until you answer.`,
           ...(mode === 'pay' || mode === 'join' ? [`The places in this workshop are for members of ${BRAND}.`] : []),
           `To accept it: 1) ${en.signIn}; 2) ${step(en)}`,
           'If you can’t come, you can also decline it there: the place will be free for someone else.'
@@ -422,7 +423,7 @@ export const sendWorkshopInvitationEmail = async ({ userEmail, userName, inviter
     const { content, text } = invitationBody({ copy, userEmail, BRAND, url: `${magazineUrl}/?workshop=${workshopId}`, introduce: !hasAccount });
     return await deliver({
       kind: 'Workshop invitation', to: userEmail, content, text,
-      subject: `Te invitan a un taller de ${BRAND} · You're invited to a ${BRAND} workshop`
+      subject: `Te invitamos a un taller de ${BRAND} · You're invited to a ${BRAND} workshop`
     });
   } catch (error) {
     console.error('Error sending workshop invitation email:', error);

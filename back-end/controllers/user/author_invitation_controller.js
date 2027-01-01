@@ -76,8 +76,8 @@ function invitationOf(user) {
 // Sends the email and records when it went out (only if it did: before, the
 // profile said «Enviada» even when the email had failed).
 // `publication`: the title of what they're being asked to sign, if any.
-async function sendInvitation(user, inviter, { publication = '' } = {}) {
-    const sent = await sendAuthorInvitationEmail(user.email_user, user.name_user, inviter?.name_user, {
+async function sendInvitation(user, { publication = '' } = {}) {
+    const sent = await sendAuthorInvitationEmail(user.email_user, user.name_user, {
         alreadyTeam: roleSnapshot(user).canCreateContent,
         lang: LANGS.includes(user.lang_user) ? user.lang_user : null,
         token: linkToken(user),
@@ -182,7 +182,7 @@ async function invite(req, res) {
             });
         }
 
-        const emailSent = await sendInvitation(user, admin, { publication });
+        const emailSent = await sendInvitation(user, { publication });
         res.json({
             error: null,
             data: invitationOf(user),
@@ -253,7 +253,7 @@ async function resend(req, res) {
         }
 
         await user.update({ author_invited_at: new Date() });
-        const emailSent = await sendInvitation(user, admin);
+        const emailSent = await sendInvitation(user);
         if (!emailSent) {
             return res.status(502).json({ error: 'El email de invitación no se pudo enviar', data: invitationOf(user) });
         }
@@ -292,10 +292,7 @@ async function sendUnsent(req, res) {
         const sent = [];
         const failed = [];
         for (const user of users) {
-            const inviter = user.author_invited_by
-                ? await user_model.findByPk(user.author_invited_by, { attributes: ['id_user', 'name_user'] })
-                : admin;
-            (await sendInvitation(user, inviter || admin) ? sent : failed).push(invitationOf(user));
+            (await sendInvitation(user) ? sent : failed).push(invitationOf(user));
         }
         res.json({
             error: null,
@@ -434,16 +431,14 @@ async function tellInviter(user, accepted, signed) {
 
 /**
  * GET /user/author-invitation/link/:token — what the page the e-mail opens
- * says: whose invitation it is, from whom, where it stands and what they sign.
+ * says: whose invitation it is, where it stands and what they sign. Not who
+ * sent it: like the e-mail, it comes from the magazine.
  */
 async function byLink(req, res) {
     try {
         res.set('Cache-Control', 'no-store');
         const user = await userOfLink(req.params.token);
         if (!user) return res.status(404).json({ error: 'Este enlace no es válido', code: 'invalid_link' });
-        const inviter = user.author_invited_by
-            ? await user_model.findByPk(user.author_invited_by, { attributes: ['name_user'] })
-            : null;
         res.json({
             error: null,
             data: {
@@ -451,7 +446,6 @@ async function byLink(req, res) {
                 email: user.email_user,
                 status: user.author_invite_status,
                 has_signed_in: !!(user.google_id || user.pass_user),
-                inviter: inviter?.name_user || null,
                 signs: (await creditedIn(user.id_user)).map(({ title, published }) => ({ title, published }))
             }
         });
