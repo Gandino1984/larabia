@@ -368,6 +368,17 @@ export const WorkshopProvider = ({ children }) => {
     }
   }, [authHeader]);
 
+  // Who has a place and who asks for an extra one (super admins: the list on
+  // a card), or null.
+  const fetchWorkshopPeople = useCallback(async (id) => {
+    try {
+      const res = await axiosInstance.get(`/magazine-workshop/manage/${id}/people`, authHeader());
+      return res.data?.data || null;
+    } catch {
+      return null;
+    }
+  }, [authHeader]);
+
   // action: 'invite' | 'inviteEmail' (super admins: targetId = { email, name
   // }) | 'withdraw' | 'remove' | 'block' | 'unblock'. The open
   // workshop takes the updated participants, invitations, blocked users and
@@ -410,7 +421,7 @@ export const WorkshopProvider = ({ children }) => {
     fetchWorkshops, fetchWorkshopById,
     createWorkshop, updateWorkshop, deleteWorkshop, uploadWorkshopCover,
     reserveWorkshop, cancelWorkshopReservation,
-    searchWorkshopUsers, manageWorkshopParticipant,
+    searchWorkshopUsers, manageWorkshopParticipant, fetchWorkshopPeople,
     invitationFeed, refreshInvitationFeed, respondToWorkshopInvitation, markInvitationResponsesSeen,
     requestExtraSpot, withdrawExtraSpot, respondExtraSpot, markSpotAnswersSeen, markContestReviewsSeen,
     startWorkshopCheckout, confirmWorkshopPayment

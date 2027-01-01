@@ -173,10 +173,6 @@ async function getAll(req, res) {
             for (const w of list) {
                 if (w.can_request_spot && await isWorkshopManager(user, w)) w.can_request_spot = false;
             }
-            // Who asked for an extra place, on the cards of whoever answers them.
-            const ids = list.filter((w) => w.spot_request_count > 0 && answersSpotRequests(user)).map((w) => w.id_workshop);
-            const byWorkshop = await magazineWorkshopController.spotRequestsByWorkshop(ids);
-            if (byWorkshop.size) list = list.map((w) => (byWorkshop.has(w.id_workshop) ? { ...w, spot_requests: byWorkshop.get(w.id_workshop) } : w));
         }
         // How many asked for an extra place: the super admins' only.
         if (!answersSpotRequests(user)) list = list.map(({ spot_request_count, ...w }) => w);
@@ -278,6 +274,21 @@ async function getById(req, res) {
     } catch (err) {
         console.error("-> workshop api getById() - Error =", err);
         res.status(500).json({ error: "Error al obtener el taller", details: err.message });
+    }
+}
+
+// The list on a card: who has a place and who has asked for an extra one
+// (super admins only, user 2027-01-01). Asked for as it's unfolded.
+async function people(req, res) {
+    try {
+        if (!await requireSuperAdmin(req, res)) return; // 403 already sent
+        const id = positiveId(req.params.id_workshop);
+        const workshop = id && await magazine_workshop_model.findByPk(id, { attributes: ['id_workshop', 'active_workshop'] });
+        if (!workshop?.active_workshop) return res.status(404).json({ error: 'Taller no encontrado' });
+        res.json({ error: null, data: await magazineWorkshopController.loadWorkshopPeople(id) });
+    } catch (err) {
+        console.error("-> workshop api people() - Error =", err);
+        res.status(500).json({ error: "No se pudo cargar la lista de personas" });
     }
 }
 
@@ -964,6 +975,7 @@ export default {
     markReviewsSeen,
     getAll,
     getById,
+    people,
     create,
     update,
     remove,

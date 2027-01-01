@@ -656,6 +656,7 @@ export const MESSAGES = {
     "Taller actualizado": { en: "Workshop updated", eu: "Tailerra eguneratuta" },
     "Taller creado": { en: "Workshop created", eu: "Tailerra sortuta" },
     "Taller eliminado": { en: "Workshop deleted", eu: "Tailerra ezabatuta" },
+    "No se pudo cargar la lista de personas": { en: "The list of people couldn't be loaded", eu: "Ezin izan da pertsonen zerrenda kargatu" },
     "Taller no encontrado": { en: "Workshop not found", eu: "Ez da tailerra aurkitu" },
     "Tema de la revista actualizado": { en: "Magazine theme updated", eu: "Aldizkariaren gaia eguneratuta" },
     "Tipo de archivo no permitido. Solo se aceptan archivos de audio (MP3, AAC, OGG, MP4)": { en: "File type not allowed. Only audio files (MP3, AAC, OGG, MP4)", eu: "Fitxategi mota ez dago onartuta. Audio-fitxategiak bakarrik (MP3, AAC, OGG, MP4)" },

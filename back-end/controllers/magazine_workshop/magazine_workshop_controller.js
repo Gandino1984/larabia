@@ -1066,23 +1066,37 @@ async function createdWorkshopIds(userId) {
     return rows.map(w => w.id_workshop);
 }
 
-// The pending requests of these workshops, by workshop (the cards of their
-// creator and of the super admins).
-async function spotRequestsByWorkshop(workshopIds) {
-    if (!workshopIds.length) return new Map();
-    const rows = await workshop_spot_request_model.findAll({
-        where: { workshop_id: workshopIds, status: 'pending' },
-        include: [{ model: user_model, as: 'requester', attributes: ['id_user', 'name_user', 'image_user'] }],
-        order: [['created_at', 'ASC']]
-    });
-    const out = new Map();
-    for (const r of rows) {
-        if (!r.requester) continue;
-        const list = out.get(r.workshop_id) || [];
-        list.push({ id_user: r.requester.id_user, name_user: r.requester.name_user, image_user: r.requester.image_user, created_at: r.created_at });
-        out.set(r.workshop_id, list);
-    }
-    return out;
+// Who has a place and who has asked for an extra one, for the list on a card
+// (super admins): the bookings in order — `extra_place`: opened for them —
+// and the requests that didn't end in a booking: waiting for an answer, place
+// opened and not paid yet, declined. A withdrawn one isn't said.
+async function loadWorkshopPeople(workshopId) {
+    const [participants, requests] = await Promise.all([
+        loadWorkshopParticipants(workshopId),
+        workshop_spot_request_model.findAll({
+            where: { workshop_id: workshopId, status: ['pending', 'accepted', 'declined'] },
+            include: [{ model: user_model, as: 'requester', attributes: ['id_user', 'name_user', 'image_user'] }],
+            order: [['created_at', 'ASC']]
+        })
+    ]);
+    const opened = new Set(requests.filter((r) => r.status === 'accepted').map((r) => r.user_id));
+    const booked = new Set(participants.map((p) => p.id_user));
+    const standing = (r) => (r.status === 'accepted' ? 'awaiting_payment' : r.status);
+    const order = ['pending', 'awaiting_payment', 'declined'];
+    return {
+        participants: participants.map((p) => ({ ...p, extra_place: opened.has(p.id_user) })),
+        spot_requests: requests
+            .filter((r) => r.requester && !booked.has(r.user_id) && (r.status !== 'accepted' || r.awaiting_payment))
+            .map((r) => ({
+                id_spot_request: r.id_spot_request,
+                id_user: r.requester.id_user,
+                name_user: r.requester.name_user,
+                image_user: r.requester.image_user,
+                message: r.message,
+                status: standing(r)
+            }))
+            .sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status))
+    };
 }
 
 // The contestant's own entry on a contest (title, file name, dates), or null.
@@ -1220,7 +1234,7 @@ export default {
     respondSpotRequest,
     spotFeed,
     createdWorkshopIds,
-    spotRequestsByWorkshop,
+    loadWorkshopPeople,
     isPastWorkshop,
     countHeldPlaces,
     holdsPayingPlace,

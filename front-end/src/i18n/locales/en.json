@@ -2766,5 +2766,15 @@
   "pages.authorEditor": "the profile editor",
   "pages.myGallery": "the gallery editor",
   "pages.backTo": "Back to {{page}}",
-  "pages.titled": "“{{title}}”"
+  "pages.titled": "“{{title}}”",
+  "workshops.people.booked": "With a place: {{n}}",
+  "workshops.people.signedUp": "Signed up: {{n}}",
+  "workshops.people.bookedTitle": "They have a place ({{n}})",
+  "workshops.people.requests": "Requests for an extra place ({{n}})",
+  "workshops.people.pending": "Not answered yet",
+  "workshops.people.extraPlace": "Extra place",
+  "workshops.people.awaitingPayment": "Place opened: still to be paid",
+  "workshops.people.declined": "Request declined",
+  "workshops.people.error": "The list couldn't be loaded. Close it and open it again.",
+  "workshops.people.private": "Only super admins see this list."
 }

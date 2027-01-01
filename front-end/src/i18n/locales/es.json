@@ -2766,5 +2766,15 @@
   "pages.authorEditor": "la edición del perfil",
   "pages.myGallery": "la edición de la galería",
   "pages.backTo": "Volver a {{page}}",
-  "pages.titled": "«{{title}}»"
+  "pages.titled": "«{{title}}»",
+  "workshops.people.booked": "Con plaza: {{n}}",
+  "workshops.people.signedUp": "Inscritas/os: {{n}}",
+  "workshops.people.bookedTitle": "Tienen plaza ({{n}})",
+  "workshops.people.requests": "Solicitudes de plaza extra ({{n}})",
+  "workshops.people.pending": "Sin responder",
+  "workshops.people.extraPlace": "Plaza extra",
+  "workshops.people.awaitingPayment": "Plaza abierta: falta que la pague",
+  "workshops.people.declined": "Solicitud rechazada",
+  "workshops.people.error": "No se pudo cargar la lista. Ciérrala y vuelve a abrirla.",
+  "workshops.people.private": "Esta lista solo la ven los super admins."
 }

@@ -1,0 +1,117 @@
+/* Who has a place and who asks for an extra one, on a workshop's card (super
+   admins): a line that unfolds where it is. */
+.card-people {
+  margin-top: 0.6rem;
+  border-top: var(--border-w) solid #2e2e2e;
+  cursor: default;
+}
+/* While one is unfolded, the cards beside it keep their own height. */
+:is(.workshops-grid, .workshops-carousel):has(.card-people.is-open) > .workshop-card:not(:has(.card-people.is-open)) {
+  align-self: start;
+}
+.card-people__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #e0e0e0;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  text-transform: none; /* text that unfolds, not a button */
+  letter-spacing: normal;
+  cursor: pointer;
+}
+.card-people__toggle:focus-visible {
+  outline: 2px solid #e0e0e0;
+  outline-offset: 2px;
+}
+.card-people__toggle > svg { flex: none; }
+.card-people__counts {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  gap: 0.15rem 0.9rem;
+  min-width: 0;
+}
+.card-people__asking {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #ff8a4c;
+}
+.card-people__chevron { transition: transform 0.3s ease; }
+.card-people.is-open .card-people__chevron { transform: rotate(180deg); }
+@media (hover: hover) {
+  .card-people__toggle:hover { color: #ffffff; }
+}
+
+.card-people__fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.25s ease;
+}
+.card-people.is-open .card-people__fold {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.card-people__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.card-people__lists > section:first-child > ul:first-child { margin-top: 0.35rem; }
+/* A long list scrolls in its place: the card doesn't grow without end. */
+.card-people__lists {
+  max-height: 17rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #5a5a5a transparent;
+}
+.card-people section + section { margin-top: 1rem; }
+.card-people h4 {
+  margin: 0.35rem 0 0.5rem;
+  color: #b3b3b3;
+  font-family: 'Source Code Pro', monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.card-people ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-people .workshop-person__avatar {
+  width: 28px;
+  height: 28px;
+  border-color: #444444;
+}
+.card-people .workshop-person__name {
+  color: #f2f2f2;
+  font-size: 0.85rem;
+}
+.card-people .workshop-person__sub { color: #b3b3b3; }
+.card-people__note {
+  margin: 0.75rem 0 0;
+  color: #b3b3b3;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-people__fold,
+  .card-people__chevron { transition: none; }
+}

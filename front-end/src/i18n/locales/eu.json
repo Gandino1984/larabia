@@ -2766,5 +2766,15 @@
   "pages.authorEditor": "profilaren edizioa",
   "pages.myGallery": "galeriaren edizioa",
   "pages.backTo": "Itzuli hona: {{page}}",
-  "pages.titled": "«{{title}}»"
+  "pages.titled": "«{{title}}»",
+  "workshops.people.booked": "Plaza dutenak: {{n}}",
+  "workshops.people.signedUp": "Izena emanda: {{n}}",
+  "workshops.people.bookedTitle": "Plaza dute ({{n}})",
+  "workshops.people.requests": "Plaza gehigarriaren eskaerak ({{n}})",
+  "workshops.people.pending": "Erantzun gabe",
+  "workshops.people.extraPlace": "Plaza gehigarria",
+  "workshops.people.awaitingPayment": "Plaza irekita: ordaintzea falta da",
+  "workshops.people.declined": "Eskaera baztertuta",
+  "workshops.people.error": "Ezin izan da zerrenda kargatu. Itxi eta ireki berriro.",
+  "workshops.people.private": "Super adminek bakarrik ikusten dute zerrenda hau."
 }

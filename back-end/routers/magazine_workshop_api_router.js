@@ -13,6 +13,7 @@ const router = Router();
 router.get("/", magazineWorkshopApiController.getAll);
 router.get("/by-id/:id_workshop", magazineWorkshopApiController.getById);           // signed-in readers (participants: managers)
 router.get("/manage/:id_workshop/users", magazineWorkshopApiController.searchUsers); // managers: find people (?q=)
+router.get("/manage/:id_workshop/people", magazineWorkshopApiController.people);     // super admins: who has a place, who asked for an extra one (cards)
 router.get("/invitations/feed", magazineWorkshopApiController.invitationFeed);       // signed-in: invitations + answers (+ their contests' review)
 router.get("/review/pending", magazineWorkshopApiController.pendingContests);       // super admins: workshops and contests waiting for approval
 router.get("/hosts", magazineWorkshopApiController.hosts);                          // the team: who can teach (team + artists; super admins: + invited)

@@ -777,8 +777,7 @@
   white-space: normal;
 }
 
-/* Card: requests for an extra place + «Pedir una plaza» in the bottom bar. */
-.workshop-meta--requests { color: #e3c25b; }
+/* Card: «Pedir una plaza» in the bottom bar. */
 .workshop-card-bar {
   display: flex;
   flex-wrap: wrap;
@@ -947,37 +946,6 @@
 .workshop-card--full .workshop-card-request:not(.workshop-card-request--sent):hover,
 .workshop-card--full .workshop-card-request:not(.workshop-card-request--sent):focus-visible {
   background: #ffa424;
-}
-
-/* Who asked for a place (its creator and the super admins see it). */
-.workshop-card-requesters {
-  margin-top: 0.35rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid rgba(240, 140, 0, 0.4);
-  border-radius: 8px;
-  background: rgba(240, 140, 0, 0.1);
-}
-.workshop-card-requesters ul {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.workshop-card-requesters .workshop-person__avatar {
-  width: 26px;
-  height: 26px;
-  border-color: #444444;
-}
-.workshop-card-requesters .workshop-person__name {
-  color: #f2f2f2;
-  font-size: 0.85rem;
-}
-.workshop-card-requesters__hint {
-  margin: 0.5rem 0 0;
-  color: #c4c4c4;
-  font-size: 0.75rem;
 }
 
 /* The card of a shared link opened signed out (WorkshopsList): a gold ring

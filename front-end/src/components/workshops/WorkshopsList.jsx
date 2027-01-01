@@ -28,7 +28,7 @@ import WorkshopCalendar from './WorkshopCalendar';
 import WorkshopSpotlight from './WorkshopSpotlight';
 import WorkshopsIntro from './WorkshopsIntro';
 import { spotlightItems } from '../../utils/workshopSpotlight';
-import { Person } from './WorkshopParticipantsPanel';
+import WorkshopCardPeople from './WorkshopCardPeople';
 import { EMPTY_WORKSHOP_FILTERS, applyWorkshopFilters, countActiveWorkshopFilters, isPastWorkshop } from '../../utils/workshopFilters';
 import { useDragScroll } from '../../hooks/useDragScroll';
 import useKeptPart from '../../hooks/useKeptPart';
@@ -241,9 +241,6 @@ function WorkshopsList() {
     const status = statusOf(w);
     const past = status === 'past';
     const contest = isContest(w);
-    // Who asked for an extra place: only its creator and the super admins get
-    // the list (the server sends it to nobody else); the rest, how many.
-    const requesters = !past ? (w.spot_requests || []) : [];
     return (
       <article
         key={w.id_workshop}
@@ -309,24 +306,6 @@ function WorkshopsList() {
               </p>
             </>
           )}
-          {/* Requests for an extra place waiting for an answer: who (its
-              creator, super admins — answered on its page or in the bell),
-              or how many. */}
-          {requesters.length > 0 ? (
-            <div className="workshop-card-requesters">
-              <p className="workshop-meta workshop-meta--requests">
-                <Hourglass size={15} /> {t('workshops.extra.count', { count: requesters.length })}
-              </p>
-              <ul>
-                {requesters.map(r => <li key={r.id_user}><Person person={r} /></li>)}
-              </ul>
-              <p className="workshop-card-requesters__hint">{t('workshops.extra.cardAnswerHint', 'Respóndelas desde la página del taller o la campana.')}</p>
-            </div>
-          ) : !past && w.spot_request_count > 0 && (
-            <p className="workshop-meta workshop-meta--requests">
-              <Hourglass size={15} /> {t('workshops.extra.count', { count: w.spot_request_count })}
-            </p>
-          )}
           {/* Who teaches it: photo + name, opens the author's card. */}
           {w.authors?.length > 0 && (
             <div className="workshop-card-authors">
@@ -335,6 +314,8 @@ function WorkshopsList() {
               ))}
             </div>
           )}
+          {/* Super admins: who has a place and who asks for an extra one. */}
+          <WorkshopCardPeople workshop={w} past={past} />
         </div>
         {/* «Recomienda el taller» (everyone, always in sight) and the ⋯
             options of its managers: edit / delete. */}
