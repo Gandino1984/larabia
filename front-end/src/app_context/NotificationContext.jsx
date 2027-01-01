@@ -355,16 +355,15 @@ export const NotificationProvider = ({ children }) => {
       }
     }
 
+    // Invitations come from the magazine («Te invitamos…»), here, in the windows
+    // they open and in their e-mails: who sent them isn't named (2027-01-01).
     // Signed up as an author by a super admin, waiting for an answer.
     if (currentUser && authorInvite.invitation) {
-      const inviter = authorInvite.invitation.inviter?.name_user;
       list.push({
         id: 'author-invite',
         type: 'author-invite',
-        title: t('notifications.authorInvite.title', 'Te han dado de alta como autora o autor'),
-        message: inviter
-          ? t('notifications.authorInvite.message', { name: inviter, defaultValue: '{{name}} te invita a formar parte de Autoras/es.' })
-          : t('notifications.authorInvite.messageNoName', 'Te invitan a formar parte de Autoras/es.'),
+        title: t('notifications.authorInvite.title', 'Invitación a ser autora o autor'),
+        message: t('notifications.authorInvite.message', 'Te invitamos a formar parte de Autoras/es.'),
         onClick: () => authorInvite.openModal(),
         actions: [
           { key: 'accept', variant: 'primary', label: t('notifications.authorInvite.accept', 'Aceptar'), onClick: () => authorInvite.respond('accept') },
@@ -385,15 +384,12 @@ export const NotificationProvider = ({ children }) => {
     // Asked to sign an article with somebody, waiting for an answer.
     if (currentUser) {
       for (const inv of pendingInvitations) {
-        const o = { name: inv.inviter?.name_user, title: inv.article?.title_article || '—' };
         const read = () => openTarget({ kind: 'article-sign', id: inv.article_id });
         list.push({
           id: `sign-invite-${inv.id}-${tsOf(inv.updated_at)}`,
           type: 'sign-invite',
-          title: t('notifications.signInvite.title', 'Te invitan a firmar una publicación'),
-          message: o.name
-            ? t('notifications.signInvite.message', { ...o, defaultValue: '{{name}} te invita a firmar «{{title}}».' })
-            : t('notifications.signInvite.messageNoName', { ...o, defaultValue: 'Te invitan a firmar «{{title}}».' }),
+          title: t('notifications.signInvite.title', 'Invitación a firmar una publicación'),
+          message: t('notifications.signInvite.message', { title: inv.article?.title_article || '—', defaultValue: 'Te invitamos a firmar «{{title}}».' }),
           onClick: read,
           actions: [
             { key: 'read', variant: 'primary', closes: true, label: t('notifications.signInvite.open', 'Leer y firmar'), onClick: read },
@@ -406,21 +402,16 @@ export const NotificationProvider = ({ children }) => {
     // Invited to the Galería as a visual artist, waiting for an answer.
     // With a gallery a super admin prepared for them.
     if (currentUser && gallery.invitation) {
-      const inviter = gallery.invitation.inviter?.name_user;
       const prepared = !!gallery.invitation.gallery;
       list.push({
         id: 'gallery-invite',
         type: 'gallery-invite',
         title: prepared
-          ? t('notifications.galleryInvite.preparedTitle', 'Te han preparado una galería')
-          : t('notifications.galleryInvite.title', 'Te invitan a exponer en la Galería'),
+          ? t('notifications.galleryInvite.preparedTitle', 'Te hemos preparado una galería')
+          : t('notifications.galleryInvite.title', 'Invitación a exponer en la Galería'),
         message: prepared
-          ? (inviter
-            ? t('notifications.galleryInvite.preparedMessage', { name: inviter, defaultValue: '{{name}} te ha preparado una galería: acéptala para gestionarla tú.' })
-            : t('notifications.galleryInvite.preparedMessageNoName', 'Te han preparado una galería: acéptala para gestionarla tú.'))
-          : inviter
-            ? t('notifications.galleryInvite.message', { name: inviter, defaultValue: '{{name}} te invita a exponer tu obra como artista visual.' })
-            : t('notifications.galleryInvite.messageNoName', 'Te invitan a exponer tu obra como artista visual.'),
+          ? t('notifications.galleryInvite.preparedMessage', 'Acéptala y pasarás a gestionarla tú.')
+          : t('notifications.galleryInvite.message', 'Te invitamos a exponer tu obra como artista visual.'),
         onClick: () => gallery.openInviteModal(),
         actions: [
           { key: 'accept', variant: 'primary', label: t('notifications.authorInvite.accept', 'Aceptar'), onClick: () => gallery.respond('accept') },
@@ -602,9 +593,8 @@ export const NotificationProvider = ({ children }) => {
       for (const inv of invitationFeed?.invitations || []) {
         const when = shortDate(inv.workshop?.date_workshop);
         const message = t('notifications.workshopInvite.message', {
-          name: inv.inviter?.name_user || '',
           title: inv.workshop?.title_workshop || '',
-          defaultValue: '{{name}} te invita a «{{title}}»'
+          defaultValue: 'Te invitamos a «{{title}}»'
         });
         list.push({
           id: `workshop-invite-${inv.id_invitation}`,

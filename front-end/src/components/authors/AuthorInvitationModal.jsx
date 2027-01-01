@@ -32,7 +32,6 @@ function AuthorInvitationModal() {
   }, [open, later]);
 
   if (!open) return null;
-  const inviter = invitation.inviter?.name_user;
 
   return createPortal(
     <div className="author-invite-overlay" onClick={later}>
@@ -54,14 +53,12 @@ function AuthorInvitationModal() {
         </button>
 
         <span className="author-invite-modal__icon" aria-hidden="true"><PenLine size={26} /></span>
-        <h2 id="author-invite-title">{t('authorInvitation.title', 'Te han dado de alta como autora o autor')}</h2>
+        <h2 id="author-invite-title">{t('authorInvitation.title', 'Invitación a ser autora o autor')}</h2>
 
         {!confirmingDecline ? (
           <>
             <p className="author-invite-modal__lead">
-              {inviter
-                ? t('authorInvitation.leadBy', { name: inviter, defaultValue: '{{name}} te ha dado de alta en Autoras/es de la revista.' })
-                : t('authorInvitation.lead', 'Te han dado de alta en Autoras/es de la revista.')}
+              {t('authorInvitation.lead', 'Te invitamos a formar parte de Autoras/es de la revista.')}
             </p>
             <p className="author-invite-modal__text">
               {t('authorInvitation.acceptInfo', 'Si aceptas, podrás editar tu perfil de autora o autor y publicar artículos y proyectos. Lo que publiques pasa por la revisión de la revista antes de salir.')}

@@ -32,7 +32,6 @@ function GalleryInvitationModal() {
   }, [open, later]);
 
   if (!open) return null;
-  const inviter = invitation.inviter?.name_user;
   const gallery = invitation.gallery;
 
   const accept = async () => {
@@ -48,16 +47,12 @@ function GalleryInvitationModal() {
         </button>
         <span className="author-invite-modal__icon" aria-hidden="true"><Palette size={26} /></span>
         <h2 id="artist-invite-title">
-          {gallery ? t('gallery.invitation.preparedTitle', 'Te han preparado una galería') : t('gallery.invitation.title', 'Te invitan a exponer en la Galería')}
+          {gallery ? t('gallery.invitation.preparedTitle', 'Te hemos preparado una galería') : t('gallery.invitation.title', 'Invitación a exponer en la Galería')}
         </h2>
         <p className="author-invite-modal__lead">
           {gallery
-            ? (inviter
-              ? t('gallery.invitation.preparedLeadBy', { name: inviter, defaultValue: '{{name}} te ha preparado una galería en la revista, para que expongas tu obra como artista visual.' })
-              : t('gallery.invitation.preparedLead', 'Te han preparado una galería en la revista, para que expongas tu obra como artista visual.'))
-            : (inviter
-              ? t('gallery.invitation.leadBy', { name: inviter, defaultValue: '{{name}} te invita a exponer tu obra en la Galería de la revista, como artista visual.' })
-              : t('gallery.invitation.lead', 'Te invitan a exponer tu obra en la Galería de la revista, como artista visual.'))}
+            ? t('gallery.invitation.preparedLead', 'Es tu espacio en la revista, para que expongas tu obra como artista visual.')
+            : t('gallery.invitation.lead', 'Te invitamos a exponer tu obra en la Galería de la revista, como artista visual.')}
         </p>
         {gallery && (
           <p className="author-invite-modal__text">

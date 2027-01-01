@@ -32,7 +32,6 @@ export default function SignInvitationBar() {
     // A draft they said no to isn't theirs to read any more.
     else if (selectedArticle.status_article !== 'published') navigateBack();
   };
-  const name = invitation?.inviter?.name_user;
 
   return (
     <section className="sign-bar" aria-label={t('signBar.label', 'Invitación a firmar')}>
@@ -40,9 +39,7 @@ export default function SignInvitationBar() {
         <>
           <p className="sign-bar__text">
             <strong>
-              {name
-                ? t('signBar.ask', { name, defaultValue: '{{name}} te invita a firmar esta publicación' })
-                : t('signBar.askNoName', 'Te invitan a firmar esta publicación')}
+              {t('signBar.ask', 'Te invitamos a firmar esta publicación')}
             </strong>
             <span>{t('signBar.note', 'Si la firmas, saldrá tu nombre y podrás editarla.')}</span>
           </p>

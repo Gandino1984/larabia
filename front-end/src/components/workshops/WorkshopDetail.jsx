@@ -447,10 +447,7 @@ function WorkshopDetail() {
           ) : invitation ? (
             <>
               <p className="workshop-invitation-note">
-                {t('workshops.invitation.note', {
-                  name: invitation.inviter?.name_user || '',
-                  defaultValue: '{{name}} te ha invitado a este taller. Tu plaza está guardada hasta que respondas.'
-                })}
+                {t('workshops.invitation.note', 'Te invitamos a este taller. Tu plaza está guardada hasta que respondas.')}
               </p>
               {/* Not a socio/a, in a workshop for socios/as: the invitation is
                   the way in, not a free place — they pay it, or become a
