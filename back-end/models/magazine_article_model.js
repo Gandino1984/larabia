@@ -62,6 +62,12 @@ const magazine_article_model = sequelize.define(
             type: DataTypes.JSON,
             allowNull: true
         },
+        // An editorial that is one of the texts of a joint one
+        // (utils/jointEditorials.js; migration 057).
+        joint_editorial_id: {
+            type: DataTypes.INTEGER.UNSIGNED,
+            allowNull: true
+        },
         // Magazine sections (header buttons) the article also appears in —
         // approved / requested by the author (utils/sections.js).
         sections_article: {

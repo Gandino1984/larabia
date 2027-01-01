@@ -15,10 +15,12 @@ import { deleteFile, cleanupArticleImages, cleanupBlockImages } from '../../util
 import { normalizeSections, sectionsUpdate, sectionsOnApproval } from '../../utils/sections.js';
 import { gallery_exhibition_model } from '../../models/gallery_models.js';
 import { exhibitionCards } from '../gallery/gallery_api_controller.js';
-import { isEditorial, EDITORIAL, notEditorial } from '../../utils/editorialReview.js';
+import { isEditorial, isAnyEditorial, EDITORIAL, OPEN_EDITORIAL, notEditorial } from '../../utils/editorialReview.js';
+import { setJoint, jointsOf, forgetEmptyJoint } from '../../utils/jointEditorials.js';
+import { roleSnapshot } from '../../utils/authHelper.js';
 import * as review from '../../utils/review.js';
 import { findRelated } from '../../utils/relatedArticles.js';
-import { isArticleAuthor } from '../../utils/ownership.js';
+import { isArticleAuthor, articleAuthorIds } from '../../utils/ownership.js';
 import { setArticleAuthors, tellNewAuthors, forgetAuthorNotices, inviteToSign, invitedSigners, isInvitedToSign } from '../../utils/articleAuthors.js';
 import { withPanelSizes } from '../../utils/imageSize.js';
 import { podcastsOf, transcriptOf, parsePodcast, isTranscriptPublished, withPodcasts } from '../podcast/podcast_store.js';
@@ -225,6 +227,8 @@ async function withDetails(articles) {
     const legacyUsersMap = await loadBatchLegacyAuthors(articles, authorsMap);
     // The ones that are a podcast: their number in the series and length.
     const podcasts = await podcastsOf(articleIds);
+    // The ones that are a text of a joint editorial: its title.
+    const joints = await jointsOf(articles);
 
     return articles.map(article => {
         const authors = authorsMap.get(article.id_article) || [];
@@ -236,6 +240,7 @@ async function withDetails(articles) {
             project_title: projectMap[article.project_id]?.title_project || null,
             project_translations: projectMap[article.project_id]?.translations_project || null,
             podcast: podcasts.get(article.id_article) || null,
+            joint_editorial: joints.get(article.joint_editorial_id) || null,
             authors,
             author: authors.length > 0 ? authors[0] : (legacyUser ? {
                 id_user: legacyUser.id_user,
@@ -245,6 +250,31 @@ async function withDetails(articles) {
             author_name: authors.length > 0 ? authors[0].name_user : article.author_name
         };
     });
+}
+
+const jointOf = async (article) => (await jointsOf([article])).get(article.joint_editorial_id) || null;
+
+/**
+ * Where an editorial goes, decided while it's a draft (utils/editorialReview.js):
+ * the Editorial section if a super admin signs it first, Espacio abierto if not.
+ */
+async function placeEditorial(article) {
+    if (!isAnyEditorial(article)) return;
+    const [first] = await articleAuthorIds(article.id_article);
+    const { isSuperAdmin } = roleSnapshot(first ? await user_model.findByPk(first) : null);
+    const category_article = isSuperAdmin ? EDITORIAL : OPEN_EDITORIAL;
+    if (article.category_article !== category_article) await article.update({ category_article });
+}
+
+// A super admin who isn't the president asks to publish an editorial: written
+// as it was, and published at the end, once it's known whether it's theirs
+// (utils/review.js).
+const asksToPublishEditorial = (articleData, category, roleCtx) =>
+    articleData.status_article === 'published' && !roleCtx.canPublishDirectly && roleCtx.isSuperAdmin && isAnyEditorial(category);
+async function publishOwnEditorial(article, roleCtx) {
+    if (article.status_article !== 'published' && await review.publishesAlone('article', article, roleCtx)) {
+        await review.publish('article', article);
+    }
 }
 
 async function getAll(filters = {}, roleCtx = EMPTY_ROLE_CTX) {
@@ -340,6 +370,7 @@ async function getById(id_article, roleCtx = EMPTY_ROLE_CTX) {
             ...article.toJSON(),
             blocks: await withPanelSizes(await withPodcasts(article.blocks || [])),
             podcast: (await podcastsOf([article.id_article])).get(article.id_article) || null,
+            joint_editorial: await jointOf(article),
             project_title: projectTitle,
             project_translations: projectTranslations,
             authors: authors.length > 0 ? authors : [],
@@ -392,6 +423,16 @@ async function getRelated(id_article, roleCtx = EMPTY_ROLE_CTX) {
     if (!article || !(await canReadArticle(article, roleCtx))) return { error: "Artículo no disponible" };
     const where = { [Op.and]: [await buildVisibilityWhere(roleCtx), { status_article: 'published' }] };
     return { data: await withDetails(await findRelated(article, where)) };
+}
+
+// The published texts of the joint editorial an article belongs to, itself
+// included, in the order they came out — for whoever may read it: at its foot.
+async function getJointTexts(id_article, roleCtx = EMPTY_ROLE_CTX) {
+    const article = id_article && await magazine_article_model.findByPk(id_article);
+    if (!article || !(await canReadArticle(article, roleCtx))) return { error: "Artículo no disponible" };
+    if (!article.joint_editorial_id) return { data: [] };
+    const where = { [Op.and]: [await buildVisibilityWhere(roleCtx), { status_article: 'published', joint_editorial_id: article.joint_editorial_id }] };
+    return { data: await withDetails(await magazine_article_model.findAll({ where, order: [['date_published', 'ASC'], ['id_article', 'ASC']] })) };
 }
 
 async function getByCategory(category, roleCtx = EMPTY_ROLE_CTX) {
@@ -711,6 +752,7 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
         //   - admins + super-admins can publish directly (status='published' allowed)
         //   - editors can only create as draft, then use /submit-for-approval
         //   - is_premium remains super-admin-only (admins create articles but can't gate them)
+        const publishEditorial = asksToPublishEditorial(articleData, articleData.category_article, roleCtx);
         if (!roleCtx.canPublishDirectly) {
             if (articleData.status_article === 'published') {
                 articleData.status_article = 'draft';
@@ -727,7 +769,7 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
 
         // Magazine sections: approved at once for super admins, a request
         // for everyone else (utils/sections.js).
-        const { sections, ...fields } = articleData;
+        const { sections, joint_editorial, ...fields } = articleData;
         Object.assign(fields, sectionsUpdate('article', sections, null, roleCtx));
 
         const article = await magazine_article_model.create(fields);
@@ -739,6 +781,16 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
             await tellNewAuthors(article.id_article, after, roleCtx.userId);
             await inviteToSign(article.id_article, invite, roleCtx.userId);
         }
+        // An editorial: where it goes, by who signs it, and its joint one.
+        await placeEditorial(article);
+        if (joint_editorial) {
+            const refused = await setJoint(article, joint_editorial, roleCtx.userId);
+            if (refused.error) {
+                await article.destroy();
+                return refused;
+            }
+        }
+        if (publishEditorial) await publishOwnEditorial(article, roleCtx);
 
         console.log("✅ Artículo creado:", {
             id_article: article.id_article,
@@ -752,6 +804,7 @@ async function create(articleData, roleCtx = EMPTY_ROLE_CTX) {
             ...article.toJSON(),
             authors: authors.length > 0 ? authors : [],
             invited_authors: (await invitedSigners([article.id_article])).get(article.id_article) || [],
+            joint_editorial: await jointOf(article),
             author: authors.length > 0 ? authors[0] : null,
             author_name: authors.length > 0 ? authors[0].name_user : articleData.author_name
         };
@@ -787,6 +840,9 @@ async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manag
         //   - admins + super-admins can transition to any status (incl. 'published')
         //   - editors must use the dedicated /submit-for-approval endpoint
         //     (status_article is dropped from their direct updates)
+        //   - a super admin publishes the editorials they sign
+        const wasDraft = article.status_article === 'draft';
+        const publishEditorial = asksToPublishEditorial(articleData, articleData.category_article ?? article.category_article, roleCtx);
         if (!roleCtx.canPublishDirectly && articleData.status_article !== undefined) {
             delete articleData.status_article;
         }
@@ -802,8 +858,11 @@ async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manag
 
         // Magazine sections: approved at once for super admins, a request
         // (the approved ones stay) for everyone else.
-        const { sections } = articleData;
+        const { sections, joint_editorial } = articleData;
         delete articleData.sections;
+        delete articleData.joint_editorial;
+        // An editorial that's no longer a draft stays where it was decided.
+        if (!wasDraft && isAnyEditorial(article)) delete articleData.category_article;
         Object.assign(articleData, sectionsUpdate('article', sections, article.sections_article, roleCtx));
 
         await article.update(articleData);
@@ -819,6 +878,12 @@ async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manag
 
         // Reload article with authors and project title to return complete data
         const updatedArticle = await magazine_article_model.findByPk(id_article);
+        // An editorial: where it goes (a draft's), by who signs it, and its
+        // joint one — none any more if it isn't an editorial of the section.
+        if (wasDraft) await placeEditorial(updatedArticle);
+        const joint = await setJoint(updatedArticle, joint_editorial, roleCtx.userId, { movable: wasDraft });
+        if (joint.error) return joint;
+        if (publishEditorial) await publishOwnEditorial(updatedArticle, roleCtx);
         const authors = await loadArticleAuthors(updatedArticle);
 
         let updatedProjectTitle = null;
@@ -835,6 +900,7 @@ async function update(id_article, articleData, roleCtx = EMPTY_ROLE_CTX, { manag
             ...updatedArticle.toJSON(),
             project_title: updatedProjectTitle,
             project_translations: updatedProjectTranslations,
+            joint_editorial: await jointOf(updatedArticle),
             authors: authors.length > 0 ? authors : [],
             invited_authors: (await invitedSigners([updatedArticle.id_article])).get(updatedArticle.id_article) || [],
             author: authors.length > 0 ? authors[0] : null,
@@ -907,6 +973,7 @@ async function removeById(id_article) {
         // Delete article (cascade will delete blocks automatically)
         await article.destroy();
         await forgetAuthorNotices(id_article);
+        await forgetEmptyJoint(article.joint_editorial_id);
         console.log("✅ Artículo eliminado de la base de datos (CASCADE: bloques también eliminados)");
 
         const deletionSummary = [
@@ -1142,11 +1209,13 @@ async function submitForApproval(id_article, roleCtx, user = null, { review: wan
             return { error: `No se puede enviar para aprobación un artículo en estado '${article.status_article}'` };
         }
 
+        await placeEditorial(article);
         // Every super admin approves it (utils/review.js): a super admin
-        // sending it approves it; the president publishes it at once —
-        // unless they ask for the others' review (wantsReview).
+        // sending it approves it; the president — and a super admin, their
+        // own editorial — publishes it at once, unless they ask for the
+        // others' review (wantsReview).
         const { published } = await review.submit('article', article, user, null, { review: wantsReview });
-        const editorial = isEditorial(article);
+        const editorial = isAnyEditorial(article);
         return {
             success: published
                 ? (editorial ? 'Editorial publicada' : 'Artículo publicado')
@@ -1177,7 +1246,7 @@ async function approveArticle(id_article, chosenSections, user = null, { now = f
         const extra = chosenSections !== undefined ? (item) => sectionsOnApproval('article', item, chosenSections) : null;
         const result = await review.approve('article', article, user, { now, extra });
         if (result.error) return { error: 'Solo la presidencia puede publicar sin esperar a los demás super admins', code: result.error };
-        const editorial = isEditorial(article);
+        const editorial = isAnyEditorial(article);
         return {
             success: result.published
                 ? (editorial ? 'Editorial aprobada y publicada' : 'Artículo aprobado y publicado')
@@ -1230,8 +1299,8 @@ async function getPending(viewerId = null) {
         // another review (utils/articleAuthors.js).
         const invited = await invitedSigners(pendingAll.map((a) => a.id_article));
         const withState = (list) => list.map((a) => ({ ...a, review_state: states.get(a.id_article), invited_authors: invited.get(a.id_article) || [] }));
-        const articles = withState(await withAuthors(pendingAll.filter((a) => !isEditorial(a))));
-        const editorials = withState(await withAuthors(pendingAll.filter((a) => isEditorial(a))));
+        const articles = withState(await withAuthors(pendingAll.filter((a) => !isAnyEditorial(a))));
+        const editorials = withState(await withAuthors(pendingAll.filter((a) => isAnyEditorial(a))));
         // Published articles whose author asked to change their sections.
         const requests = await magazine_article_model.findAll({
             where: { status_article: 'published', active_article: true, sections_requested_article: { [Op.ne]: null } },
@@ -1298,6 +1367,7 @@ export default {
     getById,
     getByCategory,
     getRelated,
+    getJointTexts,
     getTranscript,
     getFeatured,
     create,

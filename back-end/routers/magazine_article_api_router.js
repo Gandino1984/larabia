@@ -14,6 +14,7 @@ router.get("/pending", magazineArticleApiController.getPending);            // s
 router.get("/by-category/:category", magazineArticleApiController.getByCategory);
 router.get("/by-id/:id_article", magazineArticleApiController.getById);
 router.get("/related/:id_article", magazineArticleApiController.getRelated);
+router.get("/joint/:id_article", magazineArticleApiController.getJointTexts);
 router.get("/editors", magazineArticleApiController.getEditors);
 router.get("/pending-invitations", magazineArticleApiController.getPendingInvitations);
 

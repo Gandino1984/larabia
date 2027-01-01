@@ -62,7 +62,8 @@ export const UIProvider = ({ children }) => {
   const [editorProjectToEdit, setEditorProjectToEdit] = useState(null);
   const [editorReturnTo, setEditorReturnTo] = useState('home');
   // What a new publication starts as: 'editorial' when the creator is opened
-  // from the Editorial page («Escribir una editorial»); null otherwise.
+  // from the Editorial page («Escribir una editorial») — { joint }: a text of
+  // that joint editorial —; null otherwise.
   const [editorPreset, setEditorPreset] = useState(null);
   // The creator reopened by a reload: the step it was on, and whether its
   // project's form had been opened from the project's page.
@@ -249,7 +250,7 @@ export const UIProvider = ({ children }) => {
       setEditorProjectToEdit(creator?.draftProject || null);
       // Nothing saved yet: a new one of the same kind.
       const kind = creator?.draft || creator?.view === 'mine' ? null : creator?.type;
-      setEditorPreset(kind === 'editorial' ? 'editorial' : kind === 'podcast' ? { podcast: creator.inProject || 'alone' } : null);
+      setEditorPreset(kind === 'editorial' ? (creator.joint ? { joint: creator.joint } : 'editorial') : kind === 'podcast' ? { podcast: creator.inProject || 'alone' } : null);
       setEditorReopened({ step: creator?.draft ? creator.step : 1, projectFromPage: creator?.projectFromPage !== false });
     }
     if (to.view === 'workshopEditor') {
@@ -376,13 +377,14 @@ export const UIProvider = ({ children }) => {
   };
 
   // «Escribir una editorial» (the Editorial page): the creator, starting an
-  // editorial; closing it returns to the Editorial page.
-  const navigateToEditorialEditor = () => {
+  // editorial; closing it returns to the Editorial page. `joint`: a text of
+  // that joint editorial («Añadir mi texto»).
+  const navigateToEditorialEditor = (joint = null) => {
     resetAllViews();
     setOpenEditorToEdit(false);
     setEditorInitialView('wizard');
     setEditorReturnTo('editorial');
-    setEditorPreset('editorial');
+    setEditorPreset(joint ? { joint } : 'editorial');
     setShowEditor(true);
   };
 
@@ -406,11 +408,12 @@ export const UIProvider = ({ children }) => {
     setShowEditor(true);
   };
 
-  const navigateToEditorForEdit = () => {
+  // `returnTo`: where its close button leads (a click event isn't one).
+  const navigateToEditorForEdit = (returnTo) => {
     resetAllViews();
     setOpenEditorToEdit(true);
     setEditorInitialView('wizard');
-    setEditorReturnTo('home');
+    setEditorReturnTo(typeof returnTo === 'string' ? returnTo : 'home');
     setEditorPreset(null);
     setShowEditor(true);
   };

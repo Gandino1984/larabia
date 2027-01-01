@@ -96,7 +96,8 @@ const SECTION_CATEGORIES = [
   ['internacional', 'editor.category.internacional'], ['no-ficcion', 'editor.category.noficcion'],
   ['ficcion', 'editor.category.ficcion'], ['infantil', 'editor.category.infantil']
 ];
-const CATEGORY_KEYS = Object.fromEntries([['general', 'editor.category.general'], ...CATEGORIES, ...SECTION_CATEGORIES]);
+// 'editorial abierta': an editorial of Espacio abierto (utils/editorials.js).
+const CATEGORY_KEYS = Object.fromEntries([['general', 'editor.category.general'], ['editorial abierta', 'editor.category.editorial'], ...CATEGORIES, ...SECTION_CATEGORIES]);
 
 /** i18n key for a category value (undefined for unknown values). */
 export const categoryLabelKey = (value) => CATEGORY_KEYS[value];

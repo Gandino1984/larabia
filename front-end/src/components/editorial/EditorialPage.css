@@ -172,7 +172,64 @@
   gap: 1.5rem;
 }
 
+/* Where a joint editorial ends, and what comes after it isn't part of it. */
+.editorial-grid + .editorial-joint,
+.editorial-earlier .editorial-joint + .editorial-joint,
+.editorial-joint + .editorial-grid {
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: var(--border-w) solid rgba(0, 0, 0, 0.15);
+}
+
+/* A joint editorial: its title and its texts, across the page. */
+.editorial-joint {
+  margin-bottom: 2.5rem;
+}
+.editorial-joint .editorial-lead__title {
+  font-size: 1.35rem;
+}
+.editorial-joint.is-latest .editorial-lead__title {
+  font-size: 1.7rem;
+}
+.editorial-joint .editorial-grid {
+  margin-top: 1.5rem;
+}
+.editorial-joint .editorial-write-btn {
+  margin-top: 1.25rem;
+}
+.editorial-joint__waiting {
+  margin: 1.25rem 0 0;
+  color: var(--on-light-muted, #666666);
+  font-size: 0.9rem;
+}
+
+/* In preparation (super admins): the joint ones with nothing published. */
+.editorial-coming {
+  margin-bottom: 2.5rem;
+  padding: 1.25rem 1rem;
+  border: var(--border-w) solid var(--on-light, #1a1a1a);
+  border-radius: 8px;
+}
+.editorial-coming__title {
+  margin: 0;
+  color: var(--on-light, #1a1a1a);
+  font-size: 1.1rem;
+}
+.editorial-coming__note {
+  margin: 0.35rem 0 0;
+  color: var(--on-light-muted, #666666);
+  font-size: 0.85rem;
+}
+.editorial-coming .editorial-joint {
+  margin: 1.25rem 0 0;
+  padding-top: 1.25rem;
+  border-top: var(--border-w) solid rgba(0, 0, 0, 0.15);
+}
+
 @media (min-width: 769px) {
+  .editorial-coming {
+    padding: 1.5rem;
+  }
   .editorial-page {
     padding: max(9rem, var(--join-clear)) 0.5rem 3rem;
   }
@@ -189,8 +246,12 @@
     align-items: center;
     gap: 2.5rem;
   }
-  .editorial-lead__title {
+  .editorial-lead__title,
+  .editorial-joint.is-latest .editorial-lead__title {
     font-size: 2.3rem;
+  }
+  .editorial-joint .editorial-lead__title {
+    font-size: 1.6rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

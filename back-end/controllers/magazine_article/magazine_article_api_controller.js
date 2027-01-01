@@ -10,13 +10,15 @@ import { cleanSubtitle } from "../../utils/subtitle.js";
 import { normalizeTranslations, cleanLang } from "../../utils/translations.js";
 import { cleanTags } from '../../utils/tags.js';
 import { cleanRelated } from '../../utils/relatedArticles.js';
-import { isEditorial } from "../../utils/editorialReview.js";
+import { isAnyEditorial } from "../../utils/editorialReview.js";
+import { cleanJoint, jointRefusal } from "../../utils/jointEditorials.js";
 import { reopenAfterEdit } from "../../utils/review.js";
 import { stillDraft } from "../../utils/onlyDraft.js";
 
-// An editorial is in no project and in no section, and only super admins
-// put it in the hero, from Admin › Portada (utils/editorialReview.js): the
-// fields that would do otherwise, out. (Who publishes it: utils/review.js.)
+// An editorial is in no project and in no section of its choice, and only
+// super admins put it in the hero, from Admin › Portada (where it goes, by who
+// writes it: utils/editorialReview.js): the fields that would do otherwise,
+// out. (Who publishes it: utils/review.js.)
 function editorialFields(data, { creating = false } = {}) {
     if (creating) data.featured_article = false;
     else delete data.featured_article;
@@ -101,6 +103,19 @@ async function getRelated(req, res) {
         res.json({ error: null, data });
     } catch (err) {
         console.error("-> magazine_article_api_controller.js - getRelated() - Error =", err);
+        res.status(500).json({ error: "Error al obtener los artículos" });
+    }
+}
+
+// GET /joint/:id_article — the published texts of its joint editorial.
+async function getJointTexts(req, res) {
+    try {
+        const callerUser = await getRequestUser(req);
+        const { error, data } = await magazineArticleController.getJointTexts(positiveId(req.params.id_article), roleSnapshot(callerUser));
+        if (error) return res.status(404).json({ error });
+        res.json({ error: null, data });
+    } catch (err) {
+        console.error("-> magazine_article_api_controller.js - getJointTexts() - Error =", err);
         res.status(500).json({ error: "Error al obtener los artículos" });
     }
 }
@@ -211,6 +226,7 @@ async function create(req, res) {
             category_article,
             tags_article,
             related_article,
+            joint_editorial,
             date_published,
             status_article,
             featured_article,
@@ -225,6 +241,8 @@ async function create(req, res) {
         if (tags.error) return res.status(400).json({ error: tags.error, code: 'bad_tags' });
         const related = await cleanRelated(related_article);
         if (related.error) return res.status(400).json({ error: related.error, code: 'bad_related' });
+        const joint = cleanJoint(joint_editorial);
+        if (joint.error) return res.status(400).json(joint);
 
         if (!title_article || !content_article) {
             return res.status(400).json({
@@ -258,12 +276,13 @@ async function create(req, res) {
             // Title / excerpt in other languages (utils/translations.js).
             translations_article: normalizeTranslations('article', translations_article, cleanLang(lang_article)) ?? null,
             // The language its author writes it in (the creator's step 1).
-            lang_article: cleanLang(lang_article)
+            lang_article: cleanLang(lang_article),
+            // One of the texts of a joint editorial (utils/jointEditorials.js).
+            joint_editorial: isAnyEditorial(category_article) ? joint.value : null
         };
 
-        // An editorial: no project, no sections (the review: utils/review.js —
-        // only the president creates anything already published).
-        if (isEditorial(articleData.category_article)) editorialFields(articleData, { creating: true });
+        // An editorial: no project, no sections.
+        if (isAnyEditorial(articleData.category_article)) editorialFields(articleData, { creating: true });
 
         // The magazine team creates; outside super admins (who publish on
         // others' behalf), only publications they sign themselves.
@@ -276,10 +295,14 @@ async function create(req, res) {
         if (!Array.isArray(articleData.authors) || !articleData.authors.length) {
             articleData.authors = [articleData.author_id || callerUser.id_user];
         }
-        const { error, data, success } = await magazineArticleController.create(articleData, roleSnapshot(callerUser));
+        if (articleData.joint_editorial?.id) {
+            const refused = await jointRefusal(articleData.joint_editorial, callerUser.id_user);
+            if (refused) return res.status(400).json(refused);
+        }
+        const { error, code, data, success } = await magazineArticleController.create(articleData, roleSnapshot(callerUser));
 
         if (error) {
-            return res.status(400).json({ error, details: data });
+            return res.status(400).json({ error, code, details: data });
         }
 
         res.json({ error, data, success });
@@ -325,6 +348,7 @@ async function update(req, res) {
             category_article,
             tags_article,
             related_article,
+            joint_editorial,
             date_published,
             status_article,
             featured_article,
@@ -340,8 +364,11 @@ async function update(req, res) {
         if (tags.error) return res.status(400).json({ error: tags.error, code: 'bad_tags' });
         const related = await cleanRelated(related_article, id_article);
         if (related.error) return res.status(400).json({ error: related.error, code: 'bad_related' });
+        const joint = cleanJoint(joint_editorial);
+        if (joint.error) return res.status(400).json(joint);
 
         const updateData = {};
+        if (joint.value !== undefined) updateData.joint_editorial = joint.value;
         if (title_article !== undefined) updateData.title_article = title_article;
         if (subtitle.value !== undefined) updateData.subtitle_article = subtitle.value;
         if (content_article !== undefined) updateData.content_article = content_article;
@@ -373,21 +400,30 @@ async function update(req, res) {
         // Editorials (utils/editorialReview.js): once in review or published,
         // an article doesn't become one, nor stops being one. Editing ANY
         // article in review or published sends it (back) to review — except
-        // the president's changes to a published one (utils/review.js).
-        const current = await magazine_article_model.findByPk(id_article, { attributes: ['id_article', 'category_article', 'status_article'] });
+        // the president's changes to a published one, and a super admin's to
+        // their own editorial (utils/review.js).
+        const current = await magazine_article_model.findByPk(id_article, { attributes: ['id_article', 'category_article', 'status_article', 'author_id', 'joint_editorial_id'] });
         if (!current) return res.status(404).json({ error: 'Artículo no encontrado' });
-        const wasEditorial = isEditorial(current);
-        const willBeEditorial = category_article !== undefined ? isEditorial(category_article) : wasEditorial;
+        const wasEditorial = isAnyEditorial(current);
+        const willBeEditorial = category_article !== undefined ? isAnyEditorial(category_article) : wasEditorial;
         if (wasEditorial !== willBeEditorial && current.status_article !== 'draft') {
             return res.status(400).json({ error: 'Una editorial en revisión o publicada no puede cambiar de tipo', code: 'editorial_locked' });
         }
-        if (willBeEditorial) editorialFields(updateData);
+        if (willBeEditorial) {
+            editorialFields(updateData);
+            // A joint one: one text per person, and only a draft moves.
+            const signer = manages && Array.isArray(authors) && authors.length ? Number(authors[0]?.user_id ?? authors[0]) : current.author_id;
+            if (joint.value !== undefined || signer !== current.author_id) {
+                const refused = await jointRefusal(joint.value, signer, current);
+                if (refused) return res.status(400).json(refused);
+            }
+        }
 
         const callerUser = await getRequestUser(req);
-        const { error, data, success } = await magazineArticleController.update(id_article, updateData, roleSnapshot(callerUser), { manages, were: Array.isArray(authors_were) ? authors_were : null });
+        const { error, code, data, success } = await magazineArticleController.update(id_article, updateData, roleSnapshot(callerUser), { manages, were: Array.isArray(authors_were) ? authors_were : null });
 
         if (error) {
-            return res.status(400).json({ error });
+            return res.status(400).json({ error, code });
         }
 
         // send_to_review: the president asks for the review of their change.
@@ -851,6 +887,7 @@ export default {
     getById,
     getByCategory,
     getRelated,
+    getJointTexts,
     getFeatured,
     create,
     update,

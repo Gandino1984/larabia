@@ -40,6 +40,7 @@ import contestEntryModel from './models/contest_entry_model.js';
 import callVoteModel from './models/call_vote_model.js';
 import contentApprovalModel from './models/content_approval_model.js';
 import userDeletionRequestModel from './models/user_deletion_request_model.js';
+import jointEditorialModel from './models/joint_editorial_model.js';
 import podcastAudioModel from './models/podcast_audio_model.js';
 import { forgetGoneAudios } from './controllers/podcast/podcast_store.js';
 import { resumeTranscripts } from './controllers/podcast/podcast_transcriber.js';
@@ -347,6 +348,12 @@ Promise.all([
         if (!(await qi.describeTable('magazine_projects')).subtitle_project) {
             await qi.addColumn('magazine_projects', 'subtitle_project', { type: DataTypes.STRING(100), allowNull: true });
             console.log('>>> Added magazine_projects.subtitle_project');
+        }
+        // Joint editorials (migration 057).
+        await jointEditorialModel.sync();
+        if (!articles.joint_editorial_id) {
+            await qi.addColumn('magazine_articles', 'joint_editorial_id', { type: DataTypes.INTEGER.UNSIGNED, allowNull: true });
+            console.log('>>> Added magazine_articles.joint_editorial_id');
         }
         // Magazine sections of articles and projects (migration 017) and
         // content in other languages (migration 019).

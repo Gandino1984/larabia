@@ -12,6 +12,8 @@ import HScrollViewer from './HScrollViewer';
 import { useCallVoting, CallVoteButton, CallVoteEnd } from '../workshops/CallVoting';
 import CommentsModal from './CommentsModal';
 import RelatedArticles from './RelatedArticles';
+import JointTexts from '../editorial/JointTexts';
+import { isEditorial, jointTitle } from '../../utils/editorials';
 import OptionsReveal from './OptionsReveal';
 import PodcastSeries from '../podcast/PodcastSeries';
 import { podcastLine } from '../podcast/podcastData';
@@ -32,8 +34,6 @@ import './ArticleDetail.css';
 const PodcastPiece = lazy(() => import('../podcast/PodcastPiece'));
 // Paisaje sonoro article format (engine by Cristian Vergara): loaded on demand.
 const PaisajePiece = lazy(() => import('../../paisaje/integration/PaisajePiece'));
-
-const normalize = (s) => s?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') ?? '';
 
 function ArticleDetail({ previewMode = false }) {
   const { t, i18n } = useTranslation();
@@ -274,7 +274,7 @@ function ArticleDetail({ previewMode = false }) {
   const hasCover = Boolean(coverUrl) && coverUrl !== brokenCover;
 
   // Editorials (Más › Editorial) lay their header out a little differently.
-  const isEditorialArticle = normalize(selectedArticle.category_article) === 'editorial';
+  const isEditorialArticle = isEditorial(selectedArticle);
   const publishedDate = selectedArticle.date_published ? (
     <span className={`article-detail-date${isEditorialArticle ? ' article-detail-date--under-title' : ''}`}>
       <Calendar size={18} />
@@ -321,6 +321,12 @@ function ArticleDetail({ previewMode = false }) {
             {selectedArticle.project_title && (
               <span className="article-project-label">
                 {t('article.projectLabel', { title: articleProjectTitle(selectedArticle, readLang), defaultValue: 'Proyecto: {{title}}' })}
+              </span>
+            )}
+            {/* One of the texts of a joint editorial. */}
+            {selectedArticle.joint_editorial && (
+              <span className="article-project-label">
+                {t('editorial.joint.label', { title: jointTitle(selectedArticle.joint_editorial, readLang), defaultValue: 'Editorial conjunta: {{title}}' })}
               </span>
             )}
             {callVoting.state ? (
@@ -507,6 +513,7 @@ function ArticleDetail({ previewMode = false }) {
         </div>
       </article>
       <PodcastSeries article={selectedArticle} preview={previewMode} />
+      <JointTexts article={selectedArticle} preview={previewMode} />
       <RelatedArticles articleId={selectedArticle.id_article} preview={previewMode} />
     </div>
   );

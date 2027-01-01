@@ -11,9 +11,10 @@ import { about, box, buttons, emailLogo, esc, line, p, page, subtitle, title as 
 
 // What labels an article in an e-mail: its category (unless «general») and its
 // tags — or the magazine's name.
+const CATEGORY_NAMES = { 'terrenito en pluton': 'Espacio abierto', 'editorial abierta': 'Editorial' };
 const emailLabels = (article, BRAND) => {
   const category = article.category_article && article.category_article !== 'general'
-    ? [article.category_article === 'terrenito en pluton' ? 'Espacio abierto' : article.category_article]
+    ? [CATEGORY_NAMES[article.category_article] || article.category_article]
     : [];
   const tags = Array.isArray(article.tags_article) ? article.tags_article : [];
   return [...new Set([...category, ...tags])].map(esc).join(' · ') || esc(BRAND);

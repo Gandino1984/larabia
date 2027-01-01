@@ -6,7 +6,7 @@ import { requireOwnerOrSuperAdmin, requireCreator, roleSnapshot, positiveId } fr
 import magazine_article_model from "../../models/magazine_article_model.js";
 import user_model from "../../models/user_model.js";
 import { canReadArticle } from "../magazine_article/magazine_article_controller.js";
-import { isEditorial, EDITORIAL_BLOCKS } from "../../utils/editorialReview.js";
+import { isAnyEditorial, EDITORIAL_BLOCKS } from "../../utils/editorialReview.js";
 import { reopenAfterEdit } from "../../utils/review.js";
 import { stillDraft } from "../../utils/onlyDraft.js";
 
@@ -15,7 +15,7 @@ import { stillDraft } from "../../utils/onlyDraft.js";
 async function notForEditorial(articleId, blockType) {
     if (blockType === undefined || EDITORIAL_BLOCKS.includes(blockType)) return false;
     const article = await magazine_article_model.findByPk(articleId, { attributes: ['category_article'] });
-    return isEditorial(article);
+    return isAnyEditorial(article);
 }
 const EDITORIAL_BLOCK_ERROR = { error: 'Una editorial solo puede tener bloques de texto, imagen o multimedia', code: 'editorial_block' };
 import { isArticleAuthor } from "../../utils/ownership.js";

@@ -13,6 +13,7 @@ import { ArrowRight, ExternalLink, Eye, MoreHorizontal, Plus, Search, Trash2, Un
 import { useAuth } from '../../app_context/AuthContext';
 import ArticleFilters from '../common/ArticleFilters';
 import { EMPTY_ARTICLE_FILTERS, applyArticleFilters, articleAuthors, articleDate, articleLabelNames } from '../../utils/articleFilters';
+import { jointTitle } from '../../utils/editorials';
 import { localDate } from '../../utils/locale';
 import { Approvals, Empty, Filters, Head, Thumb, adminImageUrl, foldText } from './permissions/AdminKit';
 import './permissions/AdminCine.css';
@@ -48,7 +49,7 @@ function MyPublications({
   articles, loaded, current, everyone, userId, seeing, onSee,
   onContinue, onNew, onEdit, onView, onPreview, onRevert, onDelete, onLeave
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isArticleAuthor, canDeleteArticle } = useAuth();
   const { status, text, filters } = seeing;
   const see = (change) => onSee({ ...seeing, ...change });
@@ -92,6 +93,7 @@ function MyPublications({
           <span className="adm-item__over pub-states">
             <PublicationState of={a} />
             {a.project_title && <span>{t('filters.project', 'Proyecto')}: {a.project_title}</span>}
+            {a.joint_editorial && <span>{t('editorial.joint.label', { title: jointTitle(a.joint_editorial, i18n.language), defaultValue: 'Editorial conjunta: {{title}}' })}</span>}
           </span>
         </span>
         <span className="adm-row__actions">

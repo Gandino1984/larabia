@@ -16,14 +16,9 @@ import './RelatedArticles.css';
 
 /** `preview`: to look at only. */
 export default function RelatedArticles({ articleId, preview = false }) {
-  // Their titles in the header's language, as on every card.
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { currentUser } = useAuth();
-  const { setSelectedArticle } = useMagazine();
-  const { navigateToArticle } = useUI();
   const [related, setRelated] = useState({ of: null, list: [] });
-  const [seen, setSeen] = useState(false);
-  const ref = useRef(null);
 
   useEffect(() => {
     if (!articleId) return undefined;
@@ -34,7 +29,25 @@ export default function RelatedArticles({ articleId, preview = false }) {
     return () => { here = false; };
   }, [articleId, currentUser?.id_user]);
 
-  const list = related.of === articleId ? related.list : [];
+  return (
+    <FootArticles
+      id="related-title"
+      title={t('related.title', 'Artículos relacionados')}
+      list={related.of === articleId ? related.list : []}
+      preview={preview}
+    />
+  );
+}
+
+/** Some articles at the foot of another, under a title (`id`: the title's).
+ *  Also the other texts of a joint editorial (editorial/JointTexts.jsx). */
+export function FootArticles({ id, title, list, preview = false }) {
+  // Their titles in the header's language, as on every card.
+  const { t, i18n } = useTranslation();
+  const { setSelectedArticle } = useMagazine();
+  const { navigateToArticle } = useUI();
+  const [seen, setSeen] = useState(false);
+  const ref = useRef(null);
 
   // They come in when the reader gets there.
   useEffect(() => {
@@ -51,7 +64,7 @@ export default function RelatedArticles({ articleId, preview = false }) {
     }, { threshold: 0.15 });
     watch.observe(el);
     return () => watch.disconnect();
-  }, [related]);
+  }, [list.map((a) => a.id_article).join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!list.length) return null;
 
@@ -61,8 +74,8 @@ export default function RelatedArticles({ articleId, preview = false }) {
   };
 
   return (
-    <section ref={ref} className={`related ${seen ? 'is-seen' : ''}`} aria-labelledby="related-title">
-      <h2 className="related__heading" id="related-title">{t('related.title', 'Artículos relacionados')}</h2>
+    <section ref={ref} className={`related ${seen ? 'is-seen' : ''}`} aria-labelledby={id}>
+      <h2 className="related__heading" id={id}>{title}</h2>
       <ul className="related__list">
         {list.map((article, i) => (
           <li key={article.id_article} style={{ '--i': i }}>

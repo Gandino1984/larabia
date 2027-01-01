@@ -45,6 +45,7 @@ import ProjectEditor from './ProjectEditor';
 import SectionsField from './SectionsField';
 import AuthorsField from './AuthorsField';
 import articleSignedBy from '../../utils/articleSignedBy';
+import { isAnyEditorial, isEditorial, jointForm, jointTitle } from '../../utils/editorials';
 import { CoverFrame, Fold, GrowingText, useCurtain, useStage } from './CineKit';
 import './ArticleEditorBlocks.css';
 import './CreatorCine.css';
@@ -57,13 +58,14 @@ const detectContentType = (blocks, category) => {
   if (blocks?.some(b => b.block_type === 'podcast')) return 'podcast';
   // An editorial (back-end utils/editorialReview.js): text, image and
   // multimedia blocks, like a regular article.
-  if ((category || '').trim().toLowerCase() === 'editorial') return 'editorial';
+  if (isAnyEditorial(category || '')) return 'editorial';
   if ((category || '').toLowerCase() === 'micro-perfiles') return 'microperfil';
   return 'regular';
 };
 
 // A line under the title of an article or a project (back-end utils/subtitle.js).
 const SUBTITLE_MAX = 100;
+const JOINT_TITLE_MAX = 150; // a joint editorial's (back-end utils/jointEditorials.js)
 const EMPTY_WIZARD_PROJECT = { title_project: '', subtitle_project: '', description_project: '', type_project: '', format_project: '', sections: [], translations_project: {} };
 const TOTAL_STEPS = 5;
 // A podcast starts with its own block; the ones of its text come after.
@@ -104,7 +106,7 @@ function ArticleEditorBlocks() {
     editorProjectToEdit, setEditorProjectToEdit, returnToProjectDetail,
     editorPreset, setEditorPreset, navigateToEditorial, navigateToPodcasts, editorReopened, setEditorReopened, closeTo
   } = useUI();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   // Who can be credited: refreshed when the creator opens, so someone a super
   // admin has just signed up in «Autoras/es» is already on the list.
@@ -144,6 +146,9 @@ function ArticleEditorBlocks() {
     related_article: [], // their ids (RelatedPicker.jsx)
     authors: [currentUser?.id_user].filter(Boolean),
     project_id: '',
+    // The joint editorial it's a text of: { id (null: a new one), title,
+    // translations, starter } — null: none.
+    joint_editorial: null,
     status_article: 'draft',
     featured_article: false,
     sections: [],
@@ -161,7 +166,15 @@ function ArticleEditorBlocks() {
   const [projects, setProjects] = useState([]);
   const [selectedProjectFormat, setSelectedProjectFormat] = useState(null);
   const [articleContentType, setArticleContentType] = useState('regular');
-  const alwaysPlaces = useAlwaysIn({ type: articleContentType });
+  // An editorial goes to Editorial if a super admin signs it first, and to
+  // Espacio abierto otherwise (the server decides: its category).
+  const goesToEditorial = articleContentType === 'editorial'
+    && (isAnyEditorial(editingArticle) ? isEditorial(editingArticle) : isSuperAdmin);
+  const alwaysPlaces = useAlwaysIn({ type: articleContentType === 'editorial' ? 'openEditorial' : articleContentType });
+  // Nobody else has to approve it: the president, and a super admin with an
+  // editorial they sign (back-end utils/review.js). They can ask for it.
+  const publishesAlone = canPublishDirectly
+    || (goesToEditorial && isSuperAdmin && formData.authors.includes(currentUser?.id_user));
   // The project being edited, in the creator's place (ProjectEditor.jsx).
   // Opened from its own page («Editar proyecto»), closing it goes back there.
   const [projectOpen, setProjectOpen] = useState(editorProjectToEdit);
@@ -185,6 +198,7 @@ function ArticleEditorBlocks() {
     step,
     type: articleContentType,
     inProject: formData.project_id || null,
+    joint: formData.joint_editorial,
     project: projectOpen?.id_project || null,
     projectFromPage: projectFromPage.current
   });
@@ -209,11 +223,12 @@ function ArticleEditorBlocks() {
   }, [showEditor, editorInitialView]);
 
   // «Escribir una editorial» (the Editorial page): a new publication that
-  // starts as an editorial.
+  // starts as an editorial; «Añadir mi texto»: as a text of a joint one.
   useEffect(() => {
-    if (!showEditor || editorPreset !== 'editorial' || openEditorToEdit) return;
+    if (!showEditor || !(editorPreset === 'editorial' || editorPreset?.joint) || openEditorToEdit) return;
     resetForm();
     selectEditorial();
+    if (editorPreset.joint) setFormData(prev => ({ ...prev, joint_editorial: editorPreset.joint }));
     setView('wizard');
     setEditorPreset(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -280,6 +295,7 @@ function ArticleEditorBlocks() {
         related_article: relatedOf(selectedArticle),
         authors: articleSignedBy(selectedArticle),
         project_id: selectedArticle.project_id || '',
+        joint_editorial: jointForm(selectedArticle),
         status_article: selectedArticle.status_article,
         featured_article: selectedArticle.featured_article,
         sections: startingSections(selectedArticle, isSuperAdmin),
@@ -460,8 +476,9 @@ function ArticleEditorBlocks() {
     setFormData(prev => prev.category_article === 'micro-perfiles' ? { ...prev, category_article: 'general' } : prev);
   };
 
-  // An editorial: its category says so (it's published in Editorial), and it
-  // goes in no project and no section (back-end utils/editorialReview.js).
+  // An editorial: its category says so (the server sets the one it ends up
+  // with), and it goes in no project and no section of its author's choice
+  // (back-end utils/editorialReview.js).
   const selectEditorial = () => {
     setArticleContentType('editorial');
     setFormData(prev => ({ ...prev, category_article: 'editorial', project_id: '', sections: [] }));
@@ -470,7 +487,7 @@ function ArticleEditorBlocks() {
     clearWizardProject();
   };
   const clearEditorialCategory = () => {
-    setFormData(prev => prev.category_article === 'editorial' ? { ...prev, category_article: 'general' } : prev);
+    setFormData(prev => isAnyEditorial(prev) ? { ...prev, category_article: 'general', joint_editorial: null } : prev);
   };
 
   const handleCoverImageChange = (e) => {
@@ -609,6 +626,10 @@ function ArticleEditorBlocks() {
   const usesTags = !['editorial', 'microperfil'].includes(articleContentType);
   const stepProblem = (n) => {
     const problem = (field, message) => ({ field, message });
+    // Asked on both: step 1 of an editorial, and under its type on step 3.
+    if ((n === 1 || n === 3) && goesToEditorial && formData.joint_editorial && !formData.joint_editorial.title.trim()) {
+      return problem('joint_title', t('editorial.joint.need', 'Ponle un título a la editorial conjunta'));
+    }
     if (n === 1) {
       if (projectMode === 'new') {
         return wizardProject.title_project.trim() ? null
@@ -658,6 +679,7 @@ function ArticleEditorBlocks() {
     project_type: 'pub-project-type',
     tags_article: 'pub-tags',
     authors: 'pub-add-author',
+    joint_title: 'pub-joint-title',
     title_article: 'title',
     subtitle_article: 'subtitle',
     excerpt_article: 'excerpt'
@@ -863,6 +885,9 @@ function ArticleEditorBlocks() {
     return id;
   };
 
+  const lastJoint = useRef(null); // the one left on choosing «Un solo artículo»
+  const canNameJoint = (joint) => !joint.id || joint.starter === currentUser?.id_user;
+
   // What is stored of the publication, besides its cover and its blocks.
   const articleFields = useMemo(() => ({
     ...formData,
@@ -871,8 +896,14 @@ function ArticleEditorBlocks() {
     // publishing on someone else's behalf).
     author_id: formData.authors[0] || currentUser?.id_user,
     project_id: projectMode === 'none' || articleContentType === 'editorial' ? null : (formData.project_id || null),
+    // Its title, only from whoever started it.
+    joint_editorial: !goesToEditorial || !formData.joint_editorial ? null
+      : canNameJoint(formData.joint_editorial)
+        ? { id: formData.joint_editorial.id, title: formData.joint_editorial.title.trim(), translations: formData.joint_editorial.translations, lang: mainLang }
+        : { id: formData.joint_editorial.id },
     status_article: undefined
-  }), [formData, articleContentType, projectMode, currentUser?.id_user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [formData, articleContentType, goesToEditorial, projectMode, currentUser?.id_user]);
 
   // The names it's signed with, as the server has them (a new one: whoever
   // writes it).
@@ -908,13 +939,23 @@ function ArticleEditorBlocks() {
     onSaved: (data, { created, sent }) => {
       setEditingArticle(prev => ({ ...(prev || {}), ...data }));
       if (created) fetchEditorArticles();
+      const taken = {};
+      // The joint editorial it has just started: which one it is (it may have
+      // been another, that went with its only text).
+      const started = data.joint_editorial;
+      const was = sent.joint_editorial?.id || null;
+      if (started && sent.joint_editorial && started.id !== was) {
+        setFormData(prev => (prev.joint_editorial && (prev.joint_editorial.id || null) === was
+          ? { ...prev, joint_editorial: { ...prev.joint_editorial, id: started.id, starter: started.starter } } : prev));
+        taken.joint_editorial = { ...sent.joint_editorial, id: started.id };
+      }
       // Who signs it, as the server has it: whoever was just added has been
       // asked (invited_authors), and someone may have signed it or stopped
       // meanwhile. Not if the list has been touched here since it was sent.
       const now = articleSignedBy(data);
-      if (!now.length || now.join() === sent.authors.join() || formData.authors.join() !== sent.authors.join()) return null;
+      if (!now.length || now.join() === sent.authors.join() || formData.authors.join() !== sent.authors.join()) return taken;
       setFormData(prev => ({ ...prev, authors: now }));
-      return { authors: now, author_id: now[0] };
+      return { ...taken, authors: now, author_id: now[0] };
     },
     onCover: (file) => setCoverImageFile(prev => (prev === file ? null : prev)),
     onProblem: (message) => showError(message || t('autosave.failed', 'No se ha podido guardar. Se volverá a intentar en unos segundos.')),
@@ -940,11 +981,12 @@ function ArticleEditorBlocks() {
 
   // Save the publication.
   //   'draft'   — save as a draft (every new publication stays a draft until published)
-  //   'publish' — the president publishes; everyone else submits it for review
+  //   'publish' — whoever needs nobody's approval (publishesAlone) publishes
+  //               it; everyone else submits it for review
   //   'update'  — save changes to a published / in-review publication (back
-  //               to review unless the president saves them)
-  //   'review'        — the president sends it to the others' review
-  //   'update-review' — the president saves changes and asks for their review
+  //               to review unless they're publishesAlone's)
+  //   'review'        — publishesAlone, sent to the others' review anyway
+  //   'update-review' — …changes saved, asking for their review
   // Published or sent: fade to black with the logo, and the author's list
   // appears behind it (CineKit.jsx).
   const { curtain, lower: lowerCurtain, raise: raiseCurtain } = useCurtain();
@@ -996,15 +1038,16 @@ function ArticleEditorBlocks() {
       const apiUrl = import.meta.env.VITE_API_URL || 'https://api.uribarri.online';
       const authHeader = { headers: { 'x-user-id': currentUser?.id_user } };
       // Every super admin approves what's published (a super admin sending it
-      // approves it by doing so); only the president publishes directly
-      // (back-end utils/review.js). Saving changes to something in review or
-      // published sends it (back) to review — not the president's.
+      // approves it by doing so); the president publishes directly, and a
+      // super admin their own editorials (back-end utils/review.js). Saving
+      // changes to something in review or published sends it (back) to review
+      // — not theirs.
       const editorial = articleContentType === 'editorial';
-      const publishNow = intent === 'publish' && canPublishDirectly;
-      // The president can also ask for the other super admins' review.
-      const presidentReview = canPublishDirectly && (intent === 'review' || intent === 'update-review');
-      const submitForReview = (intent === 'publish' && !canPublishDirectly) || (presidentReview && intent === 'review');
-      const backToReview = (intent === 'update' && !canPublishDirectly) || (presidentReview && intent === 'update-review');
+      const publishNow = intent === 'publish' && publishesAlone;
+      // They can also ask for the other super admins' review.
+      const askedReview = publishesAlone && (intent === 'review' || intent === 'update-review');
+      const submitForReview = (intent === 'publish' && !publishesAlone) || (askedReview && intent === 'review');
+      const backToReview = (intent === 'update' && !publishesAlone) || (askedReview && intent === 'update-review');
 
       // New project: create it first (published along with the publication by
       // a super admin; otherwise a draft, submitted for review with it).
@@ -1023,8 +1066,8 @@ function ArticleEditorBlocks() {
       const targetStatus = publishNow ? 'published' : (intent === 'update' || intent === 'update-review') ? currentStatus : 'draft';
       const articleData = {
         ...articleFields,
-        // The president asks for the review of their changes.
-        ...(presidentReview && intent === 'update-review' ? { send_to_review: true } : {}),
+        // They ask for the review of their changes.
+        ...(askedReview && intent === 'update-review' ? { send_to_review: true } : {}),
         project_id: projectId,
         status_article: targetStatus,
         content_article: 'Block-based content' // Placeholder for backward compatibility
@@ -1076,7 +1119,7 @@ function ArticleEditorBlocks() {
       let sent = failedCount === 0;
       if (submitForReview) {
         // Shows its own success / error message.
-        const submitted = await submitForApproval(article_id, { review: presidentReview });
+        const submitted = await submitForApproval(article_id, { review: askedReview });
         if (submitted?.error) sent = false;
       } else if (failedCount === 0 && !backToReview) {
         showSuccess(
@@ -1087,7 +1130,7 @@ function ArticleEditorBlocks() {
       }
       if (projectAlong && sent) {
         try {
-          await axiosInstance.post(`${apiUrl}/magazine-project/submit-for-approval/${projectAlong}`, presidentReview ? { review: true } : {}, authHeader);
+          await axiosInstance.post(`${apiUrl}/magazine-project/submit-for-approval/${projectAlong}`, askedReview ? { review: true } : {}, authHeader);
           fetchProjects();
         } catch (error) {
           console.error('Error sending its project along:', error);
@@ -1301,6 +1344,7 @@ function ArticleEditorBlocks() {
       related_article: relatedOf(article),
       authors: articleSignedBy(article),
       project_id: article.project_id || '',
+      joint_editorial: jointForm(article),
       status_article: article.status_article,
       featured_article: article.featured_article,
       sections: startingSections(article, isSuperAdmin),
@@ -1359,6 +1403,7 @@ function ArticleEditorBlocks() {
       related_article: [],
       authors: [currentUser?.id_user].filter(Boolean),
       project_id: '',
+      joint_editorial: null,
       status_article: 'draft',
       featured_article: false,
       sections: [],
@@ -1374,6 +1419,7 @@ function ArticleEditorBlocks() {
     setArticleContentType('regular');
     setProjectMode('none');
     clearWizardProject();
+    lastJoint.current = null;
     setStep(1);
   };
 
@@ -1419,11 +1465,59 @@ function ArticleEditorBlocks() {
     { key: 'podcast', Icon: Mic, title: t('podcast.name', 'Podcast'), desc: t('editor.wizard.type.podcastDesc', 'Un audio con su onda y, si quieres, su transcripción y un texto que lo acompañe. Varios en un proyecto forman una serie.') },
     { key: 'microperfil', Icon: User, title: t('editor.contentType.microperfil'), desc: t('editor.wizard.type.microperfilDesc', 'Una imagen con su texto y audio opcional. Se publica en Micro-perfiles.') },
     { key: 'paisaje', Icon: AudioWaveform, title: t('editor.contentType.paisaje', 'Paisaje sonoro'), desc: t('editor.wizard.type.paisajeDesc', 'Una imagen convertida en dibujo que se mueve con un audio. Herramienta de Cristian Vergara.') },
-    { key: 'editorial', Icon: Newspaper, title: t('editor.contentType.editorial', 'Editorial'), desc: t('editor.wizard.type.editorialDesc', 'Texto, imágenes y multimedia en bloques. Se publica en Editorial cuando la aprueban todos los super admins.') }
+    { key: 'editorial', Icon: Newspaper, title: t('editor.contentType.editorial', 'Editorial') } // (editorialNote says what it is)
   ];
-  // An editorial (back-end utils/editorialReview.js): every super admin
-  // approves it before it's published — even one written by a super admin.
   const isEditorialType = articleContentType === 'editorial';
+  // Where it goes and who approves it (back-end utils/editorialReview.js).
+  const editorialNote = goesToEditorial
+    ? t('editorial.editor.noteSuper', 'Una editorial no va en ningún proyecto ni sección. Las de los super admins se publican directamente en Editorial (Más › Editorial).')
+    : t('editorial.editor.noteTeam', 'Una editorial no va en ningún proyecto. Las del equipo se publican en Espacio abierto, cuando las aprueban todos los super admins.');
+
+  // A single article, or one of the texts of a joint editorial: decided
+  // while it's a draft (back-end utils/jointEditorials.js).
+  const joint = goesToEditorial ? formData.joint_editorial : null;
+  const jointLocked = (editingArticle?.status_article || 'draft') !== 'draft';
+  const setJoint = (change) => setFormData(prev => ({ ...prev, joint_editorial: change(prev.joint_editorial) }));
+  const jointChoice = goesToEditorial && (
+    <>
+      <h3 className="pub-step-subtitle" id="pub-joint-question">{t('editorial.joint.question', '¿La escribes solo tú o entre varias personas?')}</h3>
+      <div className="cine-choices" role="group" aria-labelledby="pub-joint-question">
+        {[
+          { key: 'single', on: !joint, label: t('editorial.joint.single', 'Un solo artículo'), go: () => { if (joint) lastJoint.current = joint; setJoint(() => null); clearFieldError('joint_title'); } },
+          { key: 'joint', on: !!joint, label: t('editorial.joint.name', 'Editorial conjunta'), go: () => setJoint((now) => now || lastJoint.current || { id: null, title: '', translations: {} }) }
+        ].map(({ key, on, label, go }) => (
+          <button key={key} type="button" className={`pub-choice ${on ? 'is-selected' : ''}`} onClick={go} aria-pressed={on}
+            disabled={jointLocked && !on} title={jointLocked && !on ? t('editorial.joint.locked', 'Pásala a borrador para cambiarlo.') : undefined}>
+            <span className="pub-choice__title">{label}</span>
+          </button>
+        ))}
+      </div>
+      <p className="cine-note" role="status">
+        {!joint ? t('editorial.joint.singleDesc', 'Una editorial normal: un artículo y ya.')
+          : canNameJoint(joint) ? t('editorial.joint.jointDesc', 'Varios textos bajo un mismo título, como una serie. Cada super admin añade el suyo (uno por persona) desde la página Editorial, y cada texto sale en cuanto se publica.')
+          : t('editorial.joint.joined', { title: jointTitle(joint, i18n.language), defaultValue: 'Tu texto va en la editorial conjunta «{{title}}».' })}
+      </p>
+      {joint && canNameJoint(joint) && (
+        <div className="cine-fields">
+          <div className="form-group">
+            <label htmlFor="pub-joint-title">{t('editorial.joint.titleLabel', 'Título de la editorial conjunta')}</label>
+            <input
+              type="text"
+              id="pub-joint-title"
+              lang={mainLang}
+              maxLength={JOINT_TITLE_MAX}
+              value={joint.title}
+              onChange={(e) => { const title = e.target.value; setJoint((now) => ({ ...now, title })); clearFieldError('joint_title'); }}
+              placeholder={t('editorial.joint.titlePlaceholder', 'El tema que une los textos')}
+              className={fieldErrors.joint_title ? 'input-error' : ''}
+              aria-invalid={!!fieldErrors.joint_title}
+            />
+            {fieldErrors.joint_title && <span className="field-error-msg" role="alert">{fieldErrors.joint_title}</span>}
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   const status = editingArticle?.status_article || 'draft';
   const statusLabel = (s) => (
@@ -1454,7 +1548,7 @@ function ArticleEditorBlocks() {
     ? selectedProject : null;
   const publishIssues = [1, 2, 3, 4]
     .map((n) => ({ n, message: n === 4 ? contentIssue() : stepIssue(n) }))
-    .filter((issue) => issue.message);
+    .filter((issue, i, all) => issue.message && all.findIndex((x) => x.message === issue.message) === i);
   const completeBlocks = blocks.filter(isBlockComplete).length;
   // A draft saves itself: the button is only a button while there's something
   // it can't save alone; the rest of the time it's a word saying how it goes
@@ -1512,6 +1606,10 @@ function ArticleEditorBlocks() {
     const trIn = (translations, lang, field) => parseTranslations(translations)[lang]?.[field] || '';
     if (scope === 'article') {
       const get = (lang, field) => (lang === main ? formData[`${field}_article`] || '' : trIn(formData.translations_article, lang, field));
+      if (joint && canNameJoint(joint) && target !== main) {
+        add(source === main ? joint.title : trIn(joint.translations, source, 'title'), trIn(joint.translations, target, 'title'), textJob,
+          (text) => setJoint((now) => now && { ...now, translations: withTranslation(now.translations, target, 'title', text) }));
+      }
       ['title', 'subtitle', 'excerpt'].forEach((field) => add(get(source, field), get(target, field), textJob, (text) => setFormData((prev) => (target === main
         ? { ...prev, [`${field}_article`]: text }
         : { ...prev, translations_article: withTranslation(prev.translations_article, target, field, text) }))));
@@ -1618,7 +1716,12 @@ function ArticleEditorBlocks() {
     const swap = hasLang(formData.translations_article, to) || hasLang(wizardProject.translations_project, to)
       || blocks.some((b) => hasLang(b.translations_block, to));
     const BLOCK = { text: { content: 'content' }, image: { caption: 'image_caption', alt: 'image_alt', audio_caption: 'audio_caption' } };
-    setFormData((f) => ({ ...turn(f, { title: 'title_article', subtitle: 'subtitle_article', excerpt: 'excerpt_article' }, 'translations_article', swap), lang_article: to }));
+    setFormData((f) => ({
+      ...turn(f, { title: 'title_article', subtitle: 'subtitle_article', excerpt: 'excerpt_article' }, 'translations_article', swap),
+      joint_editorial: f.joint_editorial && canNameJoint(f.joint_editorial)
+        ? turn(f.joint_editorial, { title: 'title' }, 'translations', swap) : f.joint_editorial,
+      lang_article: to
+    }));
     setWizardProject((p) => turn(p, PROJECT, 'translations_project', swap));
     setBlocks((prev) => prev.map((b) => (BLOCK[b.block_type] ? turn(b, BLOCK[b.block_type], 'translations_block', swap) : b)));
     setEditLang(to);
@@ -1649,9 +1752,8 @@ function ArticleEditorBlocks() {
     <>
       <div className="cine-question cine-in">{mainLangPicker}</div>
       <div className="cine-question cine-in" style={{ '--i': 2 }}>
-      <p className="pub-step-note">
-        {t('editorial.editor.projectNote', 'Estás escribiendo una editorial: no va en ningún proyecto. Se publica en Editorial cuando la aprueban todos los super admins.')}
-      </p>
+      {jointChoice}
+      <p className="pub-step-note pub-editorial-note">{editorialNote}</p>
       <button type="button" className="pub-link" onClick={() => setStep(3)}>
         {t('editorial.editor.changeType', 'Cambiar el tipo de publicación')}
       </button>
@@ -1833,7 +1935,7 @@ function ArticleEditorBlocks() {
       {/* What the chosen type is. */}
       <p className="cine-note" role="status">
         {isEditorialType
-          ? t('editorial.editor.typeNote', 'Una editorial no va en ningún proyecto ni sección: se publica en Editorial (Más › Editorial), y solo cuando la han aprobado todos los super admins.')
+          ? editorialNote
           : CONTENT_TYPES.find((c) => c.key === articleContentType)?.desc}
       </p>
     </fieldset>
@@ -1843,6 +1945,7 @@ function ArticleEditorBlocks() {
   const stepClassification = (
     <>
       {typeChoice}
+      {goesToEditorial && <div className="cine-question cine-in" style={{ '--i': 0.8 }}>{jointChoice}</div>}
 
       {projectMode === 'new' && (
         <fieldset className="pub-fieldset cine-fields cine-in" style={{ '--i': 1 }}>
@@ -1909,7 +2012,7 @@ function ArticleEditorBlocks() {
       </fieldset>
       )}
 
-      {/* An editorial is published in Editorial only: no sections. */}
+      {/* Where an editorial goes isn't chosen: no sections. */}
       <div className="cine-folds cine-in" style={{ '--i': 2.6 }}>
       {!isEditorialType && (
       <Fold
@@ -1992,6 +2095,25 @@ function ArticleEditorBlocks() {
         {heroProject && (
           <span className="cine-band__project">{t('article.projectLabel', { title: heroProject, defaultValue: 'Proyecto: {{title}}' })}</span>
         )}
+        {/* A joint editorial's own title: written on step 1; here, its
+            versions in the other languages. */}
+        {joint && (translating && canNameJoint(joint) ? (
+          <div className="cine-band__joint">
+            <label htmlFor="pub-joint-title-tr">{t('editorial.joint.titleLabel', 'Título de la editorial conjunta')}{langSuffix(editLang)}</label>
+            <input
+              type="text"
+              id="pub-joint-title-tr"
+              lang={editLang}
+              maxLength={JOINT_TITLE_MAX}
+              value={trOf(joint.translations, editLang, 'title')}
+              onChange={(e) => { const title = e.target.value; setJoint((now) => ({ ...now, translations: withTranslation(now.translations, editLang, 'title', title) })); }}
+              placeholder={joint.title}
+            />
+            {originalNote(joint.title)}
+          </div>
+        ) : (
+          <span className="cine-band__project">{t('editorial.joint.label', { title: translating ? jointTitle(joint, editLang) : joint.title, defaultValue: 'Editorial conjunta: {{title}}' })}</span>
+        ))}
         <GrowingText
           line
           id="title"
@@ -2222,7 +2344,7 @@ function ArticleEditorBlocks() {
         : isTranscriptPublished(podcastBlock.podcast_data) ? t('podcast.editor.reviewReady', 'El audio está listo, con su transcripción')
           : t('podcast.editor.reviewReadyNoText', 'El audio está listo, sin transcripción'))
     : t('editor.wizard.review.blocks', { count: completeBlocks, defaultValue: 'Bloques: {{count}}' });
-  const publishLabel = canPublishDirectly
+  const publishLabel = publishesAlone
     ? t('editor.wizard.publish', 'Publicar')
     : t('editor.wizard.submitReview', 'Enviar a revisión');
   // In review: which super admins have approved it (from «Mis
@@ -2237,7 +2359,7 @@ function ArticleEditorBlocks() {
     ? t('editor.saving')
     : status === 'draft'
     ? publishLabel
-    : canPublishDirectly
+    : publishesAlone
     ? t('editor.wizard.saveChanges', 'Guardar cambios')
     : t('editorial.editor.saveAndReview', 'Guardar y volver a revisión');
   const reviewRow = (label, value, n) => (
@@ -2264,6 +2386,9 @@ function ArticleEditorBlocks() {
         <div className="cine-poster__text">
           {heroProject && (
             <span className="cine-band__project cine-in" style={{ '--i': 1.2 }}>{t('article.projectLabel', { title: heroProject, defaultValue: 'Proyecto: {{title}}' })}</span>
+          )}
+          {joint && (
+            <span className="cine-band__project cine-in" style={{ '--i': 1.2 }}>{t('editorial.joint.label', { title: joint.title, defaultValue: 'Editorial conjunta: {{title}}' })}</span>
           )}
           <p className="cine-poster__title cine-in" style={{ '--i': 1.8 }} lang={mainLang}>{formData.title_article || '—'}</p>
           {formData.subtitle_article && (
@@ -2310,7 +2435,9 @@ function ArticleEditorBlocks() {
           {reviewRow(t('editor.wizard.step.typeLong', 'Tipo de contenido'), CONTENT_TYPES.find((c) => c.key === articleContentType)?.title, 3)}
           {usesTags && reviewRow(t('tags.label', 'Etiquetas'), articleLabelNames(formData, t).join(', ') || '—', 3)}
           {isEditorialType
-            ? reviewRow(t('sections.review.label', 'Secciones'), t('editorial.editor.reviewSection', 'Editorial (Más › Editorial)'))
+            ? reviewRow(t('sections.review.label', 'Secciones'), goesToEditorial
+              ? t('editorial.editor.reviewSection', 'Editorial (Más › Editorial)')
+              : placesList(alwaysPlaces, [], sectionCatalog))
             : reviewRow(t('sections.review.label', 'Secciones'), (
               <>
                 {placesList(alwaysPlaces, formData.sections, sectionCatalog)}
@@ -2375,7 +2502,9 @@ function ArticleEditorBlocks() {
         {/* Who publishes it (back-end utils/review.js): every super admin
             approves it — the president publishes directly. */}
         <p className="cine-note">
-          {canPublishDirectly
+          {publishesAlone && goesToEditorial
+            ? t('editorial.editor.noteOwn', 'Es una editorial tuya: puedes publicarla directamente o enviarla a revisión para que la aprueben antes los demás super admins (tu aprobación ya cuenta).')
+            : canPublishDirectly
             ? t('review.editor.notePresident2', 'Como presidencia, puedes publicarlo directamente o enviarlo a revisión para que lo aprueben antes los demás super admins (tu aprobación ya cuenta).')
             : status === 'published'
             ? t('review.editor.notePublished', 'Si guardas cambios, vuelve a revisión y deja de verse hasta que lo aprueben de nuevo todos los super admins.')
@@ -2409,21 +2538,21 @@ function ArticleEditorBlocks() {
               </span>
             </button>
           )}
-          {/* The president chooses: publish it, or have the other super admins
-              review it first. */}
-          {canPublishDirectly && status === 'draft' && (
+          {/* They choose: publish it, or have the other super admins review it
+              first. */}
+          {publishesAlone && status === 'draft' && (
             <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('review')} disabled={saving || publishIssues.length > 0} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
               <UserCheck size={18} />
               <span>{t('editor.wizard.submitReview', 'Enviar a revisión')}</span>
             </button>
           )}
-          {canPublishDirectly && status === 'pending_approval' && (
+          {publishesAlone && status === 'pending_approval' && (
             <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('publish')} disabled={saving || publishIssues.length > 0}>
               <Send size={18} />
               <span>{t('editor.wizard.publish', 'Publicar')}</span>
             </button>
           )}
-          {canPublishDirectly && status === 'published' && (
+          {publishesAlone && status === 'published' && (
             <button type="button" className="pub-btn pub-btn--ghost" onClick={() => saveArticle('update-review')} disabled={saving || publishIssues.length > 0} title={t('review.editor.askReviewHint', 'Que lo aprueben también los demás super admins antes de publicarse')}>
               <UserCheck size={18} />
               <span>{t('editorial.editor.saveAndReview', 'Guardar y volver a revisión')}</span>

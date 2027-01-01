@@ -20,6 +20,7 @@ import axiosInstance from '../../utils/axiosConfig';
 import { exhibitionTitle, exhibitionStatement } from '../gallery/galleryUtils';
 import { workshopTitle, workshopDescription } from '../../utils/contentLang';
 import { inSection } from '../../utils/sections';
+import { editorialEntries, jointSigners, jointTitle } from '../../utils/editorials';
 import { isPastWorkshop } from '../../utils/workshopFilters';
 import './SectionPreviews.css';
 
@@ -190,14 +191,21 @@ function SectionPreviews() {
         : [];
 
       const editorialItems = sec.includeEditorials
-        ? editorials.map((a) => ({
-            key: `editorial-${a.id_article}`,
-            kind: 'editorial',
-            title: a.title_article,
-            description: a.excerpt_article,
-            image: resolveImage(a.cover_image_article),
-            raw: a,
-          }))
+        // A joint one is a single card: it opens its latest text, with the
+        // others at its foot.
+        ? editorialEntries(editorials).map(({ key, joint, texts }) => {
+            const a = texts[texts.length - 1];
+            return {
+              key: `editorial-${key}`,
+              kind: 'editorial',
+              title: joint ? jointTitle(joint, lang) : a.title_article,
+              description: joint && texts.length > 1
+                ? t('editorial.joint.by', { count: texts.length, names: jointSigners(texts, lang), defaultValue: 'Textos de {{names}}' })
+                : a.excerpt_article,
+              image: resolveImage(a.cover_image_article || texts.find((x) => x.cover_image_article)?.cover_image_article),
+              raw: a,
+            };
+          })
         : [];
 
       const exhibitionItems = sec.includeExhibitions
@@ -219,7 +227,7 @@ function SectionPreviews() {
       });
       return { id: sec.id, title: t(sec.titleKey), items };
     });
-  }, [projects, allArticles, workshops, exhibitions, editorials, t, sectionName]);
+  }, [projects, allArticles, workshops, exhibitions, editorials, t, lang, sectionName]);
 
   const visibleSections = sections.filter((s) => s.items.length > 0);
   if (visibleSections.length === 0) return null;

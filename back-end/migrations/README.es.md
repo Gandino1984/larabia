@@ -92,6 +92,7 @@ Desde la `012`, el back-end comprueba al arrancar (`back-end/index.js`) las colu
 | `054` | Artículos relacionados (2026-12-28): `magazine_articles.related_article`, un JSON con los ids de hasta 3 artículos con los que su autora o autor lo relaciona en el último paso del creador (`utils/relatedArticles.js`); se lee en los dos sentidos: cada uno de ellos enseña también este. El back-end también la añade al arrancar. |
 | `055` | Podcasts (2026-12-29): `article_blocks.block_type` admite `podcast`, con `podcast_data` (qué audio, su número en la serie, si la transcripción está revisada y si se publica) y `podcast_transcript` (la transcripción corregida; vacía, la automática); y `podcast_audios`, una fila por audio: duración, onda y la transcripción automática con su puesto en la cola. El back-end también las añade al arrancar. |
 | `056` | Borrar usuarios (2026-12-29): `user_deletion_requests`, las peticiones de borrar la cuenta de una socia/o de pago, que esperan a que las aprueben todos los super admins (quién lo ha hecho, en `content_approvals`, `kind = 'user'`); se van con la cuenta. El back-end también la crea al arrancar. |
+| `057` | Editoriales conjuntas (2027-01-01): `joint_editorials`, una fila por cada editorial hecha de varios textos (su título, en el idioma en que se escribió y traducido, y quién la empezó), y `magazine_articles.joint_editorial_id`, la conjunta a la que pertenece un texto — uno por super admin (`utils/jointEditorials.js`). Se borra con su último texto. El back-end también las añade al arrancar. |
 
 Las tablas de `009`, `010`, `011`, `014`, `015`, `020`, `023` y `027` se crean al arrancar con `sync()` de Sequelize si no existen (las de la galería en orden, porque se referencian entre sí). Los archivos SQL siguen siendo la referencia para una base nueva.
 
@@ -105,6 +106,7 @@ Las tablas de `009`, `010`, `011`, `014`, `015`, `020`, `023` y `027` se crean a
 | `article_blocks` | Bloques de contenido ordenados: `text` / `image` / `iframe` / `comic_panel` / `paisaje` (+ traducciones) |
 | `article_authors` | N:M — las autoras/es de un artículo |
 | `article_author_invitations` | Invitaciones de coautoría (pendiente / aceptada / rechazada) |
+| `joint_editorials` | Editoriales conjuntas: el título que comparten sus textos (uno por super admin, `magazine_articles.joint_editorial_id`) |
 | `project_authors` | N:M — las autoras/es de un proyecto |
 | `author_profiles` | El perfil público de autoría de un usuario (biografía, enlaces, borrador / publicado) |
 | `magazine_metadata` | Fila única: nombre, eslogan, descripción, logos |

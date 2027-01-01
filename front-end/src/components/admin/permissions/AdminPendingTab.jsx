@@ -18,6 +18,7 @@ import { useSectionCatalog } from '../../../app_context/useSectionCatalog';
 import { sectionsOf, requestedSectionsOf, sectionList } from '../../../utils/sections';
 import SectionPicker from '../../common/SectionPicker';
 import { articleLabelNames } from '../../../utils/articleFilters';
+import { isEditorial } from '../../../utils/editorials';
 import { projectTypeLabel, projectFormatLabel } from '../../../utils/projectKinds';
 import { useWorkshop } from '../../../app_context/WorkshopContext';
 import { formatDay, signupRange } from '../../../utils/contests';
@@ -172,7 +173,10 @@ function AdminPendingTab() {
       title: item.title_project, cover: adminImageUrl(item.cover_image_project), text: item.description_project
     });
     return [
-      ...pendingEditorials.map(article('editorials', t('editorial.title', 'Editorial'))),
+      // The team's go to Espacio abierto (utils/editorials.js).
+      ...pendingEditorials.map((item) => article('editorials', isEditorial(item)
+        ? t('editorial.title', 'Editorial')
+        : t('editorial.review.openSpace', 'Editorial · Espacio abierto'))(item)),
       ...pendingArticles.map(article('articles', kindArticle)),
       ...pendingProjects.map(project('projects')),
       ...pendingContests.map((item) => ({

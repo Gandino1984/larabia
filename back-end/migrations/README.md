@@ -87,6 +87,7 @@ Since `012`, the back-end checks at boot (`back-end/index.js`) for the columns i
 | `054` | Related articles (2026-12-28): `magazine_articles.related_article`, a JSON array with the ids of up to 3 articles its author relates it to on the creator's last step (`utils/relatedArticles.js`); it's read both ways, each of them shows this one too. The back-end also adds it at boot. |
 | `055` | Podcasts (2026-12-29): `article_blocks.block_type` admits `podcast`, with `podcast_data` (which audio, its number in the series, whether the transcript has been reviewed and whether it is published) and `podcast_transcript` (the corrected transcript; empty, the automatic one); and `podcast_audios`, one row per audio: length, wave, and the automatic transcript with its place in the queue. The back-end also adds them at boot. |
 | `056` | Deleting users (2026-12-29): `user_deletion_requests`, the requests to delete a paying member's account, waiting for every super admin's approval (who has given it, in `content_approvals`, `kind = 'user'`); they go with the account. The back-end also creates it at boot. |
+| `057` | Joint editorials (2027-01-01): `joint_editorials`, one row per editorial made of several texts (its title, in the language it was written in and its translations, and who started it), and `magazine_articles.joint_editorial_id`, the one a text belongs to — one text per super admin (`utils/jointEditorials.js`). It's deleted with its last text. The back-end also adds them at boot. |
 
 The tables of `009`, `010`, `011`, `014`, `015`, `020`, `023` and `027` are created at boot with Sequelize `sync()` when missing (the gallery's in order, as they reference each other). The SQL files stay the reference for a fresh database.
 
@@ -100,6 +101,7 @@ The tables of `009`, `010`, `011`, `014`, `015`, `020`, `023` and `027` are crea
 | `article_blocks` | Ordered content blocks: `text` / `image` / `iframe` / `comic_panel` / `paisaje` (+ translations) |
 | `article_authors` | M:N — the authors of an article |
 | `article_author_invitations` | Co-author invitations (pending / accepted / rejected) |
+| `joint_editorials` | Joint editorials: the title their texts share (one text per super admin, `magazine_articles.joint_editorial_id`) |
 | `project_authors` | M:N — the authors of a project |
 | `author_profiles` | The public author profile of a user (bio, links, draft / published) |
 | `magazine_metadata` | Singleton: name, slogan, description, logos |

@@ -9,6 +9,10 @@
 // Or they choose the review for something of theirs (`review: true`,
 // 2026-12-25): then it waits for the others like anyone's — their approval
 // counts as one.
+// And a super admin with an EDITORIAL they sign (2027-01-01): published at
+// once, changed without leaving the page — or reviewed, if they ask for it
+// (publishesAlone). Editorials of the rest of the team are reviewed like
+// everything else (utils/editorialReview.js).
 //   - Sending something to review clears its approvals; a super admin who
 //     sends it approves it by doing so (with a single super admin, it's
 //     published).
@@ -32,7 +36,8 @@ import magazine_project_model from "../models/magazine_project_model.js";
 import magazine_workshop_model from "../models/magazine_workshop_model.js";
 import { roleSnapshot } from "./authHelper.js";
 import { sectionsOnApproval } from "./sections.js";
-import { isEditorial } from "./editorialReview.js";
+import { isEditorial, isAnyEditorial } from "./editorialReview.js";
+import { isArticleAuthor } from "./ownership.js";
 
 // How each kind keeps its review: its status column and values ('returned'
 // = sent back / not in review: edited freely), what publishing and returning
@@ -46,7 +51,9 @@ const KINDS = {
         // an approver's choice, when given, goes in `extra`).
         onPublish: (item) => ({ date_published: item.date_published || new Date(), ...sectionsOnApproval('article', item) }),
         titleOf: (item) => item.title_article,
-        labelOf: (item) => (isEditorial(item) ? 'editorial' : 'article')
+        labelOf: (item) => (isAnyEditorial(item) ? 'editorial' : 'article'),
+        // What a super admin publishes without the others (publishesAlone).
+        ownOf: async (item, userId) => isEditorial(item) && isArticleAuthor(item.id_article, userId)
     },
     project: {
         model: magazine_project_model, id: 'id_project', active: 'active_project',
@@ -81,6 +88,16 @@ const specOf = (kind) => {
 };
 export const isPending = (kind, item) => item?.[specOf(kind).status] === specOf(kind).PENDING;
 export const isPublished = (kind, item) => item?.[specOf(kind).status] === specOf(kind).PUBLISHED;
+
+/**
+ * Whether what this person (roleSnapshot) publishes or changes here waits for
+ * nobody: the president, always; a super admin, with an editorial they sign.
+ */
+export async function publishesAlone(kind, item, role) {
+    if (role?.isPresident) return true;
+    const { ownOf } = specOf(kind);
+    return !!role?.isSuperAdmin && !!ownOf && await ownOf(item, role.userId);
+}
 
 /** The super admins that exist now (they all have to approve). */
 export async function superAdmins() {
@@ -206,13 +223,13 @@ export async function settle(kind, item, extra = null) {
 }
 
 /**
- * Sent to review by its author or a super admin. The president publishes it
- * at once — unless they ask for the review (`review: true`). Returns
- * { published }.
+ * Sent to review by its author or a super admin. The president (or a super
+ * admin their own editorial) publishes it at once — unless they ask for the
+ * review (`review: true`). Returns { published }.
  */
 export async function submit(kind, item, user, extra = null, { review = false } = {}) {
     const spec = specOf(kind);
-    if (roleSnapshot(user).isPresident && !review) {
+    if (!review && await publishesAlone(kind, item, roleSnapshot(user))) {
         await publish(kind, item, extra ? extra(item) : {});
         return { published: true };
     }
@@ -258,8 +275,9 @@ export async function forgetApprovals(kind, id) {
 /**
  * Something of an item changed (its fields, a block, its cover…) by `user`:
  * in review or published, it goes (back) to review — every super admin
- * approves the new version. The president's changes keep it published —
- * unless they ask for the review of the change (`review: true`).
+ * approves the new version. The president's changes (and a super admin's to
+ * their own editorial) keep it published — unless they ask for the review of
+ * the change (`review: true`).
  * Returns { reopened, published } (null: no such item).
  */
 export async function reopenAfterEdit(kind, id, user, { review = false } = {}) {
@@ -268,8 +286,7 @@ export async function reopenAfterEdit(kind, id, user, { review = false } = {}) {
     if (!item) return null;
     const status = item[spec.status];
     if (status !== spec.PENDING && status !== spec.PUBLISHED) return { reopened: false, published: false };
-    const president = roleSnapshot(user).isPresident;
-    if (president && status === spec.PUBLISHED && !review) return { reopened: false, published: true };
+    if (status === spec.PUBLISHED && !review && await publishesAlone(kind, item, roleSnapshot(user))) return { reopened: false, published: true };
     await clearApprovals(kind, id);
     if (status !== spec.PENDING) await item.update({ [spec.status]: spec.PENDING, [spec.reason]: null });
     await approveAs(kind, id, user);

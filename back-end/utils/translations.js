@@ -20,6 +20,8 @@ export const TRANSLATABLE = {
     article: { title: 255, subtitle: 100, excerpt: 2000 },
     // audio_caption: a micro-perfil's audio caption (2026-12-27).
     block: { content: 200000, caption: 1000, alt: 500, audio_caption: 300 },
+    // A joint editorial's own title (utils/jointEditorials.js).
+    joint: { title: 150 },
     project: { title: 255, subtitle: 100, description: 10000 },
     // Workshops and calls: title and description (migration 052).
     workshop: { title: 255, description: 20000 },

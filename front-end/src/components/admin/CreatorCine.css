@@ -346,6 +346,12 @@
 .is-cine .cine-question .pub-step-subtitle + .cine-choices {
   margin-top: 0.9rem;
 }
+.is-cine #pub-joint-question {
+  text-align: center;
+}
+.is-cine .cine-stage--1 .pub-editorial-note {
+  margin-top: 1.75rem;
+}
 .is-cine .cine-stage--1 .pub-link {
   color: var(--cine-ink);
 }
@@ -516,6 +522,34 @@
   font-size: 0.95rem;
   font-weight: 600;
   letter-spacing: 1px;
+}
+/* A joint editorial's title, in another language. */
+.cine-band__joint {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto 1.25rem;
+  text-align: left;
+}
+.cine-band__joint label {
+  color: var(--cine-soft);
+  font-size: 0.85rem;
+}
+.cine-band__joint input {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0;
+  border: none;
+  border-bottom: var(--border-w, 1px) solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: var(--cine-ink);
+  font-family: 'Source Code Pro', monospace;
+  font-size: 1.05rem;
+}
+.cine-band__joint input:focus {
+  outline: none;
+  border-color: var(--cine-ink);
+  box-shadow: 0 1px 0 0 var(--cine-ink);
 }
 .cine-write {
   display: block;

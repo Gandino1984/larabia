@@ -71,7 +71,9 @@ export async function setArticleAuthors(articleId, wanted, { actor = null, manag
 
         const rows = await article_author_model.count({ where: { article_id: articleId }, transaction });
         if (after.join() !== before.join() || rows !== after.length) {
-            await article_author_model.destroy({ where: { article_id: articleId }, transaction });
+            // Deleting nothing would still lock the table's end: two articles
+            // created at once blocked each other.
+            if (rows) await article_author_model.destroy({ where: { article_id: articleId }, transaction });
             await article_author_model.bulkCreate(
                 after.map((user_id, author_order) => ({ article_id: articleId, user_id, author_order })),
                 { transaction }

@@ -19,9 +19,10 @@ import { DEFAULT_NAV, navLabel } from '../app_context/navConfig';
 const LISTING_SECTIONS = { openmic: 'openmic', microperfiles: 'microperfiles', podcasts: 'podcasts', gallery: 'galeria' };
 // The group of the menu that is also a row of the home page (SectionPreviews).
 const HOME_ROW = 'barrio';
-// Before sections existed, these pages showed one category: keep showing it.
+// Categories a page shows by themselves: before sections existed each had one.
 const LEGACY_CATEGORIES = {
-  openmic: ['terrenito en pluton', 'micro abierto'],
+  // 'editorial abierta': an editorial by the team (utils/editorials.js).
+  openmic: ['terrenito en pluton', 'micro abierto', 'editorial abierta'],
   microperfiles: ['micro-perfiles']
 };
 
@@ -58,13 +59,15 @@ function pageLabel(navConfig, isIt, lang) {
 }
 
 /** Where a publication appears whatever its author chooses: [{ key, label }].
- *  `type`: the creator's kind of content ('podcast', 'microperfil'…). */
+ *  `type`: the creator's kind of content ('podcast', 'microperfil'…;
+ *  'openEditorial': an editorial that goes to Espacio abierto). */
 export function alwaysIn({ project = false, type = null }, navConfig, lang) {
   const page = (value) => (it) => it.action?.type === 'section' && it.action.value === value;
   if (project) return [{ key: 'projects', label: pageLabel(navConfig, (it) => it.kind === 'projects', lang) }];
   return [
     { key: 'articles', label: pageLabel(navConfig, page('articles'), lang) },
     ...(type === 'podcast' ? [{ key: 'podcasts', label: pageLabel(navConfig, page('podcasts'), lang) }] : []),
+    ...(type === 'openEditorial' ? [{ key: 'openmic', label: pageLabel(navConfig, page('openmic'), lang) }] : []),
     ...(type === 'microperfil' ? [{ key: 'microperfiles', label: pageLabel(navConfig, page('microperfiles'), lang) }] : [])
   ];
 }
