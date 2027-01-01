@@ -8,10 +8,12 @@ import { useAuthorPhoto } from '../../app_context/AuthorContext';
 import { Calendar, User, ArrowLeft, ChevronLeft, ChevronRight, LayoutGrid, GalleryHorizontal, Library, Search, X } from 'lucide-react';
 import ArticleEngagementBar from './ArticleEngagementBar';
 import { useDragScroll } from '../../hooks/useDragScroll';
+import useKeptPart from '../../hooks/useKeptPart';
 import ArticleFilters from '../common/ArticleFilters';
 import SubscriberMark from '../common/SubscriberMark';
 import { EMPTY_ARTICLE_FILTERS, applyArticleFilters, countActiveFilters, articleLabels, articleLabelNames } from '../../utils/articleFilters';
 import { inSection, sectionLabel } from '../../utils/sections';
+import { partAtLoad } from '../../utils/viewMemory';
 import { useSectionCatalog } from '../../app_context/useSectionCatalog';
 import SectionProjects from './SectionProjects';
 import PodcastLine from '../podcast/PodcastLine';
@@ -72,13 +74,19 @@ function ArticlesList() {
   const catalog = useSectionCatalog();
   const section = articlesSection;
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const [searchTerm, setSearchTerm] = useState('');
+  // Reloading leaves the list as it was (utils/viewMemory.js).
+  const [kept] = useState(() => partAtLoad('articles'));
+  const [currentPage, setCurrentPage] = useState(kept?.page || 1);
+  const [searchTerm, setSearchTerm] = useState(kept?.search || '');
   // Category / project / author / date filters + sort (ArticleFilters).
-  const [listFilters, setListFilters] = useState(EMPTY_ARTICLE_FILTERS);
+  const [listFilters, setListFilters] = useState({ ...EMPTY_ARTICLE_FILTERS, ...kept?.filters });
+  useKeptPart('articles', { page: currentPage, search: searchTerm, filters: listFilters });
 
   // Another section (or the whole list): start from its first page, unfiltered.
+  const shownSection = useRef(section);
   useEffect(() => {
+    if (shownSection.current === section) return;
+    shownSection.current = section;
     setListFilters(EMPTY_ARTICLE_FILTERS);
     setSearchTerm('');
     setCurrentPage(1);
@@ -134,11 +142,13 @@ function ArticlesList() {
     fetchArticles();
   }, [fetchArticles]);
 
-  // Reset to page 1 whenever the article list, the search or the filters change
+  // Another search or other filters: from page 1.
+  const shownSearch = useRef({ searchTerm, listFilters });
   useEffect(() => {
+    if (shownSearch.current.searchTerm === searchTerm && shownSearch.current.listFilters === listFilters) return;
+    shownSearch.current = { searchTerm, listFilters };
     setCurrentPage(1);
-  }, [articles.length, searchTerm, listFilters]);
-
+  }, [searchTerm, listFilters]);
 
   const listArticles = section ? articles.filter((article) => inSection(article, section)) : articles;
 
@@ -162,6 +172,10 @@ function ArticlesList() {
     : orderedArticles;
 
   const totalPages = Math.ceil(filteredArticles.length / ARTICLES_PER_PAGE);
+  // Fewer articles than before (one deleted, or gone since the reload).
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) setCurrentPage(totalPages);
+  }, [totalPages, currentPage]);
   const paginatedArticles = filteredArticles.slice(
     (currentPage - 1) * ARTICLES_PER_PAGE,
     currentPage * ARTICLES_PER_PAGE

@@ -26,6 +26,7 @@ import { useUI } from '../../app_context/UIContext';
 import { useAuth } from '../../app_context/AuthContext';
 import { useWorkshop } from '../../app_context/WorkshopContext';
 import axiosInstance from '../../utils/axiosConfig';
+import useKeptPart from '../../hooks/useKeptPart';
 import { useAuthorPhoto } from '../../app_context/AuthorContext';
 import { canManageWorkshop } from '../../app_context/useWorkshopAccess';
 import LocationPicker from '../maps/LocationPicker';
@@ -105,7 +106,7 @@ function WorkshopEditor() {
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(() => resolveCover(initial?.cover_image_workshop));
   const [coverRemoved, setCoverRemoved] = useState(false);
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(workshopEditor?.step || 1);
   const stage = useStage(step);
   const [dirty, setDirty] = useState(false);
   // Its title and description in English / Basque, and La Rabia's translator
@@ -163,6 +164,7 @@ function WorkshopEditor() {
   }, [currentUser]);
 
   const editingId = editing?.id_workshop || null;
+  useKeptPart('workshopEditor', { workshop: editingId, view, step });
   useEffect(() => {
     if (!editingId) return;
     let alive = true;

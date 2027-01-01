@@ -36,6 +36,7 @@ It began as part of [uribarri.online](https://github.com/Gandino1984/uribarri.on
 - **Home:** a hero slider of featured stories (its title, excerpt and project follow the language chosen in the header; the story's tags and, when it's in that section, «Internacional» go on its image) and of featured Galería exhibitions (first illustration, title, text shortened, publication date — when it first became public, `published_at_exhibition` — number of works, a «Galería» badge and the artist; «Entrar» opens the exhibition), followed by previews of the sections. In the Distrito 02 row, which gathers several sections, each card also says in a light grey badge where it comes from — Espacio abierto, Micro-perfiles, Galería, Talleres or Convocatorias, named as in the menu (workshops and open calls carry only that one).
 - **Sections:** the top-bar buttons (Articles, Projects, Workshops, More › Fiction, International…). Any article or project can also appear in other sections, if a super admin approves it.
 - **The cards in slider view** (Articles, the sections and each project's page; `components/magazine/ArticlesCarousel.css`): whole cards per view — three from 1280px, two below, and one laid sideways on a phone in landscape — all as tall as the one with the most text, so nothing is cut; the others make up the height with their cover. The title always shows whole.
+- **Reloading** leaves each page where it was: the same section, the same article, with its «Volver» and how far down the reader was; the creator and the editors too, on their step ([how it works](#how-the-main-pieces-work)).
 - **Projects page:** «Projects» in the top bar opens the page of every published project, newest first, with a search bar (title, description or author, ignoring case and accents); each card shows its authors and how many publications it has.
 - **Publications** can belong to a **project** (a series, a zine, a book…) or stand on their own. Articles and projects can have a **subtitle** (optional, up to 100 characters, translatable): a line under the title on the page, in the hero and on the cards. Each one is one of these types:
   - an **article** (text, images and embeds, built from blocks);
@@ -333,6 +334,12 @@ A type of publication of its own since 2026-12-29 («Podcast», on the creator's
 - The engine is by Cristian Vergara and **must not be modified**; magazine code goes in `integration/`.
 - Images are processed in the browser. The server only stores the drawing and normalises the audio with ffmpeg.
 - All magazine audio, comics included, goes through this pipeline (any size, stored as AAC).
+
+**Reloading keeps the place** (`front-end/src/utils/viewMemory.js`, 2027-01-01):
+
+- The magazine has no routes: the address is always `/`. The open page (its name and the ids of what it shows, never the content) is kept in the tab's history entry (`history.state.larabia`), and reloading or coming back from another site opens it again (`hooks/useViewMemory.js`): it's asked for again with the permissions of now, along with what the pages behind it show, so «Volver» works.
+- What belongs to one page is kept by that page with `useKeptPart(name, value)` and read as it opens with `partAtLoad(name)`: the lists' page, search and filters; the workshops' tab; the creator's publication and step; the workshop editor's workshop and step. Closing the page forgets it. How far down the reader was goes in `sessionStorage`.
+- A new visit (another tab, typing the address) starts at the landing page, and the magazine's links (`?article=`, `?workshop=`…) win over the memory. Signed out meanwhile, or what it showed is gone: the matching list opens. A new page of the interface is added to `views` in `app_context/UIContext.jsx`.
 
 **Old JS chunks:** each front-end build renames its chunks. nginx serves `/assets/` from the current build and falls back to a volume that keeps previous builds for 30 days, so tabs opened before a deploy keep working.
 

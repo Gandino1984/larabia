@@ -14,8 +14,11 @@ import { heroImageUrl } from '../utils/heroItems';
  * Timeouts:
  *   Hard (15s) – absolute fallback, fires regardless of state
  *   Soft (8s)  – skip remaining images if they are slow
+ *
+ * `home`: false when the page opens somewhere else (a reload stays where it
+ * was — useViewMemory.js): the hero's images aren't waited for.
  */
-export const usePreloader = () => {
+export const usePreloader = ({ home = true } = {}) => {
   const { featuredArticles, featuredLoaded } = useMagazine();
   const [isLoading, setIsLoading] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -33,6 +36,13 @@ export const usePreloader = () => {
     }, 15000);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (home || hasCompletedRef.current) return;
+    hasCompletedRef.current = true;
+    setProgress(100);
+    setIsLoading(false);
+  }, [home]);
 
   // Main preloader effect
   useEffect(() => {

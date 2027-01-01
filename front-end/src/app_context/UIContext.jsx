@@ -63,6 +63,9 @@ export const UIProvider = ({ children }) => {
   // What a new publication starts as: 'editorial' when the creator is opened
   // from the Editorial page («Escribir una editorial»); null otherwise.
   const [editorPreset, setEditorPreset] = useState(null);
+  // The creator reopened by a reload: the step it was on, and whether its
+  // project's form had been opened from the project's page.
+  const [editorReopened, setEditorReopened] = useState(null);
 
   // Selected data for views
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState(null);
@@ -179,6 +182,78 @@ export const UIProvider = ({ children }) => {
   const navigateToHome = () => {
     resetAllViews();
     setShowHome(true);
+  };
+
+  // ── Where the reader is (a reload comes back here: hooks/useViewMemory.js) ──
+  const views = {
+    home: [showHome, setShowHome],
+    articleDetail: [showArticleDetail, setShowArticleDetail],
+    articlesList: [showArticlesList, setShowArticlesList],
+    projectsList: [showProjectsList, setShowProjectsList],
+    editor: [showEditor, setShowEditor],
+    login: [showLogin, setShowLogin],
+    authors: [showAuthors, setShowAuthors],
+    authorEditor: [showAuthorEditor, setShowAuthorEditor],
+    authorProfile: [showAuthorProfile, setShowAuthorProfile],
+    authorPublications: [showAuthorPublications, setShowAuthorPublications],
+    projectDetail: [showProjectDetail, setShowProjectDetail],
+    openmic: [showOpenMic, setShowOpenMic],
+    activityProposals: [showActivityProposals, setShowActivityProposals],
+    microperfiles: [showMicroPerfiles, setShowMicroPerfiles],
+    talleres: [showTalleres, setShowTalleres],
+    workshopDetail: [showWorkshopDetail, setShowWorkshopDetail],
+    workshopEditor: [showWorkshopEditor, setShowWorkshopEditor],
+    gallery: [showGallery, setShowGallery],
+    exhibition: [showExhibition, setShowExhibition],
+    myGallery: [showMyGallery, setShowMyGallery],
+    about: [showAbout, setShowAbout],
+    editorial: [showEditorial, setShowEditorial],
+    podcasts: [showPodcasts, setShowPodcasts],
+    legal: [showLegal, setShowLegal],
+    admin: [showAdmin, setShowAdmin]
+  };
+  const place = {
+    view: Object.keys(views).find((name) => views[name][0]) || 'home',
+    previousView,
+    projectBackView,
+    articlesSection,
+    adminTab,
+    legalDoc,
+    gallery: { exhibitionId: galleryView.exhibitionId, from: galleryView.from || null, tab: galleryView.tab, forUser: galleryView.forUser },
+    author: selectedAuthorId,
+    profile: selectedAuthorProfile?.user_id || null,
+    editingProfile: superAdminEditingProfile?.user_id || null,
+    editorReturnTo,
+    workshopEditor: { returnTo: workshopEditor.returnTo, kind: workshopEditor.kind }
+  };
+
+  // Back to a place as it was. What it shows comes loaded: the article, the
+  // project and the workshop in their contexts; the rest here (useViewMemory).
+  const returnToPlace = (to, { profile = null, editingProfile = null, creator = null, workshopEditor: workshops = null } = {}) => {
+    resetAllViews();
+    setPreviousView(to.previousView || 'home');
+    setProjectBackView(to.projectBackView || 'home');
+    setArticlesSection(to.articlesSection || null);
+    setAdminTab(to.adminTab || 'home');
+    setLegalDoc(to.legalDoc || 'aviso');
+    setGalleryView((v) => ({ ...v, ...to.gallery }));
+    setSelectedAuthorId(to.author || null);
+    setSelectedAuthorProfile(profile);
+    setSuperAdminEditingProfile(editingProfile);
+    if (to.view === 'editor') {
+      setOpenEditorToEdit(!!creator?.draft);
+      setEditorInitialView(creator?.view || 'wizard');
+      setEditorReturnTo(to.editorReturnTo || 'home');
+      setEditorProjectToEdit(creator?.draftProject || null);
+      // Nothing saved yet: a new one of the same kind.
+      const kind = creator?.draft || creator?.view === 'mine' ? null : creator?.type;
+      setEditorPreset(kind === 'editorial' ? 'editorial' : kind === 'podcast' ? { podcast: creator.inProject || 'alone' } : null);
+      setEditorReopened({ step: creator?.draft ? creator.step : 1, projectFromPage: creator?.projectFromPage !== false });
+    }
+    if (to.view === 'workshopEditor') {
+      setWorkshopEditor({ ...to.workshopEditor, workshop: workshops?.editing || null, view: workshops?.view || 'wizard', step: workshops?.editing ? workshops.step : 1 });
+    }
+    (views[to.view] || views.home)[1](true);
   };
 
   const navigateToArticle = () => {
@@ -654,6 +729,10 @@ export const UIProvider = ({ children }) => {
 
     // Navigation methods
     navigateToHome,
+    place,
+    returnToPlace,
+    editorReopened,
+    setEditorReopened,
     navigateToArticle,
     navigateToArticleDetail,
     navigateToArticlesList,

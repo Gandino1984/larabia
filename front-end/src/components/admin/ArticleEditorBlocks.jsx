@@ -32,6 +32,7 @@ import TagPicker from '../common/TagPicker';
 // signed — the creator's projects (list, create, save, cover, review, delete)
 // failed with 401 (2026-12-28).
 import axiosInstance from '../../utils/axiosConfig';
+import useKeptPart from '../../hooks/useKeptPart';
 import { blockFields, blockKey, isBlockComplete } from '../../utils/articleBlocks';
 import { isTranscriptPublished, parsePodcast } from '../podcast/podcastData';
 import useDraftAutosave from './useDraftAutosave';
@@ -99,7 +100,7 @@ function ArticleEditorBlocks() {
     showSuccess, showError, showInfo, navigateToHome, navigateToArticlesList, navigateToArticle, showEditor,
     openEditorToEdit, setOpenEditorToEdit, editorInitialView, editorReturnTo,
     editorProjectToEdit, setEditorProjectToEdit, returnToProjectDetail,
-    editorPreset, setEditorPreset, navigateToEditorial, navigateToPodcasts
+    editorPreset, setEditorPreset, navigateToEditorial, navigateToPodcasts, editorReopened, setEditorReopened
   } = useUI();
   const { t } = useTranslation();
 
@@ -162,7 +163,7 @@ function ArticleEditorBlocks() {
   // The project being edited, in the creator's place (ProjectEditor.jsx).
   // Opened from its own page («Editar proyecto»), closing it goes back there.
   const [projectOpen, setProjectOpen] = useState(editorProjectToEdit);
-  const projectFromPage = useRef(!!editorProjectToEdit);
+  const projectFromPage = useRef(!!editorProjectToEdit && editorReopened?.projectFromPage !== false);
   const projectOpenedAt = useRef(null); // how far down step 1 was
   // «Mis publicaciones»: the list has been asked for at least once.
   const [mineLoaded, setMineLoaded] = useState(false);
@@ -174,6 +175,18 @@ function ArticleEditorBlocks() {
   // now ({ scope, target, done, total }) and the versions it has just made.
   const [mt, setMt] = useState(null);
   const [mtMade, setMtMade] = useState({});
+
+  // A reload comes back to it: the same publication, the same step.
+  useKeptPart('creator', {
+    article: editingArticle?.id_article || null,
+    view,
+    step,
+    type: articleContentType,
+    inProject: formData.project_id || null,
+    project: projectOpen?.id_project || null,
+    projectFromPage: projectFromPage.current
+  });
+  useEffect(() => () => setEditorReopened(null), [setEditorReopened]);
 
   // Fetch available projects on mount
   // Re-run once the logged-in user is known so the auth header is sent and the
@@ -276,7 +289,8 @@ function ArticleEditorBlocks() {
       openSaved(selectedArticle);
       setProjectMode(selectedArticle.project_id ? 'existing' : 'none');
       setView('wizard');
-      setStep(1);
+      // Reopened by a reload: the step it was on.
+      setStep(editorReopened?.step || 1);
 
       // Set cover image preview if exists
       if (selectedArticle.cover_image_article) {

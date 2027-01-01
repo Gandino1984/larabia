@@ -7,6 +7,8 @@ import { useMagazine } from './app_context/MagazineContext';
 import { useAuth } from './app_context/AuthContext';
 import { useWorkshop } from './app_context/WorkshopContext';
 import { usePreloader } from './hooks/usePreloader';
+import useViewMemory, { useScrollMemory } from './hooks/useViewMemory';
+import { placeAtLoad } from './utils/viewMemory';
 import axiosInstance from './utils/axiosConfig';
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
@@ -56,7 +58,15 @@ function App() {
   const { authorProfiles, fetchAllProfiles, authorPhotoOf } = useAuthor();
   const { currentUser, setUser, loading: authLoading, sessionNotice, clearSessionNotice } = useAuth();
   const { fetchWorkshopById, setFocusWorkshopId, confirmWorkshopPayment } = useWorkshop();
-  const { isLoading, progress } = usePreloader();
+  // Opened as a draft preview from the editor (this tab stays one when reloaded).
+  const [isPreview] = useState(
+    () => new URLSearchParams(window.location.search).get('preview') === '1' || !!placeAtLoad()?.preview
+  );
+  // A reload stays on the page that was open (not the landing page).
+  const restoring = useViewMemory({ preview: isPreview });
+  const [opensHome] = useState(!restoring);
+  const { isLoading: preloading, progress } = usePreloader({ home: opensHome });
+  const isLoading = preloading || restoring;
   const { t } = useTranslation();
   const [showLoadingScreen, setShowLoadingScreen] = useState(true);
   const [showContent, setShowContent] = useState(false);
@@ -65,10 +75,6 @@ function App() {
     const id = new URLSearchParams(window.location.search).get('article');
     return id ? parseInt(id) : null;
   });
-  // Whether this tab was opened as a draft preview from the editor.
-  const [isPreview] = useState(
-    () => new URLSearchParams(window.location.search).get('preview') === '1'
-  );
 
   // From the e-mail to somebody invited to be an author: they answer on a
   // page of its own, before the magazine (the URL is kept, to reload it).
@@ -226,8 +232,10 @@ function App() {
   // True once the loading screen is gone and content is visible — used to
   // sequence the entrance animations (header → create button → hero).
   const appReady = showContent && !showLoadingScreen;
+  useScrollMemory(showContent && !restoring);
 
   const renderMainContent = () => {
+    if (restoring) return null; // on its way to the page that was open
     // Priority-based rendering
     if (showLogin) return <LoginPage />;
     if (showEditor) return <ArticleEditorBlocks />;

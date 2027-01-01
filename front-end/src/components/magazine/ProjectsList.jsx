@@ -9,6 +9,8 @@ import { useTranslation } from 'react-i18next';
 import { Search, X } from 'lucide-react';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { projectTitle, projectDescription } from '../../utils/contentLang';
+import { partAtLoad } from '../../utils/viewMemory';
+import useKeptPart from '../../hooks/useKeptPart';
 import ProjectCard from './ProjectCard';
 import './ProjectsList.css';
 
@@ -20,7 +22,8 @@ function ProjectsList() {
   const lang = i18n.language;
   const { projects, fetchProjects } = useMagazine();
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => partAtLoad('projects')?.search || '');
+  useKeptPart('projects', { search: query });
 
   useEffect(() => {
     window.scrollTo(0, 0);

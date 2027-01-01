@@ -16,6 +16,8 @@ import { useAuth } from '../../app_context/AuthContext';
 import { useMagazine } from '../../app_context/MagazineContext';
 import { useGallery } from '../../app_context/GalleryContext';
 import { shortStatement } from '../../utils/heroItems';
+import { partAtLoad } from '../../utils/viewMemory';
+import useKeptPart from '../../hooks/useKeptPart';
 import GalleryHero from './GalleryHero';
 import PlacedPublications from '../magazine/PlacedPublications';
 import InviteArtistModal from './InviteArtistModal';
@@ -37,7 +39,8 @@ function GalleryPage() {
   const [exhibitions, setExhibitions] = useState(null);
   const [inviting, setInviting] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => partAtLoad('gallery')?.search || '');
+  useKeptPart('gallery', { search });
   const query = fold(search).trim();
   const shown = useMemo(() => (!query || !exhibitions
     ? exhibitions

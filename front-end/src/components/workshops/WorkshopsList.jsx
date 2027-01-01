@@ -31,6 +31,8 @@ import { spotlightItems } from '../../utils/workshopSpotlight';
 import { Person } from './WorkshopParticipantsPanel';
 import { EMPTY_WORKSHOP_FILTERS, applyWorkshopFilters, countActiveWorkshopFilters, isPastWorkshop } from '../../utils/workshopFilters';
 import { useDragScroll } from '../../hooks/useDragScroll';
+import useKeptPart from '../../hooks/useKeptPart';
+import { partAtLoad } from '../../utils/viewMemory';
 import AuthorChip from '../common/AuthorChip';
 import RollText from '../common/RollText';
 import WorkshopMap from '../maps/WorkshopMap';
@@ -79,13 +81,14 @@ function WorkshopsList() {
     workshops, loading, fetchWorkshops, setSelectedWorkshop, focusWorkshopId, setFocusWorkshopId,
     reserveWorkshop, setDetailFocus, startWorkshopCheckout
   } = useWorkshop();
-  const [tab, setTab] = useState('workshops');
+  const [tab, setTab] = useState(() => partAtLoad('talleres')?.tab || 'workshops');
   // «Cómo funcionan» (WorkshopsIntro): folded until (i) opens it.
   const [introOpen, setIntroOpen] = useState(false);
   // Every filter (WorkshopFilters): search, calendar days / month,
   // instructor, audience, places, access, order, and `when` — the finished
   // ones, shown by default ('all'), hidden with its switch ('upcoming').
-  const [filters, setFilters] = useState(EMPTY_WORKSHOP_FILTERS);
+  const [filters, setFilters] = useState(() => ({ ...EMPTY_WORKSHOP_FILTERS, ...partAtLoad('talleres')?.filters }));
+  useKeptPart('talleres', { tab, filters });
   // Admins and super admins create workshops (the workshop editor, also from
   // Admin → Talleres); «Mis talleres» for whoever manages one — its
   // talleristas on the team, like an article's authors.
